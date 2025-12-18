@@ -1,3 +1,15 @@
+sparkle_eves_xmas_trees:
+  weight: 50
+  duration: 150
+
+  groups:
+    eves:
+      preset: fairy_twinkle
+    trees:
+      preset: $list(xmas_red_green)
+
+
+
 ripple_w_hue:
   weight: 25
   animate: $rand_int(10,60)
@@ -379,6 +391,24 @@ rand_xmas:
         seg:
           - col: [ $rand_list<c1>(!xmas_trad), $rand_list<c2>(!xmas_trad), $rand_list<c3>(!xmas_trad) ]
 
+red_green_accents:
+  weight: 60
+  duration: 90
+
+  groups:
+    eves:
+      preset: colorful
+      data:
+        pal: "* Colors 1&2"
+        seg:
+          - col: [ red, green, black ]
+
+    trees:
+      preset: twinklefox_whites
+      data:
+        pal: "* Colors Only"
+        seg:
+          - col: [ warm_white, red, green ]
 
 red_green_white:
   weight: 60

@@ -1,0 +1,61 @@
+## Template yaml to layout proposed configuration structure for new code.
+presets:
+  solid:
+    data:
+      seg:
+        - n: 'Main'
+          fx: solid
+          col: [ !variable solid_color ]
+  glitter:
+    data:
+      seg:
+        - n: 'Main'
+          fx: glitter
+          col: [ !variable glitter_fg, !variable glitter_bg ]
+          
+  xmas:
+    red-green-white:
+      weight: 80
+      type: scheme
+
+      white-eves-red-green-trees:
+        weight: 50
+        type: sub-scheme
+
+        groups:
+          eves:
+            variables:
+              solid_color: !pick { 'white': 50, 'warm_white': 50 }
+              glitter_fg: white
+              glitter_bg: warm_white
+            base:
+              preset: !pick { 'solid': 70, 'glitter': 30 }
+            animation:
+
+      variables:
+        primary_color: red
+        secondary_color: green
+        accent_color: white
+
+      primary:
+        zones:
+          - eves
+
+        presets:
+          colorful: 25
+          twinkle: 15
+          
+
+        data:
+          seg:
+            - n: 'Main'
+              fx: solid
+              col: [ !primary_color, !secondary_color, !accent_color ]
+
+        
+    
+    rainbow:
+      weight: 20
+
+    hue-white:
+      weight: 20

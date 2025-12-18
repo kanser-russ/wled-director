@@ -1,18 +1,19 @@
 tree-in:
   hostname: http://wled-tree-in.knet
   type: string
-  disabled: True
+  disabled: False
 
   ## rework this from default values
   bri: 255
   segments: 1
 
   default:
-    bri: 255
+    transition: 10
+    bri: 245
     seg:
       - n: 'Main'
         start: 0
-        stop: 200
+        stop: 225
 
 porch:
   hostname: http://wled-porch.knet
@@ -22,6 +23,7 @@ porch:
   segments: 1
 
   default:
+    transition: 10
     bri: 255
     seg:
       - n: 'Main'
@@ -36,11 +38,28 @@ garage:
   segments: 1
 
   default:
+    transition: 10
     bri: 255
     seg:
       - n: 'Main'
         start: 0
         stop: 201 # incluedes extra pixels for porch spoofing
+
+front_railing:
+  hostname: http://wled-aux1-5v.knet
+  type: string
+  disabled: False
+
+  bri: 255
+  segments: 1
+
+  default:
+    transition: 10
+    bri: 255
+    seg:
+      - n: 'Main'
+        start: 0
+        stop: 100
 
 tree-out:
   hostname: http://wled-tree-out.knet
@@ -50,6 +69,7 @@ tree-out:
   segments: 1
 
   default:
+    transition: 10
     bri: 200
     seg:
       - n: 'Main'
@@ -63,25 +83,27 @@ puck:
   disabled: True
 
   default:
+    transition: 10
     seg:
       - n: 'Main'
         start: 0
-        stop: 36 ## <- verify this
+        stop: 41 
 
 trees-small:
   hostname: http://wled-secondary-trees.knet
   type: string
-  disabled: True
+  disabled: False
 
   bri: 255
   segments: 2
 
   default:
+    transition: 10
     bri: 255
     seg:
       - n: 'Tree1'
         start: 0
-        stop: 62
+        stop: 61
       - n: 'Tree2'
         start: 62
         stop: 124
@@ -89,12 +111,13 @@ trees-small:
 pumpkins:
   hostname: http://wled-aux2-5v.knet
   type: string
-  disabled: False
+  disabled: True
 
   bri: 255
   segments: 3
 
   default:
+    transition: 10
     bri: 255
     seg:
       - n: 'Pumpkin1'
@@ -110,12 +133,13 @@ pumpkins:
 angel:
   hostname: http://wled-tree-angel.knet
   type: string
-  disabled: True
+  disabled: False
 
   bri: 200
   segments: 1
 
   default:
+    transition: 10
     bri: 200
     ledmap: 0
     seg:

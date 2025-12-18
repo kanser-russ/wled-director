@@ -9,6 +9,49 @@ rolling_balls:
       sx: $rand_int<sx>(5,65)
       ix: $rand_int<ix>(125,255)
 
+solid_white:
+  seg:
+    - fx: Solid
+      pal: "* Colors Only"
+      col: [ white, black, black ]
+
+solid_warm_white:
+  seg:
+    - fx: Solid
+      pal: "* Colors Only"
+      col: [ warm_white, black, black ]
+
+fade:
+  seg:
+    - fx: Fade
+      pal: "* Color 1"
+      col: [ green, red, black ]
+      sx: $rand_int<sx>(50,200)
+
+dissolve:
+  seg:
+    - fx: Dissolve
+      pal: "* Color 1"
+      col: [ green, red, black ]
+      sx: $rand_int<sx>(30,255)
+      ix: $rand_int<ix>(50,255)
+
+oscillate:
+  seg:
+    - fx: Oscillate
+      pal: "* Colors 1&2"
+      col: [ green, red, black ]
+      sx: $rand_int<sx>(175,225)
+      ix: $rand_int<ix>(25,175)
+
+xmas_blends:
+  seg:
+    - fx: Blends
+      pal: "* Colors 1&2"
+      col: [ red, green, black ]
+      sx: $rand_int<sx>(50,255)
+      ix: $rand_int<ix>(25,200)
+
 solid:
   seg:
     - fx: Solid

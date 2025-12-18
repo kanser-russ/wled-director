@@ -35,6 +35,18 @@ palettes:
     Temperature: 30
 
 presets:
+  xmas_white:
+    solid_white: 30
+    solid_warm_white: 50
+    twinklefox_whites: 70
+    warm_white_blends: 30
+
+  xmas_red_green:
+    fade: 50
+    dissolve: 50
+    oscillate: 50
+    xmas_blends: 50
+
   crazy:
     ripple: 50
     scanner_dual: 50
@@ -102,14 +114,25 @@ presets:
 
 hosts:
   strips:       [ puck ]
-  strings:      [ tree-in, tree-out, trees-small, garage, porch ]
-  eves:         [ porch, garage ]
-  trees:        [ tree-in, tree-out, trees-small ]
-  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small ]
-  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel ]
+  strings:      [ tree-in, tree-out, trees-small, garage, porch, front_railing ]
+  eves:         [ porch, garage, front_railing ]
+  trees:        [ tree-in, tree-out, trees-small, puck ]
+  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, front_railing ]
+  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, front_railing ]
 
 floods:
+  ## universal groups
   all:          [ rgb-1, rgb-2, rgb-3, rgb-4, hue-rgb1 ]
   porch:        [ rgb-1, rgb-2, rgb-4, hue-rgb1 ]
-  skeleton:     [ rgb-3 ]
   windows:      [ hue-rgb1 ]
+
+  ## halloween specific
+  skeleton:     [ rgb-3 ]
+  
+
+  ## christmas specific
+  snowman:      [ rgb-4 ]
+  santa:        [ rgb-3 ]
+  uplights:     [ rgb-1, rgb-2 ]
+  xmas_set:     [ rgb-1, rgb-2, rgb-3, rgb-4 ]
+  
