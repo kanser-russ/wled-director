@@ -1,11 +1,14 @@
+## TODO: fix the hue adjustment to be more like color correction.
+## either check how wled does it or use a hue wheel lookup table.
+
 # porch 1
 rgb-1: 
   disabled: False
   topic: 'floods/light/rgb-1/command'
   scalars:
     brightness: 225
-    hue: -8
-    r: 245
+    hue: 2
+    r: 230
   
 # porch 2
 rgb-2: 
@@ -13,8 +16,8 @@ rgb-2:
   topic: 'floods/light/rgb-2/command'
   scalars:
     brightness: 225
-    hue: -8
-    r: 245
+    hue: 2
+    r: 230
 
 # skeleton
 rgb-3: 
@@ -29,8 +32,8 @@ rgb-4:
   topic: 'floods/light/rgb-4/command'
   scalars:
     brightness: 225
-    hue: -8
-    r: 245
+    # hue: -8
+    # r: 245
 
 # studio hue rgb bulb
 hue-rgb1:

@@ -599,6 +599,10 @@ class WDirector( ):
             self.Animate()
             self.updateWLED()
 
+            self.updateFloods()
+            self.flood_rep_time = timedelta( seconds=self.config['settings']['flood_retry']['seconds'] ) + now
+            self.flood_rep_cnt = self.config['settings']['flood_retry']['count']
+
             if self.animate_duration < self.show_duration:
                 animate_duration = self.animate_duration * self.mqtt.wd_show_duration
                 self.time_animate = now + animate_duration
@@ -766,76 +770,102 @@ class WDirector( ):
         debug_me = self.config['debug']['animate']
         show_data = self.config['shows'][self.show_type][self.show]
 
-        if 'groups' not in show_data:
+        if 'groups' not in show_data and 'floods' not in show_data:
             return
         
         self.log.info( "ANIMATE ================================")
         
-        for g_name, g_data in show_data['groups'].items():
-            if 'animate' not in g_data:
-                if 'data' in g_data:
-                    g_data['animate'] = g_data['data']
-                else:
-                    continue
-
-            self.log.info( f"GROUP: {g_name}")
-
-            animate_data = copy.deepcopy( g_data['animate'] )
-            if debug_me:
-                self.log.debug( f"DATA Pre Parse: {animate_data}")
-            self.parseData( animate_data, g_name )
-            if debug_me:
-                self.log.debug( f"DATA Pre Parse: {animate_data}")
-
-            hosts = []
-
-            if 'hosts' not in g_data:
-                if g_name in self.config['hosts']:
-                    hosts.append( g_name )
-                    self.log.warning( f"self.config.shows.{self.show_type}.{self.show}.{g_name} has no hosts, using group name {g_name}" ) 
-                elif g_name in self.config['lists']['hosts']:
-                    hosts += self.config['lists']['hosts'][g_name]
-                    self.log.warning( f"self.config.shows.{self.show_type}.{self.show}.{g_name} has no hosts, using group name {g_name} as host list" ) 
-                else:
-                    self.log.error( f"self.config.shows.{self.show_type}.{self.show}.{g_name} has no hosts and group name isn't in config.hosts!")
-                    continue
-
-            ## if we have a hosts 
-            if 'hosts' in g_data:
-                if isinstance( g_data['hosts'], str ):
-                    g_data['hosts'] = [g_data['hosts'],]
-
-                for host in g_data['hosts']:
-                    if host.startswith( "$list" ):
-                        rb = re.findall( "[(](.*?)[)]", host )
-                        if len(rb):
-                            if rb[0] not in self.config['lists']['hosts']:
-                                self.log.error( f"{rb[0]} not in config.lists.hosts" )
-                                continue
-
-                            hosts += self.config['lists']['hosts'][rb[0]]
-                        else:
-                            self.log.error( f"{host} must be in format '$list(list_name)'" )
-                            continue
+        if 'groups' in show_data:
+            for g_name, g_data in show_data['groups'].items():
+                if 'animate' not in g_data:
+                    if 'data' in g_data:
+                        g_data['animate'] = g_data['data']
                     else:
-                        hosts.append( host )
+                        continue
 
-            for host in hosts:
-                self.wled_data[host] = copy.deepcopy(animate_data)
+                self.log.info( f"GROUP: {g_name}")
 
-        for c_group, c_host in self.linked_copies.items():
-            if c_group == 'angel':
-                segs = old_wled_data[c_group]['seg']
+                animate_data = copy.deepcopy( g_data['animate'] )
+                if debug_me:
+                    self.log.debug( f"DATA Pre Parse: {animate_data}")
+                self.parseData( animate_data, g_name )
+                if debug_me:
+                    self.log.debug( f"DATA Pre Parse: {animate_data}")
 
-                for i,seg in enumerate(segs):
-                    if 'copy' in seg:
-                        print( 'angel copy seg found' )
-                        self.wled_data[c_group] = old_wled_data[c_group]
-                        copy_host = seg['copy']
-                        if copy_host in self.wled_data:
-                            self.wled_data[c_group]['seg'][i].update( self.pullSyncData( self.wled_data[copy_host]['seg'][0] ) )
+                hosts = []
+
+                if 'hosts' not in g_data:
+                    if g_name in self.config['hosts']:
+                        hosts.append( g_name )
+                        self.log.warning( f"self.config.shows.{self.show_type}.{self.show}.{g_name} has no hosts, using group name {g_name}" ) 
+                    elif g_name in self.config['lists']['hosts']:
+                        hosts += self.config['lists']['hosts'][g_name]
+                        self.log.warning( f"self.config.shows.{self.show_type}.{self.show}.{g_name} has no hosts, using group name {g_name} as host list" ) 
+                    else:
+                        self.log.error( f"self.config.shows.{self.show_type}.{self.show}.{g_name} has no hosts and group name isn't in config.hosts!")
+                        continue
+
+                ## if we have a hosts 
+                if 'hosts' in g_data:
+                    if isinstance( g_data['hosts'], str ):
+                        g_data['hosts'] = [g_data['hosts'],]
+
+                    for host in g_data['hosts']:
+                        if host.startswith( "$list" ):
+                            rb = re.findall( "[(](.*?)[)]", host )
+                            if len(rb):
+                                if rb[0] not in self.config['lists']['hosts']:
+                                    self.log.error( f"{rb[0]} not in config.lists.hosts" )
+                                    continue
+
+                                hosts += self.config['lists']['hosts'][rb[0]]
+                            else:
+                                self.log.error( f"{host} must be in format '$list(list_name)'" )
+                                continue
                         else:
-                            self.log.error( f"Error with copy function: \n{self.show_type=}\n{self.linked_copies=}\n{seg=}")
+                            hosts.append( host )
+
+                for host in hosts:
+                    self.wled_data[host] = copy.deepcopy(animate_data)
+
+            for c_group, c_host in self.linked_copies.items():
+                if c_group == 'angel':
+                    segs = old_wled_data[c_group]['seg']
+
+                    for i,seg in enumerate(segs):
+                        if 'copy' in seg:
+                            print( 'angel copy seg found' )
+                            self.wled_data[c_group] = old_wled_data[c_group]
+                            copy_host = seg['copy']
+                            if copy_host in self.wled_data:
+                                self.wled_data[c_group]['seg'][i].update( self.pullSyncData( self.wled_data[copy_host]['seg'][0] ) )
+                            else:
+                                self.log.error( f"Error with copy function: \n{self.show_type=}\n{self.linked_copies=}\n{seg=}")
+
+        if 'floods' in show_data:
+            fl_hosts_used = list()
+
+            ## check for mqtt floods
+            if 'floods' in show_data and 'floods' in self.config:
+                for f_name, f_data in show_data['floods'].items():
+
+                    if 'chance' in f_data and f_data['chance'] <= random.randrange(0,100):
+                        self.log.info( f"Floods <{f_name}>: Chance of {f_data['chance']} did not pass, continuing..." )
+                        continue
+
+                    f_data = f_data['data']
+                    parsed_fdata = self.parseFloodData( f_name, f_data )
+
+                    if f_name in self.config['floods']:
+                        fl_hosts_used.append(f_name)
+                        self.flood_data[f_name] = copy.deepcopy(parsed_fdata)
+                    elif 'floods' in self.config['lists'] and f_name in self.config['lists']['floods']:
+                        for fl_name in self.config['lists']['floods'][f_name]:
+                            fl_hosts_used.append(fl_name)
+                            self.flood_data[fl_name] = copy.deepcopy(parsed_fdata)
+
+
+
 
     def pullSyncData( self, seg_data:dict ) -> dict:
         ret_data = dict()

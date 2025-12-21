@@ -57,5 +57,49 @@ presets:
     rainbow:
       weight: 20
 
-    hue-white:
+    hue-white: 
       weight: 20
+
+
+## ===================================
+## Simpler?
+
+shows:
+  xmas:
+    red_green_trees_white_eves:
+      weight: 50
+      duration: 150
+
+      variables: ## define here and reference with !variable later on.
+        eves_colors: [ white, warm_white, black ]
+
+      nodes:
+        eves:
+          presets: ## on the fly preset definitions or use lists.  can lookup pragmatically depending on data format ( IE: if is_instance( preset_data, int ): ).
+            twinklefox_whites: 30 ## lists defined with weight as scalar value
+            glitter: ## defined on the fly with weight key.
+              weight: 30
+              wled:
+                seg:
+                  - fx: Twinkle Fox
+                    pal: "* Color 1"
+                    col: !variable eves_colors
+                    sx: !random_int { start: 0, end: 255 }
+                    ix: !random_int { start: 25, end: 200 }
+        trees:
+          presets: !list xmas_red_green
+
+        puck:
+          presets:
+            copy: 
+              weight: 50
+              wled: !copy trees
+            black:
+              weight: 50
+              wled:
+                seg:
+                  - fx: solid
+                    col: [ black, black, black ]
+
+## for BaseTag.get() -> pass in a dictionary with the current parsing data ({'group': 'eves', etc. }) as helpers. 
+## Should probably pass in config or a reference to the config object.

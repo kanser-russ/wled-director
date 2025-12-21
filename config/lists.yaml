@@ -1,3 +1,16 @@
+# lists.yaml
+# Referenced in config with $list(*name*)
+#
+# FORMAT:
+# category:
+#   list_name:
+#     list_item: weight for weighted pick
+
+
+
+#===============================================================
+#  COLORS
+#===============================================================
 colors:
   green_red:    [ green, red ]
   rgb:          [ red, green, blue ]
@@ -13,6 +26,10 @@ colors:
   blue:         [ blue, white ]
   hw_trio:      [ hw_purple, hw_green, hw_orange ]
 
+
+#===============================================================
+#  PALETTES
+#===============================================================
 palettes:
   fireworks_1d:
     Rainbow: 10
@@ -34,6 +51,9 @@ palettes:
     Rainbow: 10
     Temperature: 30
 
+#===============================================================
+#  PRESETS
+#===============================================================
 presets:
   xmas_white:
     solid_white: 30
@@ -112,6 +132,9 @@ presets:
     hue_cane_twinkles: 50
 
 
+#===============================================================
+#  HOSTS
+#===============================================================
 hosts:
   strips:       [ puck ]
   strings:      [ tree-in, tree-out, trees-small, garage, porch, front_railing ]
@@ -120,6 +143,10 @@ hosts:
   all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, front_railing ]
   all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, front_railing ]
 
+
+#===============================================================
+#  FLOODS
+#===============================================================
 floods:
   ## universal groups
   all:          [ rgb-1, rgb-2, rgb-3, rgb-4, hue-rgb1 ]

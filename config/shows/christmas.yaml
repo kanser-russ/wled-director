@@ -1,13 +1,71 @@
+defaults:
+  floods:
+    rgb-4:
+      chance: 50
+      data:
+        col: white
+        bri: 20
+
+white_eves_hue_trees_floods:
+  weight: 50
+  duration: 150
+  animate: 50
+
+  groups:
+    eves:
+      preset: $rand_list(xmas_white)
+
+    trees:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_hue<col>, black, black ]
+
+  floods:
+    uplights:
+      chance: 100
+      data:
+        bri: 128
+        col: $rand_hue<col>
+
+white_eves_redgrn_trees_floods:
+  weight: 50
+  duration: 150
+
+  groups:
+    eves:
+      preset: $rand_list(xmas_white)
+
+    trees:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_list<c1>(!green_red), black, black ]
+
+  floods:
+    uplights:
+      chance: 100
+      data:
+        bri: 200
+        col: $rand_list<c2>(!green_red)
+
+
 sparkle_eves_xmas_trees:
   weight: 50
   duration: 150
 
   groups:
     eves:
-      preset: fairy_twinkle
+      preset: $rand_list(xmas_white)
     trees:
       preset: $list(xmas_red_green)
-
+  
+  floods:
+    uplights:
+      chance: 50
+      data:
+        bri: 50
+        col: white
 
 
 ripple_w_hue:
@@ -19,10 +77,17 @@ ripple_w_hue:
       preset: hue_ripple
       data:
         seg:
-          - col: [ white, $rand_hue(200) ]
+          - col: [ white, $rand_hue<c1>(200) ]
+
+  # floods:
+  #   uplights:
+  #     chance: 100
+  #     data:
+  #       bri: 200
+  #       col: $rand_hue<c1>
 
 ripple_w_rgb:
-  weight: 25
+  weight: 50
   animate: 60
 
   groups:
@@ -30,7 +95,14 @@ ripple_w_rgb:
       preset: hue_ripple
       data:
         seg:
-          - col: [ white, $rand_list(rgbw_dim) ]
+          - col: [ white, $rand_list<c1>(rgbw_dim) ]
+
+  floods:
+    uplights:
+      chance: 100
+      data:
+        bri: 75
+        col: $rand_list<c1>(rgbw_dim)
 
 ripple_hue_w:
   weight: 25
@@ -41,7 +113,14 @@ ripple_hue_w:
       preset: hue_ripple
       data:
         seg:
-          - col: [ $rand_hue, white_dim ]
+          - col: [ $rand_hue<c1>, white_dim ]
+
+  floods:
+    uplights:
+      chance: 100
+      data:
+        bri: 75
+        col: white_dim
 
 ripple_all_hue_w:
   weight: 25
