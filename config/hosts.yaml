@@ -9,11 +9,27 @@ tree-in:
 
   default:
     transition: 10
-    bri: 245
+    bri: 255
     seg:
       - n: 'Main'
         start: 0
-        stop: 225
+        stop: 325
+
+fiber-tree:
+  hostname: http://wled-fiber-tree.knet
+  type: string
+  disabled: False
+
+  bri: 255
+  segments: 1
+
+  default:
+    transition: 10
+    bri: 255
+    seg:
+      - n: 'Main'
+        start: 0
+        stop: 7
 
 porch:
   hostname: http://wled-porch.knet
@@ -48,7 +64,7 @@ garage:
 front_railing:
   hostname: http://wled-aux1-5v.knet
   type: string
-  disabled: False
+  disabled: true
 
   bri: 255
   segments: 1
@@ -114,7 +130,7 @@ pumpkins:
   disabled: True
 
   bri: 255
-  segments: 3
+  segments: 4
 
   default:
     transition: 10
@@ -124,11 +140,14 @@ pumpkins:
         start: 0
         stop: 16
       - n: 'Pumpkin2'
-        start: 17
+        start: 16
         end: 32
       - n: 'Pumpkin3'
-        start: 33
+        start: 32
         end: 48
+      - n: 'Pumpkin4'
+        start: 48
+        end: 64
 
 angel:
   hostname: http://wled-tree-angel.knet

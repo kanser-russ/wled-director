@@ -1,6 +1,6 @@
 1d_trees:
   weight: 50
-  animate: 10
+  animate: 30
 
   groups:
     trees:

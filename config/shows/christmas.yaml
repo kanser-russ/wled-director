@@ -1,10 +1,10 @@
-defaults:
-  floods:
-    rgb-4:
-      chance: 50
-      data:
-        col: white
-        bri: 20
+# defaults:
+#   floods:
+#     rgb-4:
+#       chance: 50
+#       data:
+#         col: white
+#         bri: 20
 
 white_eves_hue_trees_floods:
   weight: 50

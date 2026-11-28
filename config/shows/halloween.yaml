@@ -1,8 +1,8 @@
 ## define halloween shows here.
 defaults:
   floods:
-    rgb-3:
-      chance: 50
+    rgb-4:
+      chance: 100
       data:
         col: red
         bri: 120
@@ -13,19 +13,24 @@ defaults:
         seg:
           - col: [ orange, black, black ]
             pal: "* Color Gradient"
-            fx: "Candle"
-            sx: $rand_int(150,255)
-            ix: 220
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 180
           - col: [ orange, black, black ]
             pal: "* Color Gradient"
-            fx: "Candle"
-            sx: $rand_int(150,255)
-            ix: 220
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 190
           - col: [ orange, black, black ]
             pal: "* Color Gradient"
-            fx: "Candle"
-            sx: $rand_int(150,255)
-            ix: 220
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 185
+          - col: [ orange, black, black ]
+            pal: "* Color Gradient"
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 195
 
 phased_hw_trio_sngl_red:
   weight: 50
@@ -78,7 +83,7 @@ phased_hw_trio_sngl_tri:
         col: $rand_list(!hw_trio)<c3>
 
 phased_hw_trio_sngl_tri_match:
-  weight: 30
+  weight: te30
   duration: 300
   groups:
     eves:
@@ -155,6 +160,8 @@ phased_hw_trio_dual_match_comp:
       data:
         bri: 128
         col: $rand_list(!hw_trio)<c3>
+
+
 
 phased_hw_trio_dual_comp:
   weight: 30
@@ -263,7 +270,7 @@ solid_hw_all:
         bri: 255
 
 solid_hw_split_trio:
-  weight: 50
+  weight: test
   duration: 300
   groups:
     eves:
@@ -278,7 +285,7 @@ solid_hw_split_trio:
           - col: [ $rand_list(!hw_trio)<c2>, black, black ]
   floods:
     porch:
-      chance: 90
+      chance: 100
       data:
         col: $rand_list(!hw_trio)<c3>
         bri: 225

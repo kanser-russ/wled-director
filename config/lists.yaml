@@ -40,6 +40,7 @@ palettes:
     Red Reaf: 40
     Orange & Teal: 40
     Cloud: 40
+    "* Random Cycle": 80
 
   colorful_pals:
     C9 New: 60
@@ -137,11 +138,11 @@ presets:
 #===============================================================
 hosts:
   strips:       [ puck ]
-  strings:      [ tree-in, tree-out, trees-small, garage, porch, front_railing ]
+  strings:      [ tree-in, tree-out, trees-small, garage, porch, front_railing, fiber-tree ]
   eves:         [ porch, garage, front_railing ]
-  trees:        [ tree-in, tree-out, trees-small, puck ]
-  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, front_railing ]
-  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, front_railing ]
+  trees:        [ tree-in, tree-out, trees-small, puck, fiber-tree ]
+  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, front_railing, fiber-tree ]
+  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, front_railing, fiber-tree ]
 
 
 #===============================================================
@@ -150,16 +151,16 @@ hosts:
 floods:
   ## universal groups
   all:          [ rgb-1, rgb-2, rgb-3, rgb-4, hue-rgb1 ]
-  porch:        [ rgb-1, rgb-2, rgb-4, hue-rgb1 ]
+  porch:        [ rgb-1, rgb-2, rgb-3, hue-rgb1 ]
   windows:      [ hue-rgb1 ]
 
   ## halloween specific
-  skeleton:     [ rgb-3 ]
+  skeleton:     [ rgb-4 ]
   
 
   ## christmas specific
   snowman:      [ rgb-4 ]
   santa:        [ rgb-3 ]
-  uplights:     [ rgb-1, rgb-2 ]
+  uplights:     [ rgb-1, rgb-2, rgb-3 ]
   xmas_set:     [ rgb-1, rgb-2, rgb-3, rgb-4 ]
   
