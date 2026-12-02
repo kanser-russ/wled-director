@@ -138,11 +138,11 @@ presets:
 #===============================================================
 hosts:
   strips:       [ puck ]
-  strings:      [ tree-in, tree-out, trees-small, garage, porch, front_railing, fiber-tree ]
-  eves:         [ porch, garage, front_railing ]
-  trees:        [ tree-in, tree-out, trees-small, puck, fiber-tree ]
-  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, front_railing, fiber-tree ]
-  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, front_railing, fiber-tree ]
+  strings:      [ tree-in, tree-out, trees-small, garage, porch, stair_railing, fiber-tree, pixel-tree ]
+  eves:         [ porch, garage, stair_railing ]
+  trees:        [ tree-in, tree-out, trees-small, puck, fiber-tree, pixel-tree ]
+  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, stair_railing, fiber-tree, pixel-tree ]
+  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, stair_railing, fiber-tree, pixel-tree ]
 
 
 #===============================================================

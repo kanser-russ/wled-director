@@ -31,6 +31,22 @@ fiber-tree:
         start: 0
         stop: 7
 
+pixel-tree:
+  hostname: http://wled-pixel-tree-1.knet
+  type: string
+  disabled: False
+
+  bri: 128
+  segments: 1
+
+  default:
+    transition: 10
+    bri: 128
+    seg:
+      - n: 'Tree'
+        start: 0
+        stop: 400
+
 porch:
   hostname: http://wled-porch.knet
   type: string
@@ -61,17 +77,17 @@ garage:
         start: 0
         stop: 201 # incluedes extra pixels for porch spoofing
 
-front_railing:
-  hostname: http://wled-aux1-5v.knet
+stair_railing:
+  hostname: http://wled-aux2-5v.knet
   type: string
-  disabled: true
+  disabled: false
 
-  bri: 255
+  bri: 92
   segments: 1
 
   default:
     transition: 10
-    bri: 255
+    bri: 92
     seg:
       - n: 'Main'
         start: 0
