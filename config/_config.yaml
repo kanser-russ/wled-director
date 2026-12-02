@@ -9,7 +9,6 @@
 ##   5. shows/*.yaml    show types, each holding scenes
 ##
 ## MQTT login and the syslog server live in secrets.yaml (git-ignored).
-## The old config is in legacy/ (run it with: wled-director --legacy).
 ##
 ## Check this config without touching any lights:
 ##   wled-director check                 build every scene once, list problems
@@ -18,6 +17,7 @@
 
 mqtt:
   base_topic: wled_director
+  client_id: wled_director_v2   # the old engine uses wled_director; --dry-run adds _dryrun
   # Inputs Home Assistant can send:
   #   wled_director/show_type       pick a show type (same as today)
   #   wled_director/pick_show       next scene now; a scene key as payload forces that scene

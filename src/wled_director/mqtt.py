@@ -25,8 +25,12 @@ class DirectorMqtt:
         self.queue = queue
         self.loop = loop
         self.publish_enabled = publish
-        client = mqtt_client.Client(mqtt_client.CallbackAPIVersion.VERSION2,
-                                    client_id="wled_director" if publish else "wled_director_dryrun")
+        # A different client id from the old engine ("wled_director"), so both can be
+        # connected at once (the broker drops the older of two clients with the same id).
+        client_id = str(settings.get("client_id") or "wled_director_v2")
+        if not publish:
+            client_id += "_dryrun"
+        client = mqtt_client.Client(mqtt_client.CallbackAPIVersion.VERSION2, client_id=client_id)
         if settings.get("username"):
             client.username_pw_set(settings["username"], settings.get("password"))
         if publish:

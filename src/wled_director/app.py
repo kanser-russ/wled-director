@@ -3,7 +3,6 @@
   wled-director                     run the 2.0 director (what the service runs)
   wled-director --dry-run           run it, but only log what it would send (no lights,
                                     reads MQTT inputs but publishes nothing)
-  wled-director --legacy            run the old engine with config/legacy/
   wled-director dry-run [options]   build one scene and print what each node would get
   wled-director check               build every scene once and list config problems
 
@@ -20,7 +19,6 @@ import asyncio
 import os
 import signal
 import sys
-import time
 
 from . import __version__, sdnotify, settings
 from .logger import WLDLogger
@@ -39,7 +37,6 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("-C", "--workdir", help="directory that contains config/ (default: current directory)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--legacy", action="store_true", help="run the old (pre-2.0) engine with config/legacy/")
     parser.add_argument("--dry-run", action="store_true",
                         help="run the director but only log what it would send")
     sub = parser.add_subparsers(dest="command")
@@ -65,21 +62,6 @@ def _on_sigterm(signum, frame) -> None:
     log.info("SIGTERM received, exiting")
     sdnotify.stopping()
     raise SystemExit(0)
-
-
-def _run_legacy() -> int:
-    if not os.path.isfile("config/legacy/_config.yaml"):
-        log.critical(f"config/legacy/_config.yaml not found in {os.getcwd()}")
-        return settings.EX_CONFIG
-    from .legacy.director import WDirector  # imported late so config errors above are reported first
-
-    log.info(f"wled-director {__version__} starting the LEGACY engine in {os.getcwd()}")
-    director = WDirector()
-    sdnotify.ready()
-    while True:
-        director.Update()
-        sdnotify.watchdog()
-        time.sleep(TICK_SECONDS)
 
 
 def _run(dry_run: bool) -> int:
@@ -125,14 +107,6 @@ def main(argv: list[str] | None = None) -> int:
 
     WLDLogger.install_exception_hooks()
     signal.signal(signal.SIGTERM, _on_sigterm)
-
-    if args.legacy:
-        try:
-            settings.load()
-        except settings.SettingsError as e:
-            log.critical(str(e))
-            return settings.EX_CONFIG
-        return _run_legacy()
 
     if not os.path.isfile("config/_config.yaml"):
         log.critical(f"config/_config.yaml not found in {os.getcwd()} (use --workdir)")

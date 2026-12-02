@@ -333,6 +333,7 @@ class Director:
             from .mqtt import DirectorMqtt
 
             base = str(self.config.mqtt.get("base_topic", "wled_director"))
+            mqtt_settings = {**mqtt_settings, "client_id": self.config.mqtt.get("client_id")}
             self.mqtt = DirectorMqtt(mqtt_settings, base, self.queue, loop, WLDLogger.get("mqtt"),
                                      publish=not self.dry_run)
             self.mqtt.start()

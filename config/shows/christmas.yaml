@@ -1,10 +1,9 @@
 ## =====================================================================
 ## shows/christmas.yaml  -  the Christmas show type, holding scenes.
 ##
-## Every old scene from legacy/shows/christmas.yaml is here under its OLD
-## key, so you can run the same scene on both engines and compare:
+## Every old scene from main's config/shows/christmas.yaml is here under its
+## OLD key, so you can compare it with the old engine running from main:
 ##   wled-director dry-run -t xmas -s rgb
-##   wled-director --legacy          (old engine, old config)
 ##
 ## Translation notes that apply to many scenes:
 ##  - OLD groups "all" / "all_no_angel" = eaves plus  trees: { copy: eaves }

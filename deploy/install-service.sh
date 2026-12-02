@@ -2,11 +2,21 @@
 # Install (or update) the wled-director systemd service.
 #   sudo deploy/install-service.sh            install/update and (re)start
 #   sudo deploy/install-service.sh --remove   stop, disable and remove
+#   --name NAME   use another unit name (default wled-director), so a second
+#                 checkout can have its own service: --name wled-director-v2
 #
 # The service runs from this checkout, as the user who ran sudo.
 set -euo pipefail
 
 NAME=wled-director
+REMOVE=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --name) NAME="$2"; shift 2 ;;
+        --remove) REMOVE=1; shift ;;
+        *) echo "unknown option $1" >&2; exit 2 ;;
+    esac
+done
 UNIT_PATH=/etc/systemd/system/$NAME.service
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_USER="${SUDO_USER:-$(id -un)}"
@@ -16,7 +26,7 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
-if [[ "${1:-}" == "--remove" ]]; then
+if [[ $REMOVE -eq 1 ]]; then
     systemctl disable --now "$NAME" 2>/dev/null || true
     rm -f "$UNIT_PATH"
     systemctl daemon-reload
@@ -37,7 +47,7 @@ if [[ ! -f "$APP_DIR/config/secrets.yaml" ]]; then
 fi
 
 sed -e "s|@APP_DIR@|$APP_DIR|g" -e "s|@USER@|$RUN_USER|g" \
-    "$APP_DIR/deploy/$NAME.service" > "$UNIT_PATH"
+    "$APP_DIR/deploy/wled-director.service" > "$UNIT_PATH"
 chmod 644 "$UNIT_PATH"
 
 systemctl daemon-reload

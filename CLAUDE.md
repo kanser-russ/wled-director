@@ -37,18 +37,20 @@ Phases:
    secrets in `config/secrets.yaml`, MQTT reconnect fix.
 2. **Done, awaiting Russ's test on the VM (Dec 2026): the new show config
    system.** Every old scene is ported under its old key. The old engine is
-   kept in `src/wled_director/legacy/` with its config in `config/legacy/`
-   (`wled-director --legacy`) for side-by-side comparison.
+   NOT in this branch (Russ's call): he runs `main` from a separate folder in a
+   `screen` window and compares. Only one may drive the lights at a time; the
+   other runs `wled-director --dry-run` (2.0) or is stopped (old one has no
+   dry run). MQTT client ids differ (`wled_director` old, `wled_director_v2` new)
+   but topics are shared.
 3. Next (not started): `ban_current` / `keep_current` MQTT buttons, look import
    from a node's web UI (`wled-director import porch --as name`), generated
-   shows, then a web editor with live preview (lowest priority). Remove the
-   legacy engine once Russ is happy with 2.0.
+   shows, then a web editor with live preview (lowest priority).
 
 ## Code map (src/wled_director/)
 
 | Module | Role |
 |---|---|
-| `app.py` | CLI: run (default), `--dry-run`, `--legacy`, `dry-run`, `check` |
+| `app.py` | CLI: run (default), `--dry-run`, `dry-run`, `check` |
 | `tags.py` | YAML loader (`!include`, on/off keys fixed) and tags: Rand, Chance, Pick, Hue, Drift, Copy, Replace; bands |
 | `frozen.py` | FrozenDict / freeze: loaded config is read-only |
 | `config.py` | `load_config()` -> `Config` with typed Node/Flood/Zone/Target views |
@@ -63,7 +65,6 @@ Phases:
 | `mqtt.py` | paho thread -> asyncio queue; status publishing; HA discovery |
 | `director.py` | asyncio main loop: timers, show type, wildness, scene start/animate/off |
 | `dryrun.py` | `dry-run` and `check` commands |
-| `legacy/` | the pre-2.0 engine, untouched apart from paths |
 
 Tests: `.venv/bin/pip install -e '.[test]' && .venv/bin/python -m pytest`
 (`tests/conftest.py` has a small self-contained config; `test_shipped_config.py`
@@ -111,13 +112,14 @@ checks the real `config/`). Run `wled-director check` after any config change.
 
 ## Layout and running
 
-- `config/` (CWD-relative, or `--workdir`) holds the 2.0 config; `config/legacy/` the old one.
+- `config/` (CWD-relative, or `--workdir`) holds the config.
 - Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`,
   copy `config/secrets.example.yaml` to `config/secrets.yaml`.
 - `wled-director check` / `wled-director dry-run -t xmas -s rgb --ticks 2` need no secrets and touch no lights.
 - Run: `./run.sh` or `.venv/bin/wled-director`; service: `sudo deploy/install-service.sh`,
-  logs `journalctl -u wled-director -f`. Extra service args (`WLD_ARGS=--legacy`
-  or `--dry-run`) go in `config/service.env`.
+  logs `journalctl -u wled-director -f` (`--name` gives a second checkout its own unit).
+  Extra service args (`WLD_ARGS=--dry-run`) go in `config/service.env`.
+  Russ currently runs the old version by hand in `screen`, not as a service.
 - Exit code 78 = config error (systemd won't restart).
 
 ## Working style Russ likes

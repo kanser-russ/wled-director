@@ -21,8 +21,8 @@ The configuration logic is quite wild, the entire project could use a rewrite.  
 | `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus |
 | `shows/*.yaml` | show types and their scenes (every old scene is ported under its old key) |
 
-The old engine and its config are kept for comparison: `config/legacy/`,
-run with `wled-director --legacy`.
+The old engine stays on `main`. To compare, keep it in its own checkout and
+run the two side by side (see "Running beside the old version" below).
 
 ## Setup
 
@@ -50,7 +50,6 @@ are sent there).
 .venv/bin/wled-director dry-run --json --only porch,rgb-1
 .venv/bin/wled-director --dry-run                   # run the full loop, log instead of sending
 .venv/bin/wled-director                             # run for real (what the service runs)
-.venv/bin/wled-director --legacy                    # the old engine with config/legacy/
 ```
 
 None of `check`, `dry-run` or `--dry-run` change any lights. `--dry-run` reads
@@ -70,14 +69,31 @@ The service runs from this checkout as the user who ran `sudo`. systemd restarts
 keeps retrying. It does not restart after `systemctl stop` or when the config or
 `secrets.yaml` is missing or invalid (exit code 78).
 
-To run the service with extra arguments (the old engine, or a dry run), put them in
+To run the service with extra arguments (for example a dry run), put them in
 `config/service.env` (git-ignored) and restart:
 
 ```bash
-echo 'WLD_ARGS=--legacy' > config/service.env     # or --dry-run; delete the file for normal 2.0
-sudo deploy/install-service.sh                    # once, to pick up the new unit file
+echo 'WLD_ARGS=--dry-run' > config/service.env    # delete the file to drive the lights again
 sudo systemctl restart wled-director
 ```
+
+## Running beside the old version
+
+The old engine (`main`) and 2.0 can live in separate folders, each with its
+own `.venv` and `config/secrets.yaml`. They can be connected to MQTT at the same
+time (2.0 uses client id `wled_director_v2`, the old one `wled_director`), but
+both listen and publish on the same `wled_director/` topics, so **only one may
+drive the lights at a time**:
+
+- Old one live (e.g. in its `screen` window), 2.0 watching:
+  `.venv/bin/wled-director --dry-run` in the 2.0 folder. It follows the same
+  show_type and wildness from Home Assistant, logs what it would send, and
+  publishes nothing.
+- 2.0 live: stop the old one first (Ctrl-C in its screen window), then run
+  `.venv/bin/wled-director` or the service.
+
+`check` and `dry-run` never touch lights or MQTT, so they are safe any time.
+To give the 2.0 folder its own service name: `sudo deploy/install-service.sh --name wled-director-v2`.
 
 After a `git pull`, run `.venv/bin/pip install -r requirements.txt` then
 `sudo systemctl restart wled-director`.
