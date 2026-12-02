@@ -117,7 +117,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
   copy `config/secrets.example.yaml` to `config/secrets.yaml`.
 - `wled-director check` / `wled-director dry-run -t xmas -s rgb --ticks 2` need no secrets and touch no lights.
 - Run: `./run.sh` or `.venv/bin/wled-director`; service: `sudo deploy/install-service.sh`,
-  logs `journalctl -u wled-director -f` (`--name` gives a second checkout its own unit).
+  logs `journalctl -u wled-director -f`. install-service.sh enables and starts by default;
+  `--no-start` installs only, `--dry-run` starts in dry-run mode, `--name` gives a second checkout its own unit.
   Extra service args (`WLD_ARGS=--dry-run`) go in `config/service.env`.
   Russ currently runs the old version by hand in `screen`, not as a service.
 - Exit code 78 = config error (systemd won't restart).

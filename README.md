@@ -59,7 +59,9 @@ the live service.
 ## Running as a service
 
 ```bash
-sudo deploy/install-service.sh            # install/update, enable at boot and (re)start
+sudo deploy/install-service.sh            # install/update, enable at boot and (re)start: drives the lights
+sudo deploy/install-service.sh --no-start # only install the unit file (not enabled, not started)
+sudo deploy/install-service.sh --dry-run  # install and start in dry-run mode (no lights, publishes nothing)
 sudo deploy/install-service.sh --remove   # uninstall
 journalctl -u wled-director -f            # follow logs
 ```
