@@ -6,11 +6,12 @@
 ## Pumpkins share a controller with the stair railing: at Halloween set
 ## stair_railing disabled and pumpkins enabled in nodes.yaml.
 ##
-## OLD $rand_list<cN>(!hw_trio) (unique picks by key) = !pick { from: hw_trio, nth: N }:
+## OLD $rand_list<cN>(!hw_trio) (unique picks by key) = !pick { from: trio, nth: N }:
 ## the Nth different colour picked from the trio this scene.
 ## =====================================================================
 
 name: Halloween
+group: halloween                  # short names find halloween.* looks, colours and lists first
 description: Purple, green and orange, slow plasma and flicker.
 
 knobs:
@@ -38,8 +39,8 @@ scenes:
     duration: 300
     global: { transition: 75 }    # applies to every zone in this scene
     zones:
-      eaves: { look: hw_phase, wled: { seg: [{ col: [!pick hw_trio, black, black] }] } }
-      trees: { look: hw_phase, wled: { seg: [{ col: [red, black, black], sx: 166, ix: 153 }] } }
+      eaves: { look: phase, wled: { seg: [{ col: [!pick trio, black, black] }] } }
+      trees: { look: phase, wled: { seg: [{ col: [red, black, black], sx: 166, ix: 153 }] } }
       porch_floods: { col: red, bri: 128, chance: 25 }
 
   phased_hw_trio_sngl_tri:
@@ -47,22 +48,22 @@ scenes:
     duration: 300
     global: { transition: 75 }
     zones:
-      eaves: { look: hw_phase, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, black, black] }] } }
+      eaves: { look: phase, wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, black, black] }] } }
       trees:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 2 }, black, black], sx: 166, ix: 153 }] }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 128, chance: 25 }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 2 }, black, black], sx: 166, ix: 153 }] }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 25 }
 
   phased_hw_trio_sngl_tri_match:  # OLD weight was "te30" (a typo), read as 30
     weight: 30
     duration: 300
     global: { transition: 75 }
     zones:
-      eaves: { look: hw_phase, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, black, black] }] } }
+      eaves: { look: phase, wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, black, black] }] } }
       trees:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 2 }, black, black], sx: 166, ix: 153 }] }
-      porch_floods: { col: !pick { from: hw_trio, nth: 2 }, bri: 128, chance: 25 }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 2 }, black, black], sx: 166, ix: 153 }] }
+      porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 128, chance: 25 }
 
   phased_hw_trio_dual_red:
     weight: 30
@@ -70,10 +71,10 @@ scenes:
     global: { transition: 75 }
     zones:
       eaves:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, black], sx: 150, ix: 25 }] }
-      trees: { look: hw_phase, wled: { seg: [{ col: [red, black, black], sx: 150, ix: 150 }] } }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 128, chance: 33 }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, black], sx: 150, ix: 25 }] }
+      trees: { look: phase, wled: { seg: [{ col: [red, black, black], sx: 150, ix: 150 }] } }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 33 }
 
   phased_hw_trio_dual_match_comp:
     weight: 30
@@ -81,12 +82,12 @@ scenes:
     global: { transition: 75 }
     zones:
       eaves:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, black], sx: 150, ix: 25 }] }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, black], sx: 150, ix: 25 }] }
       trees:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, black], sx: 150, ix: 25 }] }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 128, chance: 40 }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, black], sx: 150, ix: 25 }] }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 40 }
 
   phased_hw_trio_dual_comp:
     weight: 30
@@ -94,12 +95,12 @@ scenes:
     global: { transition: 75 }
     zones:
       eaves:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, black], sx: 150, ix: 25 }] }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, black], sx: 150, ix: 25 }] }
       trees:
-        look: hw_phase
-        wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 3 }, black], sx: 150, ix: 25 }] }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 128, chance: 33 }
+        look: phase
+        wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 3 }, black], sx: 150, ix: 25 }] }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 33 }
 
   # OLD group "all" included the angel host; the angel is dark at Halloween
   # (defaults above), so these light eaves + trees.
@@ -109,9 +110,9 @@ scenes:
     zones:
       eaves:
         look: colorful
-        wled: { transition: 75, seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, black], grp: 5 }] }
+        wled: { transition: 75, seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, black], grp: 5 }] }
       trees: { copy: eaves }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 180, chance: 10 }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 180, chance: 10 }
 
   colorful_hw_dual_split:
     weight: 50
@@ -119,11 +120,11 @@ scenes:
     zones:
       eaves:
         look: colorful
-        wled: { transition: 75, seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, black], grp: 5 }] }
+        wled: { transition: 75, seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, black], grp: 5 }] }
       trees:
         look: colorful
-        wled: { transition: 75, seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 3 }, black], grp: 2 }] }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 200, chance: 10 }
+        wled: { transition: 75, seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 3 }, black], grp: 2 }] }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 200, chance: 10 }
 
   colorful_hw_trio_all:
     weight: 50
@@ -134,7 +135,7 @@ scenes:
         wled:
           transition: 75
           bri: 200
-          seg: [{ col: [!pick { from: hw_trio, nth: 1 }, !pick { from: hw_trio, nth: 2 }, !pick { from: hw_trio, nth: 3 }], grp: 5 }]
+          seg: [{ col: [!pick { from: trio, nth: 1 }, !pick { from: trio, nth: 2 }, !pick { from: trio, nth: 3 }], grp: 5 }]
       trees: { copy: eaves }
       porch_floods: { col: red, bri: 200, chance: 10 }
 
@@ -142,22 +143,22 @@ scenes:
     weight: 30
     duration: 300
     zones:
-      eaves: { look: solid, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, black, black] }] } }
+      eaves: { look: solid, wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, black, black] }] } }
       trees: { copy: eaves }
-      porch_floods: { col: !pick { from: hw_trio, nth: 2 }, bri: 255, chance: 90 }
+      porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 255, chance: 90 }
 
   solid_hw_split_trio:            # OLD weight was "test" (always picked); now a normal 50
     weight: 50
     duration: 300
     zones:
-      eaves: { look: solid, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, black, black] }] } }
-      trees: { look: solid, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 2 }, black, black] }] } }
-      porch_floods: { col: !pick { from: hw_trio, nth: 3 }, bri: 225, chance: 100 }
+      eaves: { look: solid, wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, black, black] }] } }
+      trees: { look: solid, wled: { seg: [{ col: [!pick { from: trio, nth: 2 }, black, black] }] } }
+      porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 225, chance: 100 }
 
   solid_hw_split_dual:
     weight: 50
     duration: 300
     zones:
-      eaves: { look: solid, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 1 }, black, black] }] } }
-      trees: { look: solid, wled: { seg: [{ col: [!pick { from: hw_trio, nth: 2 }, black, black] }] } }
-      porch_floods: { col: !pick { from: hw_trio, nth: 2 }, bri: 225, chance: 100 }
+      eaves: { look: solid, wled: { seg: [{ col: [!pick { from: trio, nth: 1 }, black, black] }] } }
+      trees: { look: solid, wled: { seg: [{ col: [!pick { from: trio, nth: 2 }, black, black] }] } }
+      porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 225, chance: 100 }

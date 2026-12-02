@@ -30,6 +30,7 @@
 ## =====================================================================
 
 name: Christmas
+group: christmas                  # short names find christmas.* first: angel.still, tree.star
 description: Red, green and warm white, with hue-split scenes mixed in.
 
 knobs:                            # overrides for every Christmas scene
@@ -43,9 +44,9 @@ defaults:
   # the node's own fallback). Matches the season's mood.
   fallback: { look: twinklefox_whites }
   zones:
-    angel:   { look: angel_still }
+    angel:   { look: angel.still }
     feature: { col: white, bri: 40, chance: 50 }    # snowman flood (NEW)
-    star:    { look: star_default }
+    star:    { look: tree.star }
 
 
 scenes:
@@ -329,7 +330,7 @@ scenes:
         look: single_color
         wled: { transition: 100, seg: [{ pal: "* Color 1", col: [!pick xmas_rgw, black] }] }
       trees: { copy: eaves }
-      angel: { look: { angel_still: 50, angel_still_rgw: 50 } }   # OLD: $list(angel_still_neutral)(angel_still_rgw)
+      angel: { look: { angel.still: 50, angel.still_rgw: 50 } }   # OLD: $list(angel.still_neutral)(angel.still_rgw)
     animate:
       every: 60
       reroll: [xmas_rgw]
@@ -346,7 +347,7 @@ scenes:
             - pal: "* Colors Only"
               col: [!pick { from: rgb, nth: 1 }, !pick { from: rgb, nth: 2 }, !pick { from: rgb, nth: 3 }]
       trees: { copy: eaves }
-      angel: { look: { angel_still: 50, angel_still_rgb: 50 } }
+      angel: { look: { angel.still: 50, angel.still_rgb: 50 } }
 
   rand_xmas:
     weight: 60
@@ -384,7 +385,7 @@ scenes:
         look: multi_color_hue
         wled: { seg: [{ col: [red, white, green] }] }
       trees: { copy: eaves }
-      angel: { look: { angel_still: 50, angel_still_rgw: 50 } }
+      angel: { look: { angel.still: 50, angel.still_rgw: 50 } }
 
   red_green_yellow:
     weight: 60
@@ -429,7 +430,7 @@ scenes:
         on_strip: { seg: [{ spc: !rand [1, 2] }] }
         wled: { seg: [{ pal: "* Colors Only", fx: Colorful, col: [red, warm_white, green] }] }
       trees: { copy: eaves }
-      angel: { look: { angel_still: 50, angel_still_rgw: 50 } }
+      angel: { look: { angel.still: 50, angel.still_rgw: 50 } }
 
   solid_rgb:
     weight: 50
@@ -439,7 +440,7 @@ scenes:
         on_strip: { seg: [{ spc: !rand [1, 2] }] }
         wled: { seg: [{ pal: "* Colors Only", fx: Colorful, col: [red, green, blue] }] }
       trees: { copy: eaves }
-      angel: { look: { angel_still: 50, angel_still_rgb: 50 } }
+      angel: { look: { angel.still: 50, angel.still_rgb: 50 } }
 
   tf_glitter:
     weight: 50
@@ -486,7 +487,7 @@ scenes:
     duration: 180
     scheme: hue_with_rgb_accent
     zones:
-      pixel_tree: { look: rainbow_spiral }
+      pixel_tree: { look: tree.rainbow_spiral }
       trees:      { look: calm_tree }
       eaves:      { look: { solid: 70, solid_glitter: 30 } }
     animate:
@@ -526,6 +527,6 @@ scenes:
     zones:
       trees:    { look: candy_cane_chase }
       eaves:    { wled: { seg: [{ fx: Solid, col: [warm_white, black, black] }] } }
-      angel:    { look: angel_rgw_1 }
+      angel:    { look: angel.rgw_1 }
       star:     { wled: { seg: [{ fx: Solid, col: [red, black, black] }] } }
       uplights: { col: red, bri: 100 }

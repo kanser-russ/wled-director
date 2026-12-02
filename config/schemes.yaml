@@ -59,8 +59,8 @@ whites:                          # no hue at all
   neutral:   warm_white
 
 halloween:                       # three different picks from the Halloween trio
-  primary:   !pick { from: hw_trio, nth: 1 }
-  secondary: !pick { from: hw_trio, nth: 2 }
-  tertiary:  !pick { from: hw_trio, nth: 3 }
-  accent:    hw_orange
-  neutral:   hw_orange
+  primary:   !pick { from: halloween.trio, nth: 1 }
+  secondary: !pick { from: halloween.trio, nth: 2 }
+  tertiary:  !pick { from: halloween.trio, nth: 3 }
+  accent:    halloween.orange
+  neutral:   halloween.orange

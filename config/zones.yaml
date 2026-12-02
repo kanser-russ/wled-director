@@ -50,12 +50,12 @@ pixel_tree:
 star:
   targets: [pixel-tree.Star]
   follows: pixel_tree
-  default: { look: star_default }
+  default: { look: christmas.tree.star }
 
 angel:
   targets: [angel]
   follows: trees
-  default: { look: angel_still }
+  default: { look: christmas.angel.still }
 
 pumpkins:
   targets: [pumpkins.Pumpkin1, pumpkins.Pumpkin2, pumpkins.Pumpkin3, pumpkins.Pumpkin4]

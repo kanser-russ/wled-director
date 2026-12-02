@@ -2,8 +2,14 @@
 ## menus.yaml  -  named weighted lists of looks (OLD: lists.yaml presets:).
 ## Use a menu anywhere a look goes:  look: calm_tree
 ## or write one inline:              look: { solid: 70, solid_glitter: 30 }
-## Menus can include other menus:    look: { angel_still: 50, angel_still_rgw: 50 }
+## Menus can include other menus:    look: { christmas.angel.still: 50, christmas.angel.still_rgw: 50 }
 ## Weight 0 removes an entry without deleting it.
+##
+## Groups: a map of items is a group, so names can nest (at most 3 deep):
+##   christmas: { angel: { still: ... } }   is   christmas.angel.still
+## Write the full dotted name, or a short one: it's looked up in your own
+## group first, then each group above, then the top level. Christmas scenes
+## (show type group: christmas) can say angel.still. See docs/show-config-design.md.
 ## =====================================================================
 
 xmas_white:                       # OLD: lists.presets.xmas_white
@@ -61,28 +67,34 @@ calm_tree:                        # NEW
   noise_flow: 30
   solid: 20
 
-star_default:                     # NEW
-  solid_accent: 60
-  warm_sparkle: 40
+# ---------- Christmas only -------------------------------------------
+# A map of menus is a group: christmas.tree.star, christmas.angel.still...
+# Inside a group, short names find that group's looks first.
+christmas:
+  tree:
+    star:                           # NEW, the star on top of the pixel tree
+      solid_accent: 60
+      warm_sparkle: 40
 
-angel_still:                      # OLD: lists.presets.angel_still_neutral
-  angel_pastels_1: 50
-  angel_pastels_2: 50
-  angel_warm_white: 80
-  angel_pure_white: 80
-  angel_match_trees: 40           # OLD: angel_match_skirt
-  angel_match_wings: 40
-  angel_two_tone: 0               # NEW, parked until the parts ranges are checked
-  angel_wings_effect: 0           # NEW, parked
+  angel:
+    still:                          # OLD: lists.presets.angel_still_neutral
+      pastels_1: 50
+      pastels_2: 50
+      warm_white: 80
+      pure_white: 80
+      match_trees: 40           # OLD: angel_match_skirt
+      match_wings: 40
+      two_tone: 0               # NEW, parked until the parts ranges are checked
+      wings_effect: 0           # NEW, parked
 
-angel_moving:                     # OLD: lists.presets.angel_moving_neutral
-  warm_white_blends: 90
-  twinklefox_whites: 70
+    moving:                         # OLD: lists.presets.angel_moving_neutral
+      warm_white_blends: 90
+      twinklefox_whites: 70
 
-angel_still_rgw:                  # OLD: lists.presets.angel_still_rgw
-  angel_rgw_1: 90
-  angel_rgw_2: 90
+    still_rgw:                      # OLD: lists.presets.angel_still_rgw
+      rgw_1: 90
+      rgw_2: 90
 
-angel_still_rgb:                  # OLD: lists.presets.angel_still_rgb
-  angel_rgb_1: 80
-  angel_rgb_2: 80
+    still_rgb:                      # OLD: lists.presets.angel_still_rgb
+      rgb_1: 80
+      rgb_2: 80

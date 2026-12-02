@@ -3,6 +3,12 @@
 ## A plain list means equal odds; a map means weights.
 ## (Preset lists moved to menus.yaml, host lists moved to zones.yaml.)
 ##
+## Groups: a map of items is a group, so names can nest (at most 3 deep):
+##   christmas: { angel: { still: ... } }   is   christmas.angel.still
+## Write the full dotted name, or a short one: it's looked up in your own
+## group first, then each group above, then the top level. Christmas scenes
+## (show type group: christmas) can say angel.still. See docs/show-config-design.md.
+##
 ## !pick memory is keyed by the list name and lasts one scene:
 ##   !pick xmas_rgw                               first use picks & remembers, later uses recall
 ##   !pick { from: xmas_rgw, next: true }         a new pick, unique by default
@@ -23,7 +29,6 @@ white_temps:  [white, warm_white, cool_white]
 white_sats:   [white, white_med, white_dim]
 white_all:    [white, warm_white, cool_white, white_med, white_dim]
 blue_white:   [blue, white]          # OLD name: blue (clashed with the colour)
-hw_trio:      [hw_purple, hw_green, hw_orange]
 
 ## palette lists, picked the same way:  pal: !pick fireworks_pals
 fireworks_pals:                      # OLD: lists.palettes.fireworks_1d
@@ -46,3 +51,7 @@ colorful_pals:                       # OLD: lists.palettes.colorful_pals
   Orange & Teal: 20
   Rainbow: 10
   Temperature: 30
+
+## Halloween lists: halloween.trio, or just trio in Halloween scenes.
+halloween:
+  trio:       [purple, green, orange]    # OLD: hw_trio (halloween colours, by group)

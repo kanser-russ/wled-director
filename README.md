@@ -18,7 +18,7 @@ The configuration logic is quite wild, the entire project could use a rewrite.  
 | `nodes.yaml` | hardware: WLED nodes, segments, layouts, spans, floods |
 | `zones.yaml` | what moves together, `follows`, zone defaults |
 | `colors.yaml`, `lists.yaml`, `schemes.yaml` | colours, pick lists, colour schemes |
-| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus |
+| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus; both can nest in groups (`christmas.angel.still`) |
 | `shows/*.yaml` | show types and their scenes (every old scene is ported under its old key) |
 
 The old engine stays on `main`. To compare, keep it in its own checkout and

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .frozen import FrozenDict, freeze
+from .names import apply_groups
 from .tags import ConfigError, load_file
 
 # Director-only keys on a look; everything else is WLED JSON state.
@@ -85,7 +86,9 @@ class Zone:
 class Config:
     def __init__(self, tree: Mapping, path: str = "config"):
         self.path = path
-        self.tree: FrozenDict = freeze(tree)
+        # groups in looks/menus/lists/colors flattened to dotted names, every
+        # reference rewritten to its full name (names.py)
+        self.tree: FrozenDict = freeze(apply_groups(tree, LOOK_META))
         t = self.tree
         self.settings: Mapping = t.get("settings") or FrozenDict()
         self.mqtt: Mapping = t.get("mqtt") or FrozenDict()

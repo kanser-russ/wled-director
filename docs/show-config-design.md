@@ -32,6 +32,31 @@ knob, and every knob has an "off" value that plays exactly as written.
 
 Vocabulary: show type (xmas) > scene (one entry in shows/xmas.yaml) > zone > target > node.
 
+## Groups and names (added 2026-12-02, Russ's call)
+
+`looks`, `menus`, `lists` and `colors` can nest items in groups (nested keys in
+the same file, or `name: !include file.yaml`). An item's full name is its dotted
+path: `christmas.angel.wings_effect`, `halloween.orange`.
+
+- Group or item is decided by content: a look has look/WLED keys (seg, fx, col,
+  busyness, parts...); a menu or list is a list or a map of numeric weights; a
+  colour is `[r, g, b]` or hex. Any other map is a group. At most 3 groups deep;
+  no dots in key names; the same full name can't be both a look and a menu.
+- A short name is looked up in the referrer's own group, then each group above,
+  then the top level. No sideways search. Scenes use their show type's `group:`
+  (defaults to the show type key; xmas has `group: christmas`), so a Christmas
+  scene can say `angel.still` and a Halloween one `trio` or `orange`.
+- Look names (`look:`, menus, companions, fallbacks) only match looks/menus;
+  `!pick` names only match lists; other strings only match colours. So the
+  angel look `warm_white` never shadows the colour `warm_white`.
+- Resolved once at load (`names.py`): sections are flattened and every reference
+  is rewritten to its full name, so the engine, pick memory, logs and MQTT only
+  see full names. Unknown look names (and unknown dotted colour/list names) stop
+  the load with a "did you mean" hint, so `wled-director check` catches them.
+- Shipped groups: `christmas.angel` (angel looks and menus), `christmas.tree`
+  (2D pixel tree looks, star looks, the `star` menu), `halloween` (colours,
+  `trio` list, `phase` and `candle_flicker` looks). Room for `halloween.pumpkins`.
+
 ## Zones and targets
 
 - A **target** is a whole node (`porch`), a node's named segment

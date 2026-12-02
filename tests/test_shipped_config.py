@@ -37,7 +37,7 @@ def test_every_old_scene_was_ported(shipped):
 def test_halloween_trio_colours_are_distinct(shipped):
     for seed in range(10):
         s = Scene(shipped, "halloween", "solid_hw_split_trio", rng=random.Random(seed))
-        assert len(set(s.memory.slots["hw_trio"])) == len(s.memory.slots["hw_trio"])
+        assert len(set(s.memory.slots["halloween.trio"])) == len(s.memory.slots["halloween.trio"])
 
 
 def test_angel_dark_at_halloween(shipped):

@@ -13,6 +13,12 @@
 ##   fallback   look to play on a node whose WLED lacks this effect
 ##   layout / parts         angel layouts and named LED groups (nodes.yaml)
 ##
+## Groups: a map of items is a group, so names can nest (at most 3 deep):
+##   christmas: { angel: { still: ... } }   is   christmas.angel.still
+## Write the full dotted name, or a short one: it's looked up in your own
+## group first, then each group above, then the top level. Christmas scenes
+## (show type group: christmas) can say angel.still. See docs/show-config-design.md.
+##
 ## Random values are  nominal~band:  sx: !rand 80~40  = around 80, +-40.
 ## [min, max] still works and is read as its midpoint~half-width.
 ##
@@ -157,12 +163,6 @@ noise_flow:                       # NEW: noise2 in scheme colours, also fine on 
   seg:
     - { fx: Noise 2, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
 
-hw_phase:                         # OLD preset: hw_phase (Halloween)
-  busyness: 25
-  motion: flow
-  seg:
-    - { fx: Plasma, pal: "* Colors Only", col: [!pick primary, black, black], sx: 45, ix: 55 }
-
 candle:                           # OLD preset: candle
   busyness: 20
   motion: flicker
@@ -171,13 +171,6 @@ candle:                           # OLD preset: candle
     - { fx: Candle Multi, pal: Fire, sx: !rand 90~50, ix: !rand 228~28 }   # OLD: (40,140) / (200,255)
   on_strip:
     seg: [{ spc: 1, mi: true }]
-
-candle_flicker:                   # NEW: replaces the four Halloween pumpkin blocks
-  busyness: 20
-  motion: flicker
-  seg:
-    - { fx: Fire Flicker, pal: "* Color Gradient", col: [orange, black, black],
-        sx: !rand 238~18, ix: !rand 188~8 }
 
 # ---------- medium ---------------------------------------------------
 dissolve:                         # OLD preset: dissolve
@@ -357,144 +350,165 @@ fireworks_1d:                     # OLD preset: fireworks_1d
   seg:
     - { fx: Fireworks 1D, pal: !pick fireworks_pals, sx: !rand 80~20, ix: 0 }
 
-# ---------- 2D (pixel tree) ------------------------------------------
-# NEW. Candidates from the design doc; untested on the tree.
-rainbow_spiral:
-  busyness: 60
-  motion: flow
-  dims: [2d]
-  own_palette: true
-  seg:
-    - { fx: DNA Spiral, pal: Rainbow, sx: !rand 90~30 }
-  # While this plays on the pixel tree, these suit the star.
-  companions:
-    star: { warm_sparkle: 40, rainbow_star: 30, solid_accent: 30 }
+# ---------- Christmas only -------------------------------------------
+# A map of looks is a group: these are christmas.tree.rainbow_spiral and
+# so on. Christmas scenes can say tree.rainbow_spiral; looks inside the
+# same group just say rainbow_spiral.
+christmas:
+  tree:                           # the pixel tree (2D) and its star
+    # 2D candidates from the design doc; untested on the tree.
+    rainbow_spiral:
+      busyness: 60
+      motion: flow
+      dims: [2d]
+      own_palette: true
+      seg:
+        - { fx: DNA Spiral, pal: Rainbow, sx: !rand 90~30 }
+      # While this plays on the pixel tree, these suit the star.
+      companions:
+        star: { warm_sparkle: 40, rainbow_star: 30, solid_accent: 30 }
 
-polar_lights:
-  busyness: 25
-  motion: flow
-  dims: [2d]
-  seg:
-    - { fx: Polar Lights, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
+    polar_lights:
+      busyness: 25
+      motion: flow
+      dims: [2d]
+      seg:
+        - { fx: Polar Lights, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
 
-drift_2d:
-  busyness: 25
-  motion: flow
-  dims: [2d]
-  seg:
-    - { fx: Drift, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
+    drift_2d:
+      busyness: 25
+      motion: flow
+      dims: [2d]
+      seg:
+        - { fx: Drift, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
 
-soap_2d:
-  busyness: 30
-  motion: flow
-  dims: [2d]
-  seg:
-    - { fx: Soap, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
+    soap_2d:
+      busyness: 30
+      motion: flow
+      dims: [2d]
+      seg:
+        - { fx: Soap, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
 
-sindots_2d:
-  busyness: 30
-  motion: twinkle
-  dims: [2d]
-  seg:
-    - { fx: Sindots, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
+    sindots_2d:
+      busyness: 30
+      motion: twinkle
+      dims: [2d]
+      seg:
+        - { fx: Sindots, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
 
-# ---------- star / angel ---------------------------------------------
-warm_sparkle:
-  busyness: 20
-  motion: twinkle
-  seg:
-    - { fx: Sparkle, pal: 0, col: [warm_white, black, black], sx: !rand 60~20 }
+    warm_sparkle:
+      busyness: 20
+      motion: twinkle
+      seg:
+        - { fx: Sparkle, pal: 0, col: [warm_white, black, black], sx: !rand 60~20 }
 
-rainbow_star:
-  busyness: 40
-  motion: flow
-  own_palette: true
-  seg:
-    - { fx: Rainbow, pal: 0 }
+    rainbow_star:
+      busyness: 40
+      motion: flow
+      own_palette: true
+      seg:
+        - { fx: Rainbow, pal: 0 }
 
-# Angel LEDs (from the old presets.yaml comment): 0-8,15 = skirt, 9 = head,
-# 10 = hands, 11-14 = wings, with ledmap 0. The old presets below are copied
-# exactly as WLED "i" arrays ([start, stop, colour] / [index, colour]).
-angel_pastels_1:                  # OLD preset: angel_pastels_1
-  busyness: 0
-  motion: static
-  seg: { i: [0, 9, D0D0FF, 10, 13, FFD0D0, 14, FFF0D0, 15, FFF0D0] }
+  angel:
+    # Angel LEDs (from the old presets.yaml comment): 0-8,15 = skirt, 9 = head,
+    # 10 = hands, 11-14 = wings, with ledmap 0. The old presets below are copied
+    # exactly as WLED "i" arrays ([start, stop, colour] / [index, colour]).
+    pastels_1:                  # OLD preset: angel_pastels_1
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, D0D0FF, 10, 13, FFD0D0, 14, FFF0D0, 15, FFF0D0] }
 
-angel_pastels_2:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 9, FFD0D0, 10, 13, D0D0FF, 14, FFF0D0, 15, FFF0D0] }
+    pastels_2:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, FFD0D0, 10, 13, D0D0FF, 14, FFF0D0, 15, FFF0D0] }
 
-angel_warm_white:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 13, FFF0E0, 14, FFF0D0, 15, FFF0D0] }
+    warm_white:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 13, FFF0E0, 14, FFF0D0, 15, FFF0D0] }
 
-angel_pure_white:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 13, FFFFFF, 14, FFF0E0, 15, FFF0E0] }
+    pure_white:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 13, FFFFFF, 14, FFF0E0, 15, FFF0E0] }
 
-angel_rgb_1:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 9, 00FF00, 10, 13, 0000FF, 14, FF0000, 15, FF0000] }
+    rgb_1:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, 00FF00, 10, 13, 0000FF, 14, FF0000, 15, FF0000] }
 
-angel_rgb_2:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 9, FF0000, 10, 13, 0000FF, 14, 00FF00, 15, 00FF00] }
+    rgb_2:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, FF0000, 10, 13, 0000FF, 14, 00FF00, 15, 00FF00] }
 
-angel_rgw_1:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 9, FF0000, 10, 13, 00FF00, 14, FFF0F0, 15, FFF0F0] }
+    rgw_1:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, FF0000, 10, 13, 00FF00, 14, FFF0F0, 15, FFF0F0] }
 
-angel_rgw_2:
-  busyness: 0
-  motion: static
-  seg: { i: [0, 9, 00FF00, 10, 13, FF0000, 14, FFF0F0, 15, FFF0F0] }
+    rgw_2:
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, 00FF00, 10, 13, FF0000, 14, FFF0F0, 15, FFF0F0] }
 
-angel_two_tone:                   # NEW: one look for the six above, colours from the scheme
-  busyness: 0
-  motion: static
-  # "parts" are named LED groups from nodes.yaml (the part ranges there are
-  # a guess from the old comment; check them on the angel).
-  parts:
-    skirt: !pick primary
-    wings: !pick accent           # falls back to secondary/primary if the scheme has no accent
-    head:  warm_white
-    hands: warm_white
+    two_tone:                   # NEW: one look for the six above, colours from the scheme
+      busyness: 0
+      motion: static
+      # "parts" are named LED groups from nodes.yaml (the part ranges there are
+      # a guess from the old comment; check them on the angel).
+      parts:
+        skirt: !pick primary
+        wings: !pick accent           # falls back to secondary/primary if the scheme has no accent
+        head:  warm_white
+        hands: warm_white
 
-angel_match_trees:                # OLD: angel_match_skirt (copy: tree-in on the skirt)
-  busyness: 0~20
-  motion: static
-  layout: skirt                   # segments, because the skirt runs an effect
-  transition: 20
-  seg:
-    # !copy reads the resolved state of another zone's first target.
-    - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Skirt }
-    - { n: Top, fx: Solid, pal: 0, col: [warm_white, black, black] }
+    match_trees:                # OLD: angel_match_skirt (copy: tree-in on the skirt)
+      busyness: 0~20
+      motion: static
+      layout: skirt                   # segments, because the skirt runs an effect
+      transition: 20
+      seg:
+        # !copy reads the resolved state of another zone's first target.
+        - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Skirt }
+        - { n: Top, fx: Solid, pal: 0, col: [warm_white, black, black] }
 
-angel_match_wings:                # OLD: angel_match_wings (copy: tree-in on the wings)
-  busyness: 0~20
-  motion: static
-  layout: wings
-  transition: 20
-  seg:
-    - { n: Skirt, fx: Solid, pal: 0, col: [warm_white, black, black] }
-    - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Wings }
-    - { n: Top,   fx: Solid, pal: 0, col: [warm_white, black, black] }
+    match_wings:                # OLD: angel_match_wings (copy: tree-in on the wings)
+      busyness: 0~20
+      motion: static
+      layout: wings
+      transition: 20
+      seg:
+        - { n: Skirt, fx: Solid, pal: 0, col: [warm_white, black, black] }
+        - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Wings }
+        - { n: Top,   fx: Solid, pal: 0, col: [warm_white, black, black] }
 
-angel_wings_effect:               # NEW: any effect on the wings
-  busyness: 30
-  motion: twinkle
-  layout: wings
-  seg:
-    - { n: Skirt, fx: Solid, col: [!pick neutral, black, black] }
-    - { n: Wings, fx: Twinklefox, pal: "* Colors 1&2",
-        col: [!pick primary, white, black], sx: !rand 80~30 }
-    - { n: Top,   fx: Solid, col: [warm_white, black, black] }
+    wings_effect:               # NEW: any effect on the wings
+      busyness: 30
+      motion: twinkle
+      layout: wings
+      seg:
+        - { n: Skirt, fx: Solid, col: [!pick neutral, black, black] }
+        - { n: Wings, fx: Twinklefox, pal: "* Colors 1&2",
+            col: [!pick primary, white, black], sx: !rand 80~30 }
+        - { n: Top,   fx: Solid, col: [warm_white, black, black] }
+
+# ---------- Halloween ------------------------------------------------
+# Inside this group a colour like orange means halloween.orange (colors.yaml).
+halloween:
+  phase:                         # OLD preset: hw_phase (Halloween)
+    busyness: 25
+    motion: flow
+    seg:
+      - { fx: Plasma, pal: "* Colors Only", col: [!pick primary, black, black], sx: 45, ix: 55 }
+
+  candle_flicker:                   # NEW: replaces the four Halloween pumpkin blocks
+    busyness: 20
+    motion: flicker
+    seg:
+      - { fx: Fire Flicker, pal: "* Color Gradient", col: [orange, black, black],
+          sx: !rand 238~18, ix: !rand 188~8 }
 
 # ---------- plain colours (single-scene show types) ------------------
 solid_uv:

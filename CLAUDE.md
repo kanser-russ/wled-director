@@ -54,6 +54,7 @@ Phases:
 | `tags.py` | YAML loader (`!include`, on/off keys fixed) and tags: Rand, Chance, Pick, Hue, Drift, Copy, Replace; bands |
 | `frozen.py` | FrozenDict / freeze: loaded config is read-only |
 | `config.py` | `load_config()` -> `Config` with typed Node/Flood/Zone/Target views |
+| `names.py` | nested groups in looks/menus/lists/colors: flattened to dotted names, short names rewritten at load |
 | `merge.py` | the one recursive `merge()` (seg by name/position, col by slot, ~ deletes, Layered tags) |
 | `resolve.py` | `Context`, `PickMemory` (slots, dependents, reroll), `resolve()` |
 | `colors.py` | names/hex to RGB, hue maths, hue specs for schemes and `!hue` |
@@ -86,6 +87,10 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - MQTT timers become ISO timestamps (`status/scene_ends_at`, `status/next_animate_at`);
   old HH:MM:SS timer topics still published this season (`mqtt.legacy_timers`).
 - Flood topics stay under the base topic and retained, exactly like the old engine.
+- Nested groups (looks, menus, lists, colors): dotted full names, short names
+  resolve own group > up > top, show type `group:` for scenes, max 3 deep,
+  errors on unknown names. Groups: `christmas.angel`, `christmas.tree`, `halloween`.
+  See "Groups and names" in the design doc.
 
 ## Choices made while building 2.0 (marked for Russ to confirm)
 
@@ -99,6 +104,9 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - Uplights default (zones.yaml, from the mock-up) lights them 50% of the time
   in scenes that don't mention them; the old engine left them off.
 - `wildness` 50 is not "neutral": with no value received, bands play unskewed.
+- Old flat names (`angel_*`, `hw_*`, `star_default`) were renamed into the groups with
+  no aliases. `halloween.candle_flicker` now uses `halloween.orange` (240,150,0)
+  instead of the top-level orange (255,170,0).
 - The angel's `parts:` ranges are a guess from an old comment, so the new
   parts-based angel looks are weight 0 in `menus.yaml`; the old exact "i" presets are used.
 
