@@ -147,6 +147,10 @@ def run(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         log.info("interrupted, exiting")
         return 0
+    except BrokenPipeError:
+        # output piped into head/less that closed early: not an error
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
     except SystemExit:
         raise
     except BaseException:
