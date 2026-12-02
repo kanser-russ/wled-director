@@ -1,166 +1,48 @@
-# lists.yaml
-# Referenced in config with $list(*name*)
-#
-# FORMAT:
-# category:
-#   list_name:
-#     list_item: weight for weighted pick
+## =====================================================================
+## lists.yaml  -  colour and palette lists for !pick.
+## A plain list means equal odds; a map means weights.
+## (Preset lists moved to menus.yaml, host lists moved to zones.yaml.)
+##
+## !pick memory is keyed by the list name and lasts one scene:
+##   !pick xmas_rgw                               first use picks & remembers, later uses recall
+##   !pick { from: xmas_rgw, next: true }         a new pick, unique by default
+##   !pick { from: xmas_rgw, next: true, unique: false }
+##   !pick { from: xmas_rgw, nth: 2 }             the 2nd pick made from this list (picks it if needed)
+##   !pick { from: xmas_rgw, as: floods }         separate memory slot for the same list
+## =====================================================================
 
+green_red:    [green, red]
+rgb:          [red, green, blue]
+rgb_dim:      [red_dim, green_dim, blue_dim]
+rgbw:         [red, green, blue, white]
+rgbw_dim:     [red_dim, green_dim, blue_dim, white_dim]
+xmas_trad:    [red, green, blue, yellow]
+xmas_rainbow: [red, green, yellow, orange, blue, purple]
+xmas_rgw:     [red, white, green]
+white_temps:  [white, warm_white, cool_white]
+white_sats:   [white, white_med, white_dim]
+white_all:    [white, warm_white, cool_white, white_med, white_dim]
+blue_white:   [blue, white]          # OLD name: blue (clashed with the colour)
+hw_trio:      [hw_purple, hw_green, hw_orange]
 
+## palette lists, picked the same way:  pal: !pick fireworks_pals
+fireworks_pals:                      # OLD: lists.palettes.fireworks_1d
+  Rainbow: 10
+  Fire: 40
+  Grintage: 25
+  Pink Candy: 10
+  Yelmag: 20
+  Red Reaf: 40
+  Orange & Teal: 40
+  Cloud: 40
+  "* Random Cycle": 80
 
-#===============================================================
-#  COLORS
-#===============================================================
-colors:
-  green_red:    [ green, red ]
-  rgb:          [ red, green, blue ]
-  rgb_dim:      [ red_dim, green_dim, blue_dim ]
-  rgbw_dim:     [ red_dim, green_dim, blue_dim, white_dim ]
-  rgbw:         [ red, green, blue, white ]
-  xmas_trad:    [ red, green, blue, yellow ]
-  xmas_rainbow: [ red, green, yellow, orange, blue, purple ]
-  xmas_rgw:     [ red, white, green ]
-  white_temps:  [ white, warm_white, cool_white ]
-  white_sats:   [ white, white_med, white_dim ]
-  white_all:    [ white, warm_white, cool_white, white_med, white_dim ]
-  blue:         [ blue, white ]
-  hw_trio:      [ hw_purple, hw_green, hw_orange ]
-
-
-#===============================================================
-#  PALETTES
-#===============================================================
-palettes:
-  fireworks_1d:
-    Rainbow: 10
-    Fire: 40
-    Grintage: 25
-    Pink Candy: 10
-    Yelmag: 20
-    Red Reaf: 40
-    Orange & Teal: 40
-    Cloud: 40
-    "* Random Cycle": 80
-
-  colorful_pals:
-    C9 New: 60
-    Sherbet: 30
-    Icefire: 50
-    Lava: 30
-    Light Pink: 40
-    Orange & Teal: 20
-    Rainbow: 10
-    Temperature: 30
-
-#===============================================================
-#  PRESETS
-#===============================================================
-presets:
-  xmas_white:
-    solid_white: 30
-    solid_warm_white: 50
-    twinklefox_whites: 70
-    warm_white_blends: 30
-
-  xmas_red_green:
-    fade: 50
-    dissolve: 50
-    oscillate: 50
-    xmas_blends: 50
-
-  crazy:
-    ripple: 50
-    scanner_dual: 50
-    dynamic_smooth: 10
-    flow: 50
-
-  pride:
-    rainbow: 50
-    rainbow_runner: 50
-    sinelon_rainbow: 50
-    noise3_rainbow: 50
-  
-  single_color:
-    noise2: 50
-    fairy_twinkle: 50
-    chunchun: 50
-
-
-  multi_color:
-    noise2: 50
-    fairy_twinkle: 50
-    color_twinkles: 50
-    fireworks_starburst: 25
-    scanner_dual_multi: 25
-    chase2: 30
-    chase3: 50
-    flow_multi: 50
-
-  multi_color_hue:
-    noise2: 50
-    fairy_twinkle: 50
-    color_twinkles: 50
-    colorful: 20
-    fireworks_starburst_dim: 25
-    scanner_dual_multi: 25
-    chase2: 30
-    chase3: 50
-    flow_multi: 50
-
-  angel_still_neutral:
-    angel_pastels_1: 50
-    angel_pastels_2: 50
-    angel_warm_white: 80
-    angel_pure_white: 80
-    angel_match_skirt: 40
-    angel_match_wings: 40
-
-  angel_moving_neutral:
-    warm_white_blends: 90
-    twinklefox_whites: 70
-
-  angel_still_rgw:
-    angel_rgw_1: 90
-    angel_rgw_2: 90
-
-  angel_still_rgb:
-    angel_rgb_1: 80
-    angel_rgb_2: 80
-
-  hue_cane:
-    hue_cane_chase: 20
-    hue_cane_noise2: 50
-    hue_cane_twinkles: 50
-
-
-#===============================================================
-#  HOSTS
-#===============================================================
-hosts:
-  strips:       [ puck ]
-  strings:      [ tree-in, tree-out, trees-small, garage, porch, stair_railing, fiber-tree, pixel-tree ]
-  eves:         [ porch, garage, stair_railing ]
-  trees:        [ tree-in, tree-out, trees-small, puck, fiber-tree, pixel-tree ]
-  all_no_angel: [ tree-in, tree-out, porch, garage, puck, trees-small, stair_railing, fiber-tree, pixel-tree ]
-  all:          [ tree-in, tree-out, porch, garage, puck, trees-small, angel, stair_railing, fiber-tree, pixel-tree ]
-
-
-#===============================================================
-#  FLOODS
-#===============================================================
-floods:
-  ## universal groups
-  all:          [ rgb-1, rgb-2, rgb-3, rgb-4, hue-rgb1 ]
-  porch:        [ rgb-1, rgb-2, rgb-3, hue-rgb1 ]
-  windows:      [ hue-rgb1 ]
-
-  ## halloween specific
-  skeleton:     [ rgb-4 ]
-  
-
-  ## christmas specific
-  snowman:      [ rgb-4 ]
-  santa:        [ rgb-3 ]
-  uplights:     [ rgb-1, rgb-2, rgb-3 ]
-  xmas_set:     [ rgb-1, rgb-2, rgb-3, rgb-4 ]
-  
+colorful_pals:                       # OLD: lists.palettes.colorful_pals
+  C9 New: 60
+  Sherbet: 30
+  Icefire: 50
+  Lava: 30
+  Light Pink: 40
+  Orange & Teal: 20
+  Rainbow: 10
+  Temperature: 30

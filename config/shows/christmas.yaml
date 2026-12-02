@@ -1,664 +1,532 @@
-# defaults:
-#   floods:
-#     rgb-4:
-#       chance: 50
-#       data:
-#         col: white
-#         bri: 20
+## =====================================================================
+## shows/christmas.yaml  -  the Christmas show type, holding scenes.
+##
+## Every old scene from legacy/shows/christmas.yaml is here under its OLD
+## key, so you can run the same scene on both engines and compare:
+##   wled-director dry-run -t xmas -s rgb
+##   wled-director --legacy          (old engine, old config)
+##
+## Translation notes that apply to many scenes:
+##  - OLD groups "all" / "all_no_angel" = eaves plus  trees: { copy: eaves }
+##    (copy = the trees get exactly the eaves' resolved look, speeds and
+##    colours, like one big group did). The aux stair railing copies the eaves
+##    and the pixel tree follows the trees on their own (zones.yaml).
+##    Groups that included the angel add  angel: { copy: eaves }.
+##  - OLD "animate: N" with no animate block re-rolled the group's data on
+##    every tick. NEW: animate: { every: N, reroll: [slots] } names exactly
+##    which picks change; everything else stays put.
+##  - OLD $rand_hue (same key in one group) = a scheme role or !hue { as: slot }.
+##  - OLD ^colour markers are gone: animate only touches what it lists.
+##  - The angel, star and uplights get their defaults (zones.yaml) in scenes
+##    that don't mention them.
+##
+## How a scene is built:
+##   1. roll the scheme's roles when first used (primary, secondary, accent, neutral)
+##   2. order zones so leads come before followers
+##   3. choose each zone's look (scene > companions > type default > zone default > follow > off)
+##   4. merge layers per target: defaults > copy > look > on_strip/on_matrix > scene global > zone wled
+##   5. resolve tags (!pick, !rand, ...) with this scene's memory
+##   6. send one request per node
+## On each animate tick the reroll slots are forgotten and the animate layer goes on top.
+## =====================================================================
 
-white_eves_hue_trees_floods:
-  weight: 50
-  duration: 150
-  animate: 50
+name: Christmas
+description: Red, green and warm white, with hue-split scenes mixed in.
 
-  groups:
-    eves:
-      preset: $rand_list(xmas_white)
+knobs:                            # overrides for every Christmas scene
+  matrix_2d: 30
 
-    trees:
-      preset: solid
-      data:
-        seg:
-          - col: [ $rand_hue<col>, black, black ]
-
-  floods:
-    uplights:
-      chance: 100
-      data:
-        bri: 128
-        col: $rand_hue<col>
-
-white_eves_redgrn_trees_floods:
-  weight: 50
-  duration: 150
-
-  groups:
-    eves:
-      preset: $rand_list(xmas_white)
-
-    trees:
-      preset: solid
-      data:
-        seg:
-          - col: [ $rand_list<c1>(!green_red), black, black ]
-
-  floods:
-    uplights:
-      chance: 100
-      data:
-        bri: 200
-        col: $rand_list<c2>(!green_red)
-
-
-sparkle_eves_xmas_trees:
-  weight: 50
-  duration: 150
-
-  groups:
-    eves:
-      preset: $rand_list(xmas_white)
-    trees:
-      preset: $list(xmas_red_green)
-  
-  floods:
-    uplights:
-      chance: 50
-      data:
-        bri: 50
-        col: white
+## Defaults for zones a scene doesn't mention (OLD: defaults.angel in
+## _config.yaml and the hard-coded angel code in pickShow()).
+defaults:
+  scheme: traditional             # roles a scene doesn't define (angel wings, star accent)
+  # Played when a node's firmware lacks a look's effect (after the look's and
+  # the node's own fallback). Matches the season's mood.
+  fallback: { look: twinklefox_whites }
+  zones:
+    angel:   { look: angel_still }
+    feature: { col: white, bri: 40, chance: 50 }    # snowman flood (NEW)
+    star:    { look: star_default }
 
 
-ripple_w_hue:
-  weight: 25
-  animate: $rand_int(10,60)
+scenes:
 
-  groups:
-    all_no_angel:
-      preset: hue_ripple
-      data:
-        seg:
-          - col: [ white, $rand_hue<c1>(200) ]
+  # ===================================================================
+  # Ported scenes (OLD keys)
+  # ===================================================================
 
-  # floods:
-  #   uplights:
-  #     chance: 100
-  #     data:
-  #       bri: 200
-  #       col: $rand_hue<c1>
+  # OLD: eves preset $rand_list(xmas_white) (bug: only $list worked there, so
+  # the eaves got the blank preset), trees solid $rand_hue<col>, uplights
+  # $rand_hue<col>, animate 50 re-rolled the hue.
+  white_eves_hue_trees_floods:
+    name: White eaves, coloured trees
+    description: Whites on the eaves; trees and uplights share one hue that changes every 50 s.
+    weight: 50
+    duration: 150
+    scheme: one_hue
+    zones:
+      eaves:    { look: xmas_white }
+      trees:    { look: solid }                    # solid uses !pick primary
+      uplights: { col: !pick primary, bri: 128, chance: 100 }
+    animate:
+      every: 50
+      reroll: [primary]           # trees and uplights change together, eaves stay put
 
-ripple_w_rgb:
-  weight: 50
-  animate: 60
+  # OLD: trees $rand_list<c1>(!green_red), uplights $rand_list<c2>(!green_red)
+  # ("!" = the floods take whichever the trees didn't). NEW: the traditional
+  # scheme's primary and secondary are two unique picks from green_red.
+  white_eves_redgrn_trees_floods:
+    weight: 50
+    duration: 150
+    scheme: traditional
+    zones:
+      eaves:    { look: xmas_white }
+      trees:    { look: solid }
+      uplights: { col: !pick secondary, bri: 200, chance: 100 }
 
-  groups:
-    all_no_angel:
-      preset: hue_ripple
-      data:
-        seg:
-          - col: [ white, $rand_list<c1>(rgbw_dim) ]
+  sparkle_eves_xmas_trees:
+    weight: 50
+    duration: 150
+    zones:
+      eaves:    { look: xmas_white }
+      trees:    { look: xmas_red_green }
+      uplights: { col: white, bri: 50, chance: 50 }
 
-  floods:
-    uplights:
-      chance: 100
-      data:
-        bri: 75
-        col: $rand_list<c1>(rgbw_dim)
+  ripple_w_hue:
+    weight: 25
+    zones:
+      eaves:
+        look: hue_ripple
+        wled: { seg: [{ col: [white, !hue { as: c1, val: 200 }] }] }   # OLD: $rand_hue<c1>(200)
+      trees: { copy: eaves }
+    animate:
+      every: !rand [10, 60]       # OLD: $rand_int(10,60)
+      reroll: [c1]
 
-ripple_hue_w:
-  weight: 25
-  animate: $rand_int(10,60)
+  ripple_w_rgb:
+    weight: 50
+    zones:
+      eaves:
+        look: hue_ripple
+        wled: { seg: [{ col: [white, !pick rgbw_dim] }] }
+      trees: { copy: eaves }
+      uplights: { col: !pick rgbw_dim, bri: 75, chance: 100 }          # same remembered colour
+    animate:
+      every: 60
+      reroll: [rgbw_dim]          # new colour everywhere at once
 
-  groups:
-    all_no_angel:
-      preset: hue_ripple
-      data:
-        seg:
-          - col: [ $rand_hue<c1>, white_dim ]
+  ripple_hue_w:
+    weight: 25
+    zones:
+      eaves:
+        look: hue_ripple
+        wled: { seg: [{ col: [!hue { as: c1 }, white_dim] }] }
+      trees: { copy: eaves }
+      uplights: { col: white_dim, bri: 75, chance: 100 }
+    animate:
+      every: !rand [10, 60]
+      reroll: [c1]
 
-  floods:
-    uplights:
-      chance: 100
-      data:
-        bri: 75
-        col: white_dim
+  ripple_all_hue_w:               # OLD group "all" (angel too)
+    weight: 25
+    zones:
+      eaves:
+        look: hue_ripple
+        wled: { seg: [{ col: [!hue { as: c1 }, white_dim] }] }
+      trees: { copy: eaves }
+      angel: { copy: eaves }
+    animate:
+      every: !rand [10, 60]
+      reroll: [c1]
 
-ripple_all_hue_w:
-  weight: 25
-  animate: $rand_int(10,60)
+  ripple_all_hue_rand_cycle:
+    weight: 25
+    zones:
+      eaves: { look: ripple_rnd_white }
+      trees: { copy: eaves }
+      angel: { copy: eaves }
 
-  groups:
-    all:
-      preset: hue_ripple
-      data:
-        seg:
-          - col: [ $rand_hue, white_dim ]
+  ripple_rgb_w:
+    weight: 25
+    zones:
+      eaves:
+        look: hue_ripple
+        wled: { seg: [{ col: [!pick rgbw, white_dim] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 60
+      reroll: [rgbw]
 
-ripple_all_hue_rand_cycle:
-  weight: 25
+  # OLD: data col [rgb, white_all], animate col [ $rand_list(rgb) ]: only the
+  # first colour changes. NEW: an animate layer only touches what it lists.
+  rolling_balls_rgb_w:
+    weight: 20
+    zones:
+      eaves:
+        look: rolling_balls
+        wled: { seg: [{ col: [!pick rgb, !pick white_all] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 60
+      zones:
+        eaves: { seg: [{ col: [!pick { from: rgb, next: true }] }] }   # col merges slot by slot
 
-  groups:
-    all:
-      preset: ripple_rnd_white
+  rolling_balls_w_rgb:
+    weight: 20
+    zones:
+      eaves:
+        look: rolling_balls
+        wled: { seg: [{ col: [!pick white_temps, !pick rgb] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 60
+      reroll: [white_temps, rgb]
 
-ripple_rgb_w:
-  weight: 25
-  animate: 60
+  rgb_glitter:
+    weight: 10
+    zones:
+      eaves: { look: solid_glitter }
+      trees: { copy: eaves }
+    animate:
+      every: 60
+      zones:
+        eaves: { seg: [{ col: [!pick { from: rgbw_dim, next: true }] }] }
 
-  groups:
-    all_no_angel:
-      preset: hue_ripple
-      data:
-        seg:
-          - col: [ $rand_list(rgbw), white_dim ]
+  # OLD: animate rev: $rand_bool every 5 s. NEW: !chance 50.
+  rainbow_cane:
+    weight: 30
+    zones:
+      eaves:
+        look: rainbow_runner
+        wled: { seg: [{ col: [warm_white] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 5
+      zones:
+        eaves: { seg: [{ rev: !chance 50 }] }
 
-rolling_balls_rgb_w:
-  weight: 20
-  animate: 60
+  pride:
+    weight: 30
+    zones:
+      eaves: { look: pride }
+      trees: { copy: eaves }
+    animate:
+      every: 5
+      zones:
+        eaves: { seg: [{ rev: !chance 20 }] }   # OLD: $rand_bool(80,20) = true 20% of the time
 
-  groups:
-    all_no_angel:
-      preset: rolling_balls
-      data:
-        seg:
-          - col: [ $rand_list(rgb), $rand_list(white_all) ]
-      animate:
-        seg:
-          - col: [ $rand_list(rgb) ]
+  candle:
+    weight: 30
+    zones:
+      eaves: { look: candle }
+      trees: { copy: eaves }
 
-rolling_balls_w_rgb:
-  weight: 20
-  animate: 60
+  # OLD: col [ $rand_hue, warm_white, $rand_hue ] (same key, so the same hue twice)
+  matched_hue_cane_dup:
+    weight: 50
+    scheme: one_hue
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 50, seg: [{ col: [!pick primary, warm_white, !pick primary] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 30
+      reroll: [primary]
 
-  groups:
-    all_no_angel:
-      preset: rolling_balls
-      data:
-        seg:
-          - col: [ $rand_list(white_temps), $rand_list(rgb) ]
+  # OLD: $rand_hue<c1> and <c2>: two independent hues
+  matched_hue_cane_dub:
+    weight: 50
+    scheme: two_hues
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 75, seg: [{ col: [!pick primary, warm_white, !pick secondary] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 30
+      reroll: [primary, secondary]
 
-rgb_glitter:
-  weight: 10
-  animate: 60
+  # OLD: one preset for eaves and trees (<all> key), each group its own hue.
+  # NEW: trees copy the eaves (same look and speeds), then their own colour on top.
+  zoned_hue_cane_dup:
+    weight: 40
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 75, seg: [{ col: [!hue { as: eaves_hue }, warm_white] }] }
+      trees:
+        copy: eaves
+        wled: { transition: 75, seg: [{ col: [!hue { as: trees_hue }, warm_white] }] }
+    animate:
+      every: 30
+      reroll: [eaves_hue, trees_hue]
 
-  groups:
-    all_no_angel:
-      preset: solid_glitter
-      animate:
-        seg:
-          - col: [ $rand_list(rgbw_dim) ]
+  zoned_hue_cane_dub:
+    weight: 40
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 75, seg: [{ col: [!hue { as: c1e }, warm_white, !hue { as: c2e }] }] }
+      trees:
+        copy: eaves
+        wled: { transition: 75, seg: [{ col: [!hue { as: c1t }, warm_white, !hue { as: c2t }] }] }
+    animate:
+      every: 30
+      reroll: [c1e, c2e, c1t, c2t]
 
-rainbow_cane:
-  weight: 30
-  animate: 5
+  # OLD: tree-in, tree-out and each trees-small segment had their own hue.
+  # NEW: vary: target gives every tree (and segment) its own roll of !hue random.
+  multi_hue_cane_dup:
+    weight: 30
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 75, seg: [{ col: [!hue { as: eaves_hue }, warm_white] }] }
+      trees:
+        copy: eaves
+        vary: target
+        wled: { transition: 75, seg: [{ col: [!hue random, warm_white] }] }
+    animate:
+      every: 30
+      reroll: [eaves_hue]
+      zones:
+        trees: { seg: [{ col: [!hue random] }] }   # a fresh hue per tree on each tick
 
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: rainbow_runner
+  multi_hue_cane_dub:
+    weight: 30
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 75, seg: [{ col: [!hue { as: c1e }, warm_white, !hue { as: c2e }] }] }
+      trees:
+        copy: eaves
+        vary: target
+        wled: { transition: 75, seg: [{ col: [!hue random, warm_white, !hue random] }] }
+    animate:
+      every: 30
+      reroll: [c1e, c2e]
+      zones:
+        trees: { seg: [{ col: [!hue random, warm_white, !hue random] }] }
 
-      data:
-        seg:
-          - col: [ warm_white ]
+  hue_single:
+    weight: 50
+    duration: 300
+    scheme: one_hue
+    zones:
+      eaves:
+        look: single_color
+        wled: { transition: 100, seg: [{ pal: "* Colors 1&2", col: [!pick primary, black] }] }
+      trees: { copy: eaves }
+    animate:
+      every: 60
+      reroll: [primary]
 
-      animate:
-        seg:
-          - rev: $rand_bool
+  rgw_single:
+    weight: 30
+    duration: 150
+    zones:
+      eaves:
+        look: single_color
+        wled: { transition: 100, seg: [{ pal: "* Color 1", col: [!pick xmas_rgw, black] }] }
+      trees: { copy: eaves }
+      angel: { look: { angel_still: 50, angel_still_rgw: 50 } }   # OLD: $list(angel_still_neutral)(angel_still_rgw)
+    animate:
+      every: 60
+      reroll: [xmas_rgw]
 
-pride:
-  weight: 30
-  animate: 5
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(pride)
-
-      animate:
-        seg:
-          - rev: $rand_bool(80,20)
-
-candle:
-  weight: 30
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: candle
-
-matched_hue_cane_dup:
-  weight: 50
-  animate: 30
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(multi_color_hue)
-      data:
-        transition: 50
-        seg:
-          - col: [ $rand_hue, warm_white, $rand_hue ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white, $rand_hue ]
-
-matched_hue_cane_dub:
-  weight: 50
-  animate: 30
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(multi_color_hue)
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1>, warm_white, $rand_hue<c2> ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1>, warm_white, $rand_hue<c2> ]
-      
-zoned_hue_cane_dup:
-  weight: 40
-  animate: 30
-
-  groups:
-    eves: 
-      hosts: $list(eves)
-      preset: $list(multi_color_hue)<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-
-    trees:
-      hosts: $list(trees)
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-
-zoned_hue_cane_dub:
-  weight: 40
-  animate: 30
-
-  groups:
-    eves: 
-      hosts: $list(eves)
-      preset: $list(multi_color_hue)<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1e>, warm_white, $rand_hue<c2e> ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1e>, warm_white, $rand_hue<c2e> ]
-
-    trees:
-      hosts: $list(trees)
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1t>, warm_white, $rand_hue<c2t> ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1t>, warm_white, $rand_hue<c2t> ]
-
-multi_hue_cane_dup:
-  weight: 30
-  animate: 30
-
-  groups:
-    eves:
-      hosts: $list(eves)
-      preset: $list(multi_color_hue)<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-    tree-in:
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-    tree-out:
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-    trees-small:
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1>, warm_white ]
-          - col: [ $rand_hue<c2>, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1>, warm_white ]
-          - col: [ $rand_hue<c2>, warm_white ]
-
-multi_hue_cane_dub:
-  weight: 30
-  animate: 30
-
-  groups:
-    eves:
-      hosts: $list(eves)
-      preset: $list(multi_color_hue)<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1e>, warm_white, $rand_hue<c2e> ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1e>, warm_white, $rand_hue<c2e> ]
-    tree-in:
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1ti>, warm_white, $rand_hue<c2ti> ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1ti>, warm_white, $rand_hue<c2ti> ]
-    tree-out:
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1to>, warm_white, $rand_hue<c2to> ]
-      animate:
-        seg:
-          - col: [ $rand_hue<c1to>, warm_white, $rand_hue<c2to> ]
-    trees-small:
-      preset: $list<all>
-      data:
-        transition: 75
-        seg:
-          - col: [ $rand_hue<c1a>, warm_white, $rand_hue<c2a> ]
-          - col: [ $rand_hue<c1b>, warm_white, $rand_hue<c2b> ]  
-      animate:
-        seg:
-          - col: [ $rand_hue<c1a>, warm_white, $rand_hue<c2a> ]
-          - col: [ $rand_hue<c1b>, warm_white, $rand_hue<c2b> ]         
-
-hue_single:
-  weight: 50
-  animate: 60
-  duration: 300
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(single_color)
-      data:
-          transition: 100
+  # OLD: $rand_list<c1>(!rgb), <c2>, <c3>: three different colours
+  rgb:
+    weight: 40
+    duration: 150
+    zones:
+      eaves:
+        look: multi_color
+        wled:
           seg:
-            - pal: "* Colors 1&2"
-              col: [$rand_hue, ^black]
+            - pal: "* Colors Only"
+              col: [!pick { from: rgb, nth: 1 }, !pick { from: rgb, nth: 2 }, !pick { from: rgb, nth: 3 }]
+      trees: { copy: eaves }
+      angel: { look: { angel_still: 50, angel_still_rgb: 50 } }
 
-rgw_single:
-  weight: 30
-  animate: 60
-  duration: 150
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(single_color)
-      data:
-        transition: 100
-        seg:
-          - pal: "* Color 1"
-            col: [$rand_list(xmas_rgw), ^black]
-      animate:
-        seg:
-          - col: [ $rand_list<c1>(xmas_rgw), ^black]
-    angel:
-      preset: $list(angel_still_neutral)(angel_still_rgw)
-
-rgb:
-  weight: 40
-  duration: 150
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(multi_color)
-      data:
-        seg:
-          - col: [ $rand_list<c1>(!rgb), $rand_list<c2>(!rgb), $rand_list<c3>(!rgb) ]
-            pal: "* Colors Only"
-    angel:
-      preset: $list(angel_still_neutral)(angel_still_rgb)
-
-
-rand_xmas:
-  weight: 60
-  animate: 30
-  duration: 150
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(multi_color)
-      data:
-        transition: 50
-        seg:
-          - col: [ $rand_list<c1>(!xmas_trad), $rand_list<c2>(!xmas_trad), $rand_list<c3>(!xmas_trad) ]
-
-      animate:
-        seg:
-          - col: [ $rand_list<c1>(!xmas_trad), $rand_list<c2>(!xmas_trad), $rand_list<c3>(!xmas_trad) ]
-
-red_green_accents:
-  weight: 60
-  duration: 90
-
-  groups:
-    eves:
-      preset: colorful
-      data:
-        pal: "* Colors 1&2"
-        seg:
-          - col: [ red, green, black ]
-
-    trees:
-      preset: twinklefox_whites
-      data:
-        pal: "* Colors Only"
-        seg:
-          - col: [ warm_white, red, green ]
-
-red_green_white:
-  weight: 60
-  duration: 90
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(multi_color_hue)
-      data:
-        seg:
-          - col: [ red, white, green ]
-    angel:
-      preset: $list(angel_still_neutral)(angel_still_rgw)
-
-red_green_yellow:
-  weight: 60
-  duration: 90
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(multi_color_hue)
-      data:
-        seg:
-          - col: [ red, yellow, green ]
-
-        
-all_crazy:
-  weight: 30 
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: $list(crazy)
-
-solid_white:
-  weight: 70
-  duration: 300
-
-  groups:
-    all:
-      hosts: $list(all)
-      data:
-        strip:
+  rand_xmas:
+    weight: 60
+    duration: 150
+    zones:
+      eaves:
+        look: multi_color
+        wled:
+          transition: 50
           seg:
-            - spc: $rand_int(1,2)
-        seg:
-          - pal: 0
-            fx: Solid
-            col: [ warm_white ]
+            - col: [!pick { from: xmas_trad, nth: 1 }, !pick { from: xmas_trad, nth: 2 }, !pick { from: xmas_trad, nth: 3 }]
+      trees: { copy: eaves }
+    animate:
+      every: 30
+      reroll: [xmas_trad]
 
-solid_colorful:
-  weight: 70
-  duration: 300
+  # OLD had  pal: "* Colors 1&2"  beside seg (not inside it), which WLED
+  # ignores, so it's left out here to keep the look the same.
+  red_green_accents:
+    weight: 60
+    duration: 90
+    zones:
+      eaves:
+        look: colorful
+        wled: { seg: [{ col: [red, green, black] }] }
+      trees:
+        look: twinklefox_whites
+        wled: { seg: [{ col: [warm_white, red, green] }] }
 
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      data:
-        strip:
+  red_green_white:
+    weight: 60
+    duration: 90
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { seg: [{ col: [red, white, green] }] }
+      trees: { copy: eaves }
+      angel: { look: { angel_still: 50, angel_still_rgw: 50 } }
+
+  red_green_yellow:
+    weight: 60
+    duration: 90
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { seg: [{ col: [red, yellow, green] }] }
+      trees: { copy: eaves }
+
+  all_crazy:
+    weight: 30
+    zones:
+      eaves: { look: crazy }
+      trees: { copy: eaves }
+
+  # OLD: strip: seg: spc: $rand_int(1,2) -> on_strip
+  solid_white:
+    weight: 70
+    duration: 300
+    zones:
+      eaves:
+        on_strip: { seg: [{ spc: !rand [1, 2] }] }
+        wled: { seg: [{ pal: 0, fx: Solid, col: [warm_white] }] }
+      trees: { copy: eaves }
+      angel: { copy: eaves }
+
+  solid_colorful:
+    weight: 70
+    duration: 300
+    zones:
+      eaves:
+        on_strip: { seg: [{ spc: !rand [1, 2] }] }
+        wled: { seg: [{ pal: C9 2, fx: Colorful }] }
+      trees: { copy: eaves }
+
+  solid_xmas:
+    weight: 70
+    duration: 300
+    zones:
+      eaves:
+        on_strip: { seg: [{ spc: !rand [1, 2] }] }
+        wled: { seg: [{ pal: "* Colors Only", fx: Colorful, col: [red, warm_white, green] }] }
+      trees: { copy: eaves }
+      angel: { look: { angel_still: 50, angel_still_rgw: 50 } }
+
+  solid_rgb:
+    weight: 50
+    duration: 300
+    zones:
+      eaves:
+        on_strip: { seg: [{ spc: !rand [1, 2] }] }
+        wled: { seg: [{ pal: "* Colors Only", fx: Colorful, col: [red, green, blue] }] }
+      trees: { copy: eaves }
+      angel: { look: { angel_still: 50, angel_still_rgb: 50 } }
+
+  tf_glitter:
+    weight: 50
+    zones:
+      eaves: { look: twinklefox_whites }
+      trees: { copy: eaves }
+
+  hue_eves_crazy_trees:
+    weight: 30
+    zones:
+      eaves:
+        look: multi_color_hue
+        wled: { transition: 50, seg: [{ col: [!hue { as: eaves_hue }, warm_white] }] }
+      trees: { look: crazy }
+    animate:
+      every: 30
+      reroll: [eaves_hue]
+
+  # OLD: tree-in, tree-out and trees-small shared one preset (<trees> key), each its own hue.
+  crazy_eves_hue_trees:
+    weight: 30
+    zones:
+      eaves: { look: crazy }
+      trees:
+        look: multi_color_hue
+        vary: target
+        wled: { transition: 50, seg: [{ col: [!hue random, warm_white] }] }
+    animate:
+      every: 30
+      zones:
+        trees: { seg: [{ col: [!hue random] }] }
+
+  # ===================================================================
+  # NEW scenes showing the new features (from the mock-up)
+  # ===================================================================
+
+  # Pixel tree, companions, accent role, follows. The star and angel aren't listed:
+  #   star  -> rainbow_spiral's companions (warm sparkle / rainbow / solid accent)
+  #   angel -> its default, in this scene's colours
+  #   aux   -> copies the eaves
+  rainbow_tree:
+    name: Rainbow pixel tree
+    weight: 30
+    duration: 180
+    scheme: hue_with_rgb_accent
+    zones:
+      pixel_tree: { look: rainbow_spiral }
+      trees:      { look: calm_tree }
+      eaves:      { look: { solid: 70, solid_glitter: 30 } }
+    animate:
+      every: !rand 60~20          # interval can be random too
+      zones:
+        trees: { seg: [{ sx: !drift { by: 10 } }] }   # nudge speed a little, don't re-roll it
+
+  # Hue split with per-tree variation and the live wildness dial.
+  hue_split_breathing:
+    name: Hue split, breathing
+    weight: 40
+    duration: 240
+    scheme: hue_split
+    knobs: { freedom: 0.7 }       # a bit tighter than global
+    zones:
+      trees:
+        look: twinkle_soft
+        vary: target              # each tree rolls its own speed...
+        wled:
           seg:
-            - spc: $rand_int(1,2)
-        seg:
-          - pal: C9 2
-            fx: Colorful
+            - col: [!pick primary, !pick neutral]     # ...but colours stay shared (scheme = scene-wide)
+              sx: !rand { nominal: 80, by: 40, wild: on }
+      eaves:
+        look: noise_flow
+        wled: { seg: [{ col: [!pick secondary, !pick neutral] }] }
+    animate:
+      every: 45
+      reroll: [primary]           # secondary is defined from primary, so it moves too and keeps its distance
 
-solid_xmas:
-  weight: 70
-  duration: 300
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      data:
-        strip:
-          seg:
-            - spc: $rand_int(1,2)
-        seg:
-          - pal: "* Colors Only"
-            fx: Colorful
-            col: [ red, warm_white, green ]
-    angel:
-      preset: $list(angel_still_neutral)(angel_still_rgw)
-
-solid_rgb:
-  weight: 50
-  duration: 300
-
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      data:
-        strip:
-          seg:
-            - spc: $rand_int(1,2)
-        seg:
-          - pal: "* Colors Only"
-            fx: Colorful
-            col: [ red, green, blue ]
-    angel:
-      preset: $list(angel_still_neutral)(angel_still_rgb)
-
-tf_glitter:
-  weight: 50
-  groups:
-    all:
-      hosts: $list(all_no_angel)
-      preset: twinklefox_whites
-
-
-hue_eves_crazy_trees:
-  weight: 30
-  animate: 30
-
-  groups:
-    eves:
-      hosts: $list(eves)
-      preset: $list(multi_color_hue)
-      data:
-        transition: 50
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-
-    trees:
-      hosts: $list(trees)
-      preset: $list(crazy)
-
-
-crazy_eves_hue_trees:
-  weight: 30
-  animate: 30
-
-  groups:
-    eves:
-      hosts: $list(eves)
-      preset: $list(crazy)
-
-    tree-in:
-      preset: $list(multi_color)<trees>
-      data:
-        transition: 50
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-
-    tree-out:
-      preset: $list(multi_color_hue)<trees>
-      data:
-        transition: 50
-        seg:
-          - col: [ $rand_hue, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue, warm_white ]
-
-    trees-small:
-      preset: $list(multi_color_hue)<trees>
-      data:
-        transition: 50
-        seg:
-          - col: [ $rand_hue<st1>, warm_white ]
-          - col: [ $rand_hue<st2>, warm_white ]
-      animate:
-        seg:
-          - col: [ $rand_hue<st1>, warm_white ]
-          - col: [ $rand_hue<st2>, warm_white ]
-
-
+  # An exact look with zero leeway, still in the rotation by weight.
+  # fixed: true plays nominals exactly and turns off animate.
+  candy_cane_exact:
+    name: Candy cane
+    weight: 20
+    duration: 120
+    fixed: true
+    zones:
+      trees:    { look: candy_cane_chase }
+      eaves:    { wled: { seg: [{ fx: Solid, col: [warm_white, black, black] }] } }
+      angel:    { look: angel_rgw_1 }
+      star:     { wled: { seg: [{ fx: Solid, col: [red, black, black] }] } }
+      uplights: { col: red, bri: 100 }

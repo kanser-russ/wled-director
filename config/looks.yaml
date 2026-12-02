@@ -1,0 +1,504 @@
+## =====================================================================
+## looks.yaml  -  replaces presets.yaml.
+##
+## A look = WLED JSON state (seg, fx, pal, col, sx, ix, c1-c3, ...) plus a
+## few director-only keys that sit BESIDE seg, never inside it:
+##   busyness   0..100, or a band that follows the rolled sx (30~15)
+##   motion     static | twinkle | flicker | flow | wave | chase | burst
+##   dims       [1d], [2d] or [1d, 2d]
+##   own_palette  true if the effect ignores the scheme (counts toward own_palette_max)
+##   wild_keys  which keys the live wildness dial may move for this look
+##   companions which looks suit OTHER zones while this one plays
+##   on_strip / on_matrix   extra layer merged only on that kind of node
+##   fallback   look to play on a node whose WLED lacks this effect
+##   layout / parts         angel layouts and named LED groups (nodes.yaml)
+##
+## Random values are  nominal~band:  sx: !rand 80~40  = around 80, +-40.
+## [min, max] still works and is read as its midpoint~half-width.
+##
+## The busyness/motion tags are first guesses from the design doc table.
+## Correct any that feel wrong on the house.
+## =====================================================================
+
+# ---------- calm / static -------------------------------------------
+solid:                            # OLD preset solid (col warm_white); shows set the colour
+  busyness: 0
+  motion: static
+  dims: [1d, 2d]
+  seg:
+    - { fx: Solid, pal: "* Colors Only", col: [!pick primary, black, black] }
+
+solid_white:                      # OLD preset: solid_white
+  busyness: 0
+  motion: static
+  seg:
+    - { fx: Solid, pal: "* Colors Only", col: [white, black, black] }
+
+solid_warm_white:                 # OLD preset: solid_warm_white
+  busyness: 0
+  motion: static
+  seg:
+    - { fx: Solid, pal: "* Colors Only", col: [warm_white, black, black] }
+
+solid_white_temps:                # NEW: one look for both, picks a white temperature
+  busyness: 0
+  motion: static
+  seg:
+    - { fx: Solid, pal: "* Colors Only", col: [!pick white_temps, black, black] }
+
+solid_accent:                     # NEW: solid red, green, blue... from the scheme
+  busyness: 0
+  motion: static
+  seg:
+    - { fx: Solid, pal: 0, col: [!pick accent, black, black] }
+
+solid_glitter:                    # OLD preset: solid_glitter
+  busyness: 20
+  motion: twinkle
+  seg:
+    - fx: Solid Glitter
+      pal: 0
+      col: [!pick rgbw_dim, white]  # OLD: $rand_list(rgbw_dim)
+      ix: !rand 145~105             # OLD: $rand_int<ix>(40,250)
+
+colorful:                         # OLD preset: colorful (still, generic for show colours)
+  busyness: 5
+  motion: static
+  seg:
+    - { fx: Colorful, pal: "* Colors Only", col: [white, warm_white, black], sx: 0, ix: 255 }
+  on_strip:
+    seg: [{ spc: 1 }]
+
+colorful_moving:                  # OLD preset: colorful_moving
+  busyness: 35
+  motion: chase
+  seg:
+    - { fx: Colorful, pal: "* Colors Only", col: [white, warm_white, black], sx: !rand 128~127 }
+  on_strip:
+    seg: [{ spc: 1 }]
+
+twinklefox_whites:                # OLD preset: twinklefox_whites
+  busyness: 30~15                 # 15 at the slowest sx, 45 at the fastest
+  motion: twinkle
+  wild_keys: [sx, ix]             # ix is density on this effect, so let wildness move it
+  seg:
+    - fx: Twinklefox
+      pal: "* Colors Only"
+      col: [cool_white, warm_white, black]
+      sx: !rand 165~65            # OLD: $rand_int<sx1>(100,230)
+      ix: !rand 152~102           # OLD: $rand_int<ix1>(50,255)
+
+warm_white_blends:                # OLD preset: warm_white_blends
+  busyness: 15
+  motion: flow
+  seg:
+    - { fx: Blends, pal: "* Colors 1&2", col: [warm_white, white, black] }
+
+xmas_blends:                      # OLD preset: xmas_blends
+  busyness: 25
+  motion: flow
+  seg:
+    - fx: Blends
+      pal: "* Colors 1&2"
+      col: [red, green, black]
+      sx: !rand 152~102           # OLD: $rand_int<sx>(50,255)
+      ix: !rand 112~88            # OLD: $rand_int<ix>(25,200)
+
+fade:                             # OLD preset: fade
+  busyness: 20
+  motion: wave
+  seg:
+    - { fx: Fade, pal: "* Color 1", col: [green, red, black], sx: !rand 125~75 }   # OLD: (50,200)
+
+fairy_twinkle:                    # OLD preset: fairy_twinkle (generic for show colours)
+  busyness: 25
+  motion: twinkle
+  seg:
+    - { fx: Fairytwinkle, pal: "* Colors Only", col: [white, warm_white, black],
+        sx: !rand 128~127, ix: !rand 128~127 }     # OLD: $rand_int<sx> / <ix> (0..255)
+  on_strip:
+    seg: [{ spc: 1 }]
+
+color_twinkles:                   # OLD preset: color_twinkles
+  busyness: 30
+  motion: twinkle
+  seg:
+    - { fx: Colortwinkles, pal: "* Colors Only", col: [white, warm_white, black],
+        sx: !rand 105~105, ix: !rand 138~118 }     # OLD: (0,210) / (20,255)
+
+hue_cane_twinkles:                # OLD preset: hue_cane_twinkles
+  busyness: 30
+  motion: twinkle
+  transition: 20
+  seg:
+    - { fx: Colortwinkles, pal: "* Colors 1&2", col: [!hue random, white, black],
+        ix: !rand 138~118, sx: !rand 105~105 }
+
+twinkle_soft:                     # NEW
+  busyness: 25
+  motion: twinkle
+  seg:
+    - fx: Twinklefox
+      pal: "* Colors 1&2"
+      col: [!pick primary, !pick neutral, black]
+      sx: !rand 80~40
+      ix: !rand 120~60
+
+noise2:                           # OLD preset: noise2
+  busyness: 20
+  motion: flow
+  seg:
+    - { fx: Noise 2, pal: "* Colors Only", sx: !rand 125~25, rev: true }   # OLD: (100,150)
+
+noise_flow:                       # NEW: noise2 in scheme colours, also fine on the pixel tree
+  busyness: 20
+  motion: flow
+  dims: [1d, 2d]
+  seg:
+    - { fx: Noise 2, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
+
+hw_phase:                         # OLD preset: hw_phase (Halloween)
+  busyness: 25
+  motion: flow
+  seg:
+    - { fx: Plasma, pal: "* Colors Only", col: [!pick primary, black, black], sx: 45, ix: 55 }
+
+candle:                           # OLD preset: candle
+  busyness: 20
+  motion: flicker
+  own_palette: true
+  seg:
+    - { fx: Candle Multi, pal: Fire, sx: !rand 90~50, ix: !rand 228~28 }   # OLD: (40,140) / (200,255)
+  on_strip:
+    seg: [{ spc: 1, mi: true }]
+
+candle_flicker:                   # NEW: replaces the four Halloween pumpkin blocks
+  busyness: 20
+  motion: flicker
+  seg:
+    - { fx: Fire Flicker, pal: "* Color Gradient", col: [orange, black, black],
+        sx: !rand 238~18, ix: !rand 188~8 }
+
+# ---------- medium ---------------------------------------------------
+dissolve:                         # OLD preset: dissolve
+  busyness: 45
+  motion: twinkle
+  seg:
+    - { fx: Dissolve, pal: "* Color 1", col: [green, red, black],
+        sx: !rand 142~112, ix: !rand 152~102 }     # OLD: (30,255) / (50,255)
+
+oscillate:                        # OLD preset: oscillate
+  busyness: 50
+  motion: wave
+  seg:
+    - { fx: Oscillate, pal: "* Colors 1&2", col: [green, red, black],
+        sx: !rand 200~25, ix: !rand 100~75 }       # OLD: (175,225) / (25,175)
+
+flow:                             # OLD preset: flow
+  busyness: 50
+  motion: flow
+  own_palette: true
+  seg:
+    - { fx: Flow, pal: !pick colorful_pals, sx: !rand 120~90, ix: !rand 130~100 }  # OLD: (30,210) / (30,230)
+
+flow_multi:                       # OLD preset: flow_multi
+  busyness: 50
+  motion: flow
+  seg:
+    - { fx: Flow, pal: "* Colors Only", sx: !rand 120~90, ix: !rand 130~100 }
+
+dynamic_smooth:                   # OLD preset: dynamic_smooth
+  busyness: 55
+  motion: twinkle
+  own_palette: true
+  seg:
+    - { fx: Dynamic Smooth, pal: !pick colorful_pals, sx: !rand 238~18, ix: !rand 202~52 }
+
+hue_ripple:                       # OLD preset: hue_ripple
+  busyness: 50
+  motion: burst
+  seg:
+    - fx: Ripple
+      pal: "* Colors Only"
+      col: [white, !hue { val: 50 }]  # OLD: $rand_hue(50); shows usually set this
+      sx: !rand 60~30             # OLD: $rand_int<sx>(30,90)
+      ix: !rand 178~78            # OLD: $rand_int<ix>(100,255)
+
+ripple:                           # OLD preset: ripple
+  busyness: 50
+  motion: burst
+  own_palette: true
+  seg:
+    - { fx: Ripple, pal: !pick colorful_pals, col: [black, black, black],
+        sx: !rand 52~38, ix: !rand 152~102 }       # OLD: (15,90) / (50,255)
+
+ripple_rnd_white:                 # OLD preset: ripple_rnd_white
+  busyness: 45
+  motion: burst
+  own_palette: true
+  seg:
+    - { fx: Ripple, pal: "* Random Cycle", col: [black, dim_white, black],
+        sx: !rand 42~28, ix: !rand 160~90 }        # OLD: (15,70) / (70,250)
+  on_strip:
+    seg: [{ mi: true }]
+
+chunchun:                         # OLD preset: chunchun
+  busyness: 50
+  motion: chase
+  seg:
+    - { fx: Chunchun, sx: !rand 110~70, ix: !rand 95~75 }   # OLD: (40,180) / (20,170)
+  on_strip:
+    seg: [{ spc: 1 }]
+
+chase2:                           # OLD preset: chase2
+  busyness: 55
+  motion: chase
+  seg:
+    - { fx: Chase 2, pal: 0, ix: !rand { range: [10, 200], as: chase_ix },
+        sx: !rand { range: [150, 225], as: chase_sx } }   # OLD: <ix1>/<sx1> keys, shared with chase3
+  on_strip:
+    seg: [{ spc: 1 }]
+
+chase3:                           # OLD preset: chase3
+  busyness: 55
+  motion: chase
+  seg:
+    - { fx: Chase 3, pal: 0, ix: !rand { range: [10, 200], as: chase_ix },
+        sx: !rand { range: [150, 225], as: chase_sx } }
+  on_strip:
+    seg: [{ spc: 1 }]
+
+candy_cane_chase:                 # NEW: exact, no randomness at all
+  busyness: 45
+  motion: chase
+  seg:
+    - { fx: Chase 2, pal: "* Colors 1&2", col: [red, white, black], sx: 96, ix: 128 }
+
+rainbow:                          # OLD preset: rainbow
+  busyness: 50
+  motion: flow
+  own_palette: true
+  seg:
+    - { fx: Rainbow, pal: 0, ix: !rand 128~127, sx: !rand 128~127, rev: true }
+  on_strip:
+    seg: [{ mi: true }]
+
+rainbow_runner:                   # OLD preset: rainbow_runner
+  busyness: 55
+  motion: chase
+  own_palette: true
+  seg:
+    - { fx: Rainbow Runner, pal: 0, ix: !rand 140~80, sx: !rand 102~78 }   # OLD: (60,220) / (25,180)
+  on_strip:
+    seg: [{ mi: true }]
+
+sinelon_rainbow:                  # OLD preset: sinelon_rainbow (sx and ix shared one roll, <fx1>)
+  busyness: 55
+  motion: chase
+  own_palette: true
+  seg:
+    - { fx: Sinelon Rainbow, pal: 0, ix: !rand { range: [60, 220], as: sinelon },
+        sx: !rand { range: [60, 220], as: sinelon } }
+
+noise3_rainbow:                   # OLD preset: noise3_rainbow
+  busyness: 40
+  motion: flow
+  own_palette: true
+  seg:
+    - { fx: Noise 4, pal: Rainbow, sx: !rand 125~75 }
+  on_strip:
+    seg: [{ spc: 1 }]
+
+# ---------- busy -----------------------------------------------------
+rolling_balls:                    # OLD preset: rolling_balls
+  busyness: 70
+  motion: chase
+  seg:
+    - fx: Rolling Balls
+      pal: 0
+      # OLD: [ $rand_list<c1>(!rgbw), $rand_list<c2>(!rgbw) ]: next: true does the "!"
+      col: [!pick { from: rgbw, as: balls }, !pick { from: rgbw, as: balls, nth: 2 }]
+      sx: !rand 35~30             # OLD: $rand_int<sx>(5,65)
+      ix: !rand 190~65            # OLD: $rand_int<ix>(125,255)
+  on_strip:
+    seg: [{ spc: 1 }]
+
+scanner_dual:                     # OLD preset: scanner_dual
+  busyness: 75
+  motion: chase
+  own_palette: true
+  seg:
+    - { fx: Scanner Dual, pal: !pick colorful_pals, sx: !rand 85~35, ix: !rand 75~25 }
+
+scanner_dual_multi:               # OLD preset: scanner_dual_multi
+  busyness: 75
+  motion: chase
+  seg:
+    - { fx: Scanner Dual, pal: 0, sx: !rand 85~35, ix: !rand 75~25 }
+
+fireworks_starburst:              # OLD preset: fireworks_starburst (black background)
+  busyness: 80
+  motion: burst
+  seg:
+    - { fx: Fireworks Starburst, pal: "* Colors Only", col: [black, black, black],
+        sx: !rand 158~98, ix: !rand 128~127 }      # OLD: (60,255) / 0..255
+
+fireworks_starburst_dim:          # OLD preset: fireworks_starburst_dim (dim background)
+  busyness: 80
+  motion: burst
+  seg:
+    - { fx: Fireworks Starburst, pal: "* Colors Only", col: [black, dim_white, black],
+        sx: !rand 158~98, ix: !rand 128~127 }
+
+fireworks_1d:                     # OLD preset: fireworks_1d
+  busyness: 75
+  motion: burst
+  own_palette: true
+  seg:
+    - { fx: Fireworks 1D, pal: !pick fireworks_pals, sx: !rand 80~20, ix: 0 }
+
+# ---------- 2D (pixel tree) ------------------------------------------
+# NEW. Candidates from the design doc; untested on the tree.
+rainbow_spiral:
+  busyness: 60
+  motion: flow
+  dims: [2d]
+  own_palette: true
+  seg:
+    - { fx: DNA Spiral, pal: Rainbow, sx: !rand 90~30 }
+  # While this plays on the pixel tree, these suit the star.
+  companions:
+    star: { warm_sparkle: 40, rainbow_star: 30, solid_accent: 30 }
+
+polar_lights:
+  busyness: 25
+  motion: flow
+  dims: [2d]
+  seg:
+    - { fx: Polar Lights, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
+
+drift_2d:
+  busyness: 25
+  motion: flow
+  dims: [2d]
+  seg:
+    - { fx: Drift, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
+
+soap_2d:
+  busyness: 30
+  motion: flow
+  dims: [2d]
+  seg:
+    - { fx: Soap, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
+
+sindots_2d:
+  busyness: 30
+  motion: twinkle
+  dims: [2d]
+  seg:
+    - { fx: Sindots, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
+
+# ---------- star / angel ---------------------------------------------
+warm_sparkle:
+  busyness: 20
+  motion: twinkle
+  seg:
+    - { fx: Sparkle, pal: 0, col: [warm_white, black, black], sx: !rand 60~20 }
+
+rainbow_star:
+  busyness: 40
+  motion: flow
+  own_palette: true
+  seg:
+    - { fx: Rainbow, pal: 0 }
+
+# Angel LEDs (from the old presets.yaml comment): 0-8,15 = skirt, 9 = head,
+# 10 = hands, 11-14 = wings, with ledmap 0. The old presets below are copied
+# exactly as WLED "i" arrays ([start, stop, colour] / [index, colour]).
+angel_pastels_1:                  # OLD preset: angel_pastels_1
+  busyness: 0
+  motion: static
+  seg: { i: [0, 9, D0D0FF, 10, 13, FFD0D0, 14, FFF0D0, 15, FFF0D0] }
+
+angel_pastels_2:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 9, FFD0D0, 10, 13, D0D0FF, 14, FFF0D0, 15, FFF0D0] }
+
+angel_warm_white:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 13, FFF0E0, 14, FFF0D0, 15, FFF0D0] }
+
+angel_pure_white:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 13, FFFFFF, 14, FFF0E0, 15, FFF0E0] }
+
+angel_rgb_1:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 9, 00FF00, 10, 13, 0000FF, 14, FF0000, 15, FF0000] }
+
+angel_rgb_2:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 9, FF0000, 10, 13, 0000FF, 14, 00FF00, 15, 00FF00] }
+
+angel_rgw_1:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 9, FF0000, 10, 13, 00FF00, 14, FFF0F0, 15, FFF0F0] }
+
+angel_rgw_2:
+  busyness: 0
+  motion: static
+  seg: { i: [0, 9, 00FF00, 10, 13, FF0000, 14, FFF0F0, 15, FFF0F0] }
+
+angel_two_tone:                   # NEW: one look for the six above, colours from the scheme
+  busyness: 0
+  motion: static
+  # "parts" are named LED groups from nodes.yaml (the part ranges there are
+  # a guess from the old comment; check them on the angel).
+  parts:
+    skirt: !pick primary
+    wings: !pick accent           # falls back to secondary/primary if the scheme has no accent
+    head:  warm_white
+    hands: warm_white
+
+angel_match_trees:                # OLD: angel_match_skirt (copy: tree-in on the skirt)
+  busyness: 0~20
+  motion: static
+  layout: skirt                   # segments, because the skirt runs an effect
+  transition: 20
+  seg:
+    # !copy reads the resolved state of another zone's first target.
+    - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Skirt }
+    - { n: Top, fx: Solid, pal: 0, col: [warm_white, black, black] }
+
+angel_match_wings:                # OLD: angel_match_wings (copy: tree-in on the wings)
+  busyness: 0~20
+  motion: static
+  layout: wings
+  transition: 20
+  seg:
+    - { n: Skirt, fx: Solid, pal: 0, col: [warm_white, black, black] }
+    - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Wings }
+    - { n: Top,   fx: Solid, pal: 0, col: [warm_white, black, black] }
+
+angel_wings_effect:               # NEW: any effect on the wings
+  busyness: 30
+  motion: twinkle
+  layout: wings
+  seg:
+    - { n: Skirt, fx: Solid, col: [!pick neutral, black, black] }
+    - { n: Wings, fx: Twinklefox, pal: "* Colors 1&2",
+        col: [!pick primary, white, black], sx: !rand 80~30 }
+    - { n: Top,   fx: Solid, col: [warm_white, black, black] }
+
+# ---------- plain colours (single-scene show types) ------------------
+solid_uv:
+  busyness: 0
+  motion: static
+  seg:
+    - { fx: Solid, pal: 0, col: [uv, black, black] }

@@ -120,7 +120,11 @@ wled:
 spans:
   eaves_run: [porch, garage]
 
-## MQTT RGB lights (ESPHome BLE floods, Hue bulb). Same idea as today.
+## MQTT RGB lights (ESPHome BLE floods, Hue bulb). Same as the old floods.yaml:
+## the topic is under the MQTT base topic (so rgb-1 is published, retained, to
+## wled_director/floods/light/rgb-1/command) as JSON {state, brightness, color}.
+## correct: per-light colour correction (OLD scalars:): bri/r/g/b scale 0..255
+## (255 = unchanged), hue shifts by degrees.
 floods:
   rgb-1:    { topic: floods/light/rgb-1/command, correct: { bri: 225, hue: 2, r: 230 } }
   rgb-2:    { topic: floods/light/rgb-2/command, correct: { bri: 225, hue: 2, r: 230 } }

@@ -1,156 +1,115 @@
-from paho.mqtt import client as mqtt_client
-from . import settings
-from .logger import WLDLogger
-from typing import Callable, TYPE_CHECKING
-from datetime import timedelta
-from math import floor
+"""MQTT for the 2.0 director: paho's network thread feeds an asyncio queue.
+
+Inputs (base topic, default wled_director/):
+  show_type, pick_show, animate, duration_scale (OLD show_duration), wildness, pull_config
+Outputs (retained) under status/. See config/_config.yaml for the list.
+"""
+from __future__ import annotations
+
+import asyncio
 import json
+import logging
+from typing import Any
 
-if TYPE_CHECKING:
-    from .director import WDirector
+from paho.mqtt import client as mqtt_client
 
-class WDMqtt:
-    ## Callbacks:
-    def _wd_pick_show_now( self, client, userdata, message ):
-         self.log.info( "mqtt: pick show now" )
-         self.wd_pick_show = True
-
-    def _wd_animate_now( self, client, userdata, message ):
-         self.log.info( "mqtt: animate now" )
-         self.wd_animate = True
-
-    def _wd_pull_config_now( self, client, userdata, message ):
-         self.log.info( "mqtt: pull_config now" )
-         self.wd_pull_config = True
-
-    def _wd_set_show_duration( self, client, userdata, message ):
-        self.log.info( "mqtt: set show duration" )
-        self.wd_show_duration = float( message.payload.decode() ) / 100
-        self.log.info( f"show duration: {self.wd_show_duration}")
-
-    def _wd_show_type( self, client, userdata, message ):
-        payload = message.payload.decode()
-        self.log.info( f"mqtt: {payload=}" )
-
-        if len(payload) == 0:
-            self.log.error( "received empty payload, returning..." )
-            return
-
-        # we are messing with parent class data here, be mindful of what we do.
-        show_types = self.wd.list_show_types
-        curr_show = self.wd.show_type
-
-        if payload != curr_show:
-            if payload in show_types:
-                self.wd.show_type = payload
-                self.wd_pick_show = True
-            else:
-                self.log.error( "show_type not in wd.config.shows!" )
-        else:
-            self.log.warning( "payload == current show, returning..." )
+INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "pull_config")
 
 
-    ## Class methods:
-    def Connect(self):
-        def on_connect(client, userdata, flags, rc):
-            if rc == 0:
-                self.log.info("Connected to MQTT Broker!")
-                # Subscriptions are lost on reconnect (clean session), so redo them.
-                if self._topics:
-                    self.Subscribe( self._topics )
-            else:
-                self.log.error("Failed to connect, return code %d", rc)
-
-        def on_disconnect( client, userdata, rc ):
-            if rc != 0:
-                # paho's network loop (loop_start) reconnects on its own.
-                self.log.warning( f"MQTT disconnected unexpectedly ({rc=}), reconnecting..." )
-
-        cfg = settings.mqtt()
-        client = mqtt_client.Client( mqtt_client.CallbackAPIVersion.VERSION1, "wled_director" )
-        if cfg['username']:
-            client.username_pw_set( cfg['username'], cfg['password'] )
-        client.on_connect = on_connect
-        client.on_disconnect = on_disconnect
-        client.reconnect_delay_set( min_delay=1, max_delay=60 )
-        client.connect( cfg['host'], cfg['port'] )
-
+class DirectorMqtt:
+    def __init__(self, settings: dict, base_topic: str, queue: asyncio.Queue,
+                 loop: asyncio.AbstractEventLoop, log: logging.Logger | None = None,
+                 publish: bool = True):
+        self.log = log or logging.getLogger("mqtt")
+        self.base = base_topic.rstrip("/")
+        self.queue = queue
+        self.loop = loop
+        self.publish_enabled = publish
+        client = mqtt_client.Client(mqtt_client.CallbackAPIVersion.VERSION2,
+                                    client_id="wled_director" if publish else "wled_director_dryrun")
+        if settings.get("username"):
+            client.username_pw_set(settings["username"], settings.get("password"))
+        if publish:
+            client.will_set(f"{self.base}/status/online", "offline", retain=True)
+        client.on_connect = self._on_connect
+        client.on_disconnect = self._on_disconnect
+        client.on_message = self._on_message
+        client.reconnect_delay_set(min_delay=1, max_delay=60)
         self.client = client
+        self.settings = settings
 
-    def formatTime( self, seconds:float ) -> str:
-        ## format from seconds float into HA compatible timer string.
-        ## 'HH:MM:SS.F'
-
-        h = 0
-        m = 0
-        s = 0.0
-
-        if seconds >= (60*60):
-            h = floor( seconds / (60*60) )
-            seconds -= h * 60 * 60
-        
-        if seconds >= 60:
-            m = floor( seconds / 60 )
-            seconds -= m * 60
-
-        s = round( seconds, 1 )
-
-        return f"{h:02}:{m:02}:{s:04.1f}"
-
-    def sendTimes( self, times:dict ) -> None:
-        if 'animate' in times:
-            self.Publish( topic="status/animate_timer", data=self.formatTime( times['animate'] ) )
-        if 'pick_show' in times:
-            self.Publish( topic="status/pick_show_timer", data=self.formatTime( times['pick_show'] ) )
-
-    def Publish( self, topic:str, data ) -> None:
-        str_data = ""
-        if isinstance( data, (str|int|float) ):
-            str_data = data
-        else:
-            str_data = json.dumps( data )
-
-        self.client.publish( f"{self.base_topic}/{topic}", str_data, retain=True )
-
-    def Subscribe( self, topics:list ) -> None:
-        sub_list = list()
-
-        for topic in topics:
-            sub_list.append( (f"{self.base_topic}/{topic}",1) )
-
-        self.client.subscribe( sub_list )
-
-    def addCallback( self, topic:str, callback:Callable ):
-        self.client.message_callback_add( f"{self.base_topic}/{topic}", callback )
-
-    def startLoop(self):
-        self.log.debug( "Starting MQTT event loop..." )
-        self._topics = ['pick_show', 'animate', 'show_type', 'show_duration', 'pull_config' ]
-        self.Subscribe( self._topics )
-        self.addCallback( 'pick_show', self._wd_pick_show_now )
-        self.addCallback( 'animate', self._wd_animate_now )
-        self.addCallback( 'show_type', self._wd_show_type )
-        self.addCallback( 'show_duration', self._wd_set_show_duration )
-        self.addCallback( 'pull_config', self._wd_pull_config_now )
+    def start(self) -> None:
+        self.client.connect_async(self.settings["host"], int(self.settings.get("port", 1883)))
         self.client.loop_start()
 
-    def __init__( self, WD_inst:"WDirector", base_topic:str  ):
-        self.wd = WD_inst
-        self.log = WLDLogger.get( self.__class__.__name__ )
-        self.base_topic = base_topic
-        self._topics: list = []
+    def stop(self) -> None:
+        if self.publish_enabled:
+            try:
+                self.client.publish(f"{self.base}/status/online", "offline", retain=True).wait_for_publish(2)
+            except Exception:  # noqa: BLE001 - best effort on shutdown
+                pass
+        self.client.loop_stop()
+        self.client.disconnect()
 
-        self.log.debug( "" )
+    # paho thread -------------------------------------------------------------
+    def _on_connect(self, client, userdata, flags, reason_code, properties=None) -> None:
+        if reason_code.is_failure:
+            self.log.error(f"MQTT connect failed: {reason_code}")
+            return
+        self.log.info("connected to MQTT broker")
+        # Subscriptions are lost on reconnect (clean session), so redo them.
+        client.subscribe([(f"{self.base}/{t}", 1) for t in INPUTS])
+        if self.publish_enabled:
+            client.publish(f"{self.base}/status/online", "online", retain=True)
+        self.loop.call_soon_threadsafe(self.queue.put_nowait, ("connected", ""))
 
-        self.wd_animate = False
-        self.wd_pick_show = False
-        self.wd_pull_config = False
-        self.wd_show_duration = 1.0
+    def _on_disconnect(self, client, userdata, flags, reason_code, properties=None) -> None:
+        if reason_code != 0:
+            self.log.warning(f"MQTT disconnected ({reason_code}), reconnecting...")
 
-        self.Connect()
+    def _on_message(self, client, userdata, message) -> None:
+        topic = message.topic[len(self.base) + 1:]
+        try:
+            payload = message.payload.decode().strip()
+        except UnicodeDecodeError:
+            payload = ""
+        self.loop.call_soon_threadsafe(self.queue.put_nowait, (topic, payload))
 
-    def __del__( self ):
-        client = getattr( self, 'client', None )
-        if client is not None:
-            client.loop_stop()
-            client.disconnect()
+    # outputs ---------------------------------------------------------------
+    def publish(self, topic: str, data: Any, retain: bool = True, absolute: bool = False) -> None:
+        if not self.publish_enabled:
+            return
+        if data is None:
+            payload = ""
+        elif isinstance(data, (str, int, float)):
+            payload = str(data)
+        else:
+            payload = json.dumps(data)
+        self.client.publish(topic if absolute else f"{self.base}/{topic}", payload, retain=retain)
+
+    def announce(self) -> None:
+        """Home Assistant MQTT discovery for the status topics."""
+        device = {"identifiers": ["wled_director"], "name": "WLED Director", "manufacturer": "wled-director"}
+        avail = {"availability_topic": f"{self.base}/status/online"}
+        sensors = {
+            "show_type": {"name": "Show type", "icon": "mdi:string-lights"},
+            "show_name": {"name": "Scene", "icon": "mdi:palette"},
+            "scene_ends_at": {"name": "Scene ends", "device_class": "timestamp",
+                              "value_template": "{{ value if value else 'None' }}"},
+            "next_animate_at": {"name": "Next animate", "device_class": "timestamp",
+                                "value_template": "{{ value if value else 'None' }}"},
+            "wildness": {"name": "Wildness", "icon": "mdi:weather-windy",
+                         "value_template": "{{ value if value else 'None' }}"},
+        }
+        for key, extra in sensors.items():
+            cfg = {
+                "unique_id": f"wled_director_{key}",
+                "object_id": f"wled_director_{key}",
+                "state_topic": f"{self.base}/status/{key}",
+                "device": device,
+                **avail,
+                **extra,
+            }
+            if key == "show_name":
+                cfg["json_attributes_topic"] = f"{self.base}/status/show"
+            self.publish(f"homeassistant/sensor/wled_director/{key}/config", cfg, absolute=True)

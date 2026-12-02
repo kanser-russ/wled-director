@@ -1,229 +1,187 @@
-## TODO: create a YAML class, and helper classes for yaml constructors to handle LISTS, RANDOMS.
-## - Try to find a way to pass the parent key to the constructor to use with this ( list can handle category, random can have automatic keys, etc )
+"""Loads config/_config.yaml (and everything it !includes) into a frozen,
+read-only Config with typed views of nodes, spans, floods and zones.
+
+Layers, each file only refers to the ones above it:
+  nodes.yaml > zones.yaml > colors/lists/schemes > looks/menus > shows/*.yaml
+"""
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
-import yaml
-import yaml_include
+from .frozen import FrozenDict, freeze
+from .tags import ConfigError, load_file
 
-from .logger import WLDLogger
+# Director-only keys on a look; everything else is WLED JSON state.
+LOOK_META = {
+    "busyness", "motion", "dims", "wild_keys", "companions", "on_strip", "on_matrix",
+    "own_palette", "fallback", "layout", "parts", "name", "description", "weight", "tags",
+}
+# Director-only keys on a zone entry (scene, show-type default or zones.yaml default).
+ENTRY_META = {
+    "look", "copy", "wled", "vary", "chance", "knobs", "rules", "parts", "on_strip",
+    "on_matrix", "name", "description",
+}
+# Director-only keys on a scene.
+SCENE_META = {
+    "name", "description", "weight", "duration", "scheme", "zones", "animate", "global",
+    "knobs", "fixed", "rules",
+}
+NODE_KINDS = ("string", "strip", "matrix")
 
-from .random_daemon import WLDRandomDaemon
 
-import random
-import os, pathlib
-from datetime import datetime
+@dataclass(frozen=True)
+class Node:
+    name: str
+    host: str
+    kind: str = "string"
+    bri: int | None = None
+    disabled: bool = False
+    segments: Mapping = field(default_factory=FrozenDict)  # default layout: name -> geometry
+    layouts: Mapping = field(default_factory=FrozenDict)  # extra named layouts
+    parts: Mapping = field(default_factory=FrozenDict)  # named LED groups
+    matrix: Mapping | None = None
+    fallback: Any = None  # look name used when an effect is missing on this node
+    extra: Mapping = field(default_factory=FrozenDict)  # other top-level WLED keys (ledmap, ...)
 
-CONFIG_DIR = f"{os.getcwd()}/config"
+    def layout(self, name: str | None) -> Mapping:
+        if name and name in self.layouts:
+            return self.layouts[name]
+        return self.segments
 
-## config handler class.  cache data at init, only pull from os if modified date is newer than stored
-class WLDConfig():
-    def __init__(self, config_name:str, load:bool=True ) -> None:
-        self._config_name   = config_name
-        self._config_file   = f"{CONFIG_DIR}/{config_name}.yaml"
-        self._log           = WLDLogger.get( f"WLDConfig({config_name})" )
-        self._data          = None
-        self._cfg_modified  = datetime.min
 
-        if load:
-            self.load()
-        
-    def load( self ) -> Any:
-        modified = datetime.fromtimestamp( pathlib.Path( self._config_file ).stat().st_mtime )
-        
-        if modified > self._cfg_modified:
-            try:
-                with open( self._config_file ) as cfg_file:
-                    self._log.debug( f"({self._config_name}.yaml) - Caching." )
-                    self._data = yaml.load( cfg_file, Loader=WLDYaml.WLDYamlLoader )
-                    self._cfg_modified = modified
-            except Exception as e:
-                self._log.error( e )
-                
-        ## we do not want to return a mutable reference to our private data, send a copy
-        self._log.debug( f"({self._config_name}.yaml) - Loading from cache." )
-        return ( self._data.copy() if isinstance(self._data, (dict|list)) else self._data )
-    
-    
-            
-    def dump( self, data:Any = None ) -> bool:
-        try:
-            with open( self._config_file, 'w' ) as cfg_file:
-                yaml.dump( data=data, stream=cfg_file, default_flow_style=None, Dumper=WLDYaml.WLDYamlDumper )
-                return True
-        except Exception as e:
-            self._log.error( e )
-            
-        return False
-    
-class WLDBaseTag():
-    _memory = dict()
-    # overridden by child classes.  call from program to get the value.
+@dataclass(frozen=True)
+class Flood:
+    name: str
+    topic: str
+    correct: Mapping = field(default_factory=FrozenDict)
+    disabled: bool = False
 
-    def get(self,call_hint:str = "" ) -> Any:
-        pass
 
-    @classmethod
-    def flush_memory( cls ) -> None:
-        cls._memory.clear()
+@dataclass(frozen=True)
+class Target:
+    """One thing a zone drives. kind: 'node' (whole node), 'segment' (one
+    named segment of a node), 'span' (several nodes as one strip) or 'flood'."""
 
-    @classmethod
-    def hasKey( cls, key ) -> bool:
-        return key in cls._memory
+    name: str
+    kind: str
+    nodes: tuple[str, ...] = ()
+    segment: str | None = None
+    flood: str | None = None
 
-    @classmethod
-    def getKey( cls, key ) -> Any:
-        if key in cls._memory:
-            return cls._memory[key]
-        else:
-            return None
-        
-    @classmethod
-    def setKey( cls, key, value ) -> None:
-        if key in cls._memory:
-            pass # need error handling here
-        else:
-            cls._memory[key] = value
-        
-        
-## dataclass for YAML !rand_int functionality
-## define !rand_int in config, then when it is encountered in parsing pass we call get() method to get the value.
-## handle all keyed random info internally.
-class WLDRandInt(WLDBaseTag):
-    def __init__(self, key:str|None = None, min:int = 0, max:int = 1 ) -> None:
-        self._key = f"INT:{key}" if isinstance(key, str ) else None
-        self._min = min
-        self._max = max
 
-    def get(self, call_hint:str = '' ) -> int:
-        if self._key and self.hasKey( self._key ):
-            return self.getKey( self._key )
-        
-        if self._key and self._key in WLDRandomDaemon.keyed_randoms:
-            return WLDRandomDaemon.keyed_randoms[self._key]
-        else:
-            rand = random.randrange(self._min, self._max)
-            
-            ## store random if we are keyed
-            if self._key:
-                WLDRandomDaemon.keyed_randoms[self._key] = rand
-            return rand 
-        
-    
-## dataclass for YAML !clist functionality
-## hold static config for all instances, get lists from its cached data
-## should we make a pick function here too?  could simplify other code
-        
-## FIXME: we should pass all info on initialization and check validity.  take optional param index for static list addressing.  Add a parser to pull a range. 
-## TODO: consider using regexp to parse complicated scalars instead of writing messy mapppings.  ie: !list 
-        
-class WLDRandList(WLDBaseTag):
-    _lists = WLDConfig( "lists", load=False )
-    _log = WLDLogger.get( "WLDRandList()" )
-    
-    def __init__(self, name:str ) -> None:
-        self._name = name
-        
-    ## get one item from list ( if index is not defined should we pick at random here? )
-    def get( self, list_type:str = '' ) -> Any:
-        try:
-            m_list = WLDRandList._lists.load()[list_type][self._name]
-        except KeyError as e:
-            if str(e)[1:-1] == self._name:
-                self.log( f"list {e} not in lists.{list_type}" )
-            else:
-                self.log( f"list type {e} not found in lists" )
-            return None
-        
-        ## TODO: put weighted pick function here...
-            
-        if isinstance( m_list, list ):
-            return random.choice( m_list )
-        elif isinstance( m_list, dict ):
-            return random.choice( tuple(m_list.keys()) )
-        else:
-            self.log( "can't pick from non-iterable list, returning None" )
-            return None
-       
-            
-    def log( self, msg:Any, level:str = "error" ) -> None:
-        msg = f"[{self._name}] - {msg}"
-        
-        if level == "error":
-            WLDRandList._log.error( msg )
-        elif level == "debug":
-            WLDRandList._log.debug( msg )
-        elif level == "warning":
-            WLDRandList._log.warning( msg )
-        else:
-            WLDRandList._log.info( msg ) 
+@dataclass(frozen=True)
+class Zone:
+    name: str
+    targets: tuple[str, ...]
+    follows: str | None = None
+    default: Mapping | None = None
+    wled: Mapping | None = None
+    vary: str | None = None
 
-## replace weighted pick with this?  same as list but we define the weighted choices after the !pick tag
-class WLDPick(WLDBaseTag):
-    def __init__(self) -> None:
-        pass
 
-## random hue ( with offset? )
-class WLDRandHue(WLDBaseTag):
-    def __init__(self) -> None:
-        pass
+class Config:
+    def __init__(self, tree: Mapping, path: str = "config"):
+        self.path = path
+        self.tree: FrozenDict = freeze(tree)
+        t = self.tree
+        self.settings: Mapping = t.get("settings") or FrozenDict()
+        self.mqtt: Mapping = t.get("mqtt") or FrozenDict()
+        self.knobs: Mapping = t.get("knobs") or FrozenDict()
+        self.rules: Mapping = t.get("rules") or FrozenDict()
+        self.defaults: Mapping = t.get("defaults") or FrozenDict()
+        # the WLED part of defaults (director keys like scheme: removed)
+        self.default_state: Mapping = FrozenDict({k: v for k, v in self.defaults.items() if k not in ("scheme",)})
+        self.colors: Mapping = t.get("colors") or FrozenDict()
+        self.lists: Mapping = t.get("lists") or FrozenDict()
+        self.schemes: Mapping = t.get("schemes") or FrozenDict()
+        self.looks: Mapping = t.get("looks") or FrozenDict()
+        self.menus: Mapping = t.get("menus") or FrozenDict()
+        self.show_types: Mapping = t.get("show_types") or FrozenDict()
 
-## manual hue
-class WLDHue(WLDBaseTag):
-    def __init__(self) -> None:
-        pass
+        nodes_cfg = t.get("nodes") or FrozenDict()
+        self.nodes: dict[str, Node] = {}
+        for name, n in (nodes_cfg.get("wled") or {}).items():
+            self.nodes[name] = self._node(name, n)
+        self.spans: dict[str, tuple[str, ...]] = {
+            k: tuple(v) for k, v in (nodes_cfg.get("spans") or {}).items()
+        }
+        self.floods: dict[str, Flood] = {}
+        for name, f in (nodes_cfg.get("floods") or {}).items():
+            self.floods[name] = Flood(
+                name, str(f["topic"]), f.get("correct") or FrozenDict(), bool(f.get("disabled", False))
+            )
+        self.zones: dict[str, Zone] = {}
+        for name, z in (t.get("zones") or {}).items():
+            targets = z.get("targets") or ()
+            if isinstance(targets, str):
+                targets = (targets,)
+            self.zones[name] = Zone(
+                name, tuple(targets), z.get("follows"), z.get("default"), z.get("wled"), z.get("vary")
+            )
 
-## tag to copy another host/groups data
-## TODO: pass list of keys from parse function to pull same data from GET()
-class WLDCopy(WLDBaseTag):
-    ## pass this in when we init director:
-    _hosts = None
-    ## pass this in as we parse a preset:
-    _groups = None
-
-    def __init__(self) -> None:
-        pass
-
-class WLDYaml():
-    ## define our loader so we can over-ride __init__ to automatically add our constructors etc.
-    class WLDYamlLoader( yaml.SafeLoader ):
-        def __init__(self, stream ) -> None:
-            super().__init__(stream)
-
-            ## add constructors
-            self.add_constructor( "!rand_list", WLDYaml._rand_list_constructor )
-            self.add_constructor( "!rand_int", WLDYaml._rand_int_constructor )
-            self.add_constructor("!include", yaml_include.Constructor(base_dir='./config'))
-        
-    ## define constructors:    
     @staticmethod
-    def _rand_list_constructor( loader: WLDYamlLoader, node: yaml.nodes.Node ) -> WLDRandList:
-        if isinstance( node, yaml.nodes.MappingNode ):
-            return WLDRandList( **loader.construct_mapping(node) ) #type: ignore
-        elif isinstance( node, yaml.nodes.ScalarNode ):
-            if isinstance( node.value, str ):
-                return WLDRandList( node.value )
-        elif isinstance( node, yaml.nodes.SequenceNode ):
-            return WLDRandList( node.value[0] )
-        return WLDRandList( name=node.value )
-    
-    @staticmethod
-    def _rand_int_constructor( loader: WLDYamlLoader, node: yaml.nodes.Node ) -> WLDRandInt|None:
-        if isinstance( node, yaml.nodes.MappingNode ):
-            return WLDRandInt( **loader.construct_mapping(node) ) # type: ignore
-        elif isinstance( node, yaml.nodes.ScalarNode ):
-            value = node.value
-            if str(value).isdigit():
-                return WLDRandInt( max=int(value) )
-            else:
-                return WLDRandInt( key=str(value) )
-        elif isinstance( node, yaml.nodes.SequenceNode ):
-            return WLDRandInt( key=str(node.value[0].value), min=int(node.value[1].value), max=int(node.value[2].value) )
-        
-        print( f"!rand_int constructor - error parsing node {node.start_mark}" )
-    
-    ## define our dumper so we can over-ride __init__ to automatically add our constructors etc.
-    class WLDYamlDumper( yaml.SafeDumper ):
-        def __init__(self, **kwargs ) -> None:
-            super().__init__(**kwargs)
-            
-            
+    def _node(name: str, n: Mapping) -> Node:
+        if "host" not in n:
+            raise ConfigError(f"nodes.wled.{name}: host: is missing")
+        host = str(n["host"]).rstrip("/")
+        if not host.startswith(("http://", "https://")):
+            host = "http://" + host
+        kind = str(n.get("kind", "string"))
+        if kind not in NODE_KINDS:
+            raise ConfigError(f"nodes.wled.{name}: kind must be one of {NODE_KINDS}, not {kind!r}")
+        known = {"host", "kind", "bri", "disabled", "segments", "layouts", "parts", "matrix", "fallback"}
+        return Node(
+            name=name,
+            host=host,
+            kind=kind,
+            bri=n.get("bri"),
+            disabled=bool(n.get("disabled", False)),
+            segments=n.get("segments") or FrozenDict({"Main": None}),
+            layouts=n.get("layouts") or FrozenDict(),
+            parts=n.get("parts") or FrozenDict(),
+            matrix=n.get("matrix"),
+            fallback=n.get("fallback"),
+            extra=FrozenDict({k: v for k, v in n.items() if k not in known}),
+        )
+
+    # ------------------------------------------------------------------
+    def target(self, name: str) -> Target:
+        if not isinstance(name, str):
+            raise ConfigError(f"target {name!r} isn't a name (YAML reads on/off/yes/no as true/false: quote it)")
+        if name in self.floods:
+            return Target(name, "flood", flood=name)
+        if name in self.spans:
+            return Target(name, "span", nodes=self.spans[name])
+        if name in self.nodes:
+            return Target(name, "node", nodes=(name,))
+        if "." in name:
+            node, seg = name.split(".", 1)
+            if node in self.nodes:
+                return Target(name, "segment", nodes=(node,), segment=seg)
+        raise ConfigError(f"unknown target {name!r} (not a node, node.segment, span or flood)")
+
+    def enabled_nodes(self) -> list[Node]:
+        return [n for n in self.nodes.values() if not n.disabled]
+
+    def show_type(self, key: str) -> Mapping:
+        st = self.show_types.get(key)
+        if st is None:
+            raise ConfigError(f"unknown show type {key!r}")
+        return st
+
+    def scenes(self, show_type: str) -> Mapping:
+        return self.show_type(show_type).get("scenes") or FrozenDict()
+
+    def setting(self, name: str, default: Any = None) -> Any:
+        return self.settings.get(name, default)
+
+
+def load_config(config_dir: str = "config") -> Config:
+    path = os.path.join(config_dir, "_config.yaml")
+    tree = load_file(path)
+    if not isinstance(tree, Mapping):
+        raise ConfigError(f"{path}: top level must be a map")
+    return Config(tree, config_dir)

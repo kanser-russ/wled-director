@@ -23,10 +23,10 @@
             "justMyCode": true
         },
         {
-            "name": "Test.py",
+            "name": "Tests (pytest)",
             "type": "python",
             "request": "launch",
-            "program": "./tests/test.py",
+            "module": "pytest",
             "console": "integratedTerminal",
             "env": {"PYTHONPATH": "${workspaceFolder}/src/${pathSeparator}${env:PYTHONPATH}"},
             "justMyCode": true

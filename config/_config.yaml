@@ -1,80 +1,96 @@
-## Define all participating wled instances here:
+## =====================================================================
+## _config.yaml  -  WLED Director 2.0 config. Everything else is !included.
+##
+## Layers, each file only refers to the ones above it:
+##   1. nodes.yaml      hardware: nodes, segments, spans, floods
+##   2. zones.yaml      which targets move together, follows, defaults
+##   3. colors.yaml / lists.yaml / schemes.yaml   colour building blocks
+##   4. looks.yaml / menus.yaml                   reusable looks
+##   5. shows/*.yaml    show types, each holding scenes
+##
+## MQTT login and the syslog server live in secrets.yaml (git-ignored).
+## The old config is in legacy/ (run it with: wled-director --legacy).
+##
+## Check this config without touching any lights:
+##   wled-director check                 build every scene once, list problems
+##   wled-director dry-run -t xmas       show what one scene would send
+## =====================================================================
+
+mqtt:
+  base_topic: wled_director
+  # Inputs Home Assistant can send:
+  #   wled_director/show_type       pick a show type (same as today)
+  #   wled_director/pick_show       next scene now; a scene key as payload forces that scene
+  #   wled_director/animate         animate tick now
+  #   wled_director/duration_scale  stretch all timers, 100 = normal (OLD show_duration still works)
+  #   wled_director/wildness        0..100. Home Assistant decides it, the director only applies it.
+  #   wled_director/pull_config     reload the config now (it also reloads at every scene change)
+  #
+  # Outputs (retained), published when a scene is picked:
+  #   status/show_type        key, same as today
+  #   status/show_name        friendly name if set, else the key
+  #   status/show             JSON for Home Assistant: id, name, description, show type,
+  #                           scheme colours, each zone's look, ends_at
+  #   status/scene_ends_at    ISO time, e.g. 2026-12-24T19:42:30-06:00
+  #   status/next_animate_at  ISO time, or empty if the scene has no animate ticks
+  #   status/wildness         the wildness value in use (empty = none received yet)
+  #   status/show_types       list of show types
+  #   status/pick_show_timer, status/animate_timer   OLD HH:MM:SS durations, kept for
+  #                           this season so existing HA timers keep working
+  discovery: true          # announce the status topics as Home Assistant sensors
+  legacy_timers: true      # keep publishing the old timer topics; set false once HA uses the timestamps
+
 settings:
-  flood_retry:
-    count: 1
-    seconds: 1
+  wled_retry: { count: 5, seconds: 10 }   # resend to a node that failed, this many times
+  flood_retry: { count: 1, seconds: 1 }   # BLE floods sometimes miss a command, so resend
+  default_show_type: xmas
+  default_duration: 150                   # seconds, for scenes without duration:
+  http_timeout: 3                         # seconds per WLED request
+  sync_timebase: true                     # send the same tb to every node at scene start
 
-  wled_retry:
-    count: 5
-    seconds: 10
+## ---------------------------------------------------------------------
+## Knobs: every source of chaos has one, and every knob has an "off".
+## The same block can appear in a show type, a scene or a zone entry; the
+## most specific one wins.
+## ---------------------------------------------------------------------
+knobs:
+  freedom: 1.0          # 0 = every !rand plays its nominal exactly
+  wild_keys: [sx]       # keys wildness may touch by default (opt-in). [] = none
+  rules: on             # compatibility rules below; off = ignore them
+  cooldown: 3           # recently played scenes/looks are penalised for ~3 picks. 0 = off
+  hue_memory: 40        # a new random primary stays 40 deg away from recent ones. 0 = off
+  matrix_2d: 30         # % chance the pixel tree swaps in a matching 2D look. 0 = never
+  animate: on           # off = no animate ticks anywhere
+  # max_busyness: 60    # optional ceiling on look busyness, whatever wildness says
 
-  blank_all_hosts: False
+## Compatibility rules, used when a zone picks from a menu (an explicitly named
+## look is never filtered).
+rules:
+  max_busy_zones: 1     # at most one zone with busyness > 60 at a time
+  own_palette_max: 1    # at most one zone using an effect's own rainbow palette
+  avoid:
+    - [chase, chase]    # motion families that fight each other
+    - [burst, chase]
 
-debug:
-  show_data: False
-  parse_data: False
-  animate: False
-  update_lights: False
-  wled_post: False
-
+## Blank state every target starts from (layer 1 of the merge).
 defaults:
-  duration: 150
-  #show_type: fireworks
+  transition: 20
+  scheme: default       # roles a scene's scheme doesn't define come from here
+  seg:
+    - { fx: Solid, pal: 0, col: [black, black, black], sx: 128, ix: 128,
+        spc: 0, grp: 1, on: true, rev: false, mi: false, frz: false }
 
-  preset:
-    transition: 20
-    seg:
-      - pal: 0
-        col: [ black, black, black ]
-        fx: 0
-        sx: 0
-        ix: 0
-        spc: 0
-        grp: 1
-        on: True
-        rev: False
-        mi: False
-        frz: False
+nodes:   !include nodes.yaml
+zones:   !include zones.yaml
+colors:  !include colors.yaml
+lists:   !include lists.yaml
+schemes: !include schemes.yaml
+looks:   !include looks.yaml
+menus:   !include menus.yaml
 
-  angel:
-    hosts: angel
-    preset: $list(angel_still_neutral)
-
-
-hosts: !include hosts.yaml
-floods: !include floods.yaml
-
-## Shortcut colors:
-colors: !include colors.yaml
-lists:  !include lists.yaml
-presets: !include presets.yaml
-
-shows:
-  fireworks:  !include shows/fireworks.yaml
+show_types:
   xmas:       !include shows/christmas.yaml
   halloween:  !include shows/halloween.yaml
-
-  warm_white:
-    solid_white:
-      duration: 1200
-      groups:
-        all:
-          data:
-            bri: 100
-            seg:
-              - col: [ warm_white ]
-                pal: 0
-                fx: Solid
-  uv:
-    solid_uv:
-      duration: 1200
-      groups:
-        all:
-          data:
-            bri: 100
-            seg:
-              - col: [ uv ]
-                pal: 0
-                fx: Solid
-
-
+  fireworks:  !include shows/fireworks.yaml
+  warm_white: !include shows/warm_white.yaml
+  uv:         !include shows/uv.yaml

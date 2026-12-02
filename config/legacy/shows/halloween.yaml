@@ -1,0 +1,312 @@
+## define halloween shows here.
+defaults:
+  floods:
+    rgb-4:
+      chance: 100
+      data:
+        col: red
+        bri: 120
+  wled:
+    pumpkins:
+      data:
+        transition: 30
+        seg:
+          - col: [ orange, black, black ]
+            pal: "* Color Gradient"
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 180
+          - col: [ orange, black, black ]
+            pal: "* Color Gradient"
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 190
+          - col: [ orange, black, black ]
+            pal: "* Color Gradient"
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 185
+          - col: [ orange, black, black ]
+            pal: "* Color Gradient"
+            fx: "Fire Flicker"
+            sx: $rand_int(220,255)
+            ix: 195
+
+phased_hw_trio_sngl_red:
+  weight: 50
+  duration: 300
+  groups:
+    eves:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(hw_trio), black, black ]
+    trees:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ red, black, black ]
+            sx: 166
+            ix: 153
+  floods:
+    porch:
+      chance: 25
+      data:
+        bri: 128
+        col: red
+
+phased_hw_trio_sngl_tri:
+  weight: 30
+  duration: 300
+  groups:
+    eves:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, black, black ]
+    trees:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c2>, black, black ]
+            sx: 166
+            ix: 153
+  floods:
+    porch:
+      chance: 25
+      data:
+        bri: 128
+        col: $rand_list(!hw_trio)<c3>
+
+phased_hw_trio_sngl_tri_match:
+  weight: te30
+  duration: 300
+  groups:
+    eves:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, black, black ]
+    trees:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c2>, black, black ]
+            sx: 166
+            ix: 153
+  floods:
+    porch:
+      chance: 25
+      data:
+        bri: 128
+        col: $rand_list(!hw_trio)<c2>
+
+phased_hw_trio_dual_red:
+  weight: 30
+  duration: 300
+  groups:
+    eves:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, $rand_list(!hw_trio)<c2>, black ]
+            sx: 150
+            ix: 25
+    trees:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ red, black, black ]
+            sx: 150
+            ix: 150
+  floods:
+    porch:
+      chance: 33
+      data:
+        bri: 128
+        col: $rand_list(!hw_trio)<c3>
+
+phased_hw_trio_dual_match_comp:
+  weight: 30
+  duration: 300
+  groups:
+    eves:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, $rand_list(!hw_trio)<c2>, black ]
+            sx: 150
+            ix: 25
+    trees:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(hw_trio)<c1>, $rand_list(hw_trio)<c2>, black ]
+            sx: 150
+            ix: 25
+  floods:
+    porch:
+      chance: 40
+      data:
+        bri: 128
+        col: $rand_list(!hw_trio)<c3>
+
+
+
+phased_hw_trio_dual_comp:
+  weight: 30
+  duration: 300
+  groups:
+    eves:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, $rand_list(!hw_trio)<c2>, black ]
+            sx: 150
+            ix: 25
+    trees:
+      preset: hw_phase
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list(hw_trio)<c1>, $rand_list(!hw_trio)<c3>, black ]
+            sx: 150
+            ix: 25
+  floods:
+    porch:
+      chance: 33
+      data:
+        bri: 128
+        col: $rand_list(hw_trio)<c3>
+
+colorful_hw_dual_all:
+  weight: 50
+  duration: 300
+  groups:
+    all:
+      preset: colorful
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list<c1>(!hw_trio), $rand_list<c2>(!hw_trio), black ]
+            grp: 5
+  floods:
+    porch:
+      chance: 10
+      data:
+        bri: 180
+        col: $rand_list(!hw_trio)
+
+colorful_hw_dual_split:
+  weight: 50
+  duration: 300
+  groups:
+    eves:
+      preset: colorful
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list<c1>(!hw_trio), $rand_list<c2>(!hw_trio), black ]
+            grp: 5
+    trees:
+      preset: colorful
+      data:
+        transition: 75
+        seg:
+          - col: [ $rand_list<c1>(hw_trio), $rand_list<c3>(!hw_trio), black ]
+            grp: 2
+  floods:
+    porch:
+      chance: 10
+      data:
+        bri: 200
+        col: $rand_list<c3>(hw_trio)
+
+
+colorful_hw_trio_all:
+  weight: 50
+  duration: 300
+  groups:
+    all:
+      preset: colorful
+      data:
+        transition: 75
+        bri: 200
+        seg:
+          - col: [ $rand_list<c1>(!hw_trio), $rand_list<c2>(!hw_trio), $rand_list<c3>(!hw_trio) ]
+            grp: 5
+  floods:
+    porch:
+      chance: 10
+      data:
+        bri: 200
+        col: red
+
+solid_hw_all:
+  weight: 30
+  duration: 300
+  groups:
+    all:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_list(!hw_trio), black, black ]
+  floods:
+    porch:
+      chance: 90
+      data:
+        col: $rand_list(!hw_trio)
+        bri: 255
+
+solid_hw_split_trio:
+  weight: test
+  duration: 300
+  groups:
+    eves:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, black, black ]
+    trees:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_list(!hw_trio)<c2>, black, black ]
+  floods:
+    porch:
+      chance: 100
+      data:
+        col: $rand_list(!hw_trio)<c3>
+        bri: 225
+
+solid_hw_split_dual:
+  weight: 50
+  duration: 300
+  groups:
+    eves:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_list(!hw_trio)<c1>, black, black ]
+    trees:
+      preset: solid
+      data:
+        seg:
+          - col: [ $rand_list(!hw_trio)<c2>, black, black ]
+  floods:
+    porch:
+      chance: 100
+      data:
+        col: $rand_list(!hw_trio)<c2>
+        bri: 225

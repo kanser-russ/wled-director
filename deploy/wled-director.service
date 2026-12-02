@@ -12,7 +12,10 @@ Type=notify
 NotifyAccess=main
 User=@USER@
 WorkingDirectory=@APP_DIR@
-ExecStart=@APP_DIR@/.venv/bin/wled-director
+# Extra arguments, e.g. WLD_ARGS=--legacy (old engine) or WLD_ARGS=--dry-run,
+# go in config/service.env (git-ignored, optional). Then: sudo systemctl restart wled-director
+EnvironmentFile=-@APP_DIR@/config/service.env
+ExecStart=@APP_DIR@/.venv/bin/wled-director $WLD_ARGS
 Environment=PYTHONUNBUFFERED=1
 
 # Restart after a crash, a kill signal, or a watchdog timeout, but not after

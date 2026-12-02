@@ -5,8 +5,8 @@ claude.ai project (doc: "Show config design proposal",
 https://claude.ai/artifact/WchQ1xMBWNX4N817vM4XDJ, and the refactor map
 https://claude.ai/artifact/PSfuLwqRGey24sinSGoxFE). Those links need Russ's
 claude.ai login; this file is the copy an agent in the repo can read.
-`docs/mockup-config/` holds the hand-written mock-up of the new config the
-design was checked against (every file there parses as YAML).
+The live config in `config/` started from the mock-up written during the
+design and is now the reference example of every feature.
 
 ## Goal
 

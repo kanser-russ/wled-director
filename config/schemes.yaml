@@ -1,13 +1,31 @@
 ## =====================================================================
-## schemes.yaml  -  a scheme is a named bundle of picks made once per scene,
-## before any zone runs. Each role is then just a remembered pick:
-##   col: [!pick primary]   anywhere in a look or scene.
+## schemes.yaml  -  a scheme is a named bundle of picks made once per scene.
+## Each role is then just a remembered pick:  col: [!pick primary]
+## Roles: primary, secondary, tertiary, accent, neutral (any other name works too).
+## A missing role falls back: accent > secondary > primary, tertiary > secondary
+## > primary, then the show type's defaults.scheme, then _config defaults.scheme.
 ##
 ## Hue shifts: a number is exact, a band (nominal~by) is random within it.
 ## Direction is either way unless dir: cw / ccw.
 ##   shift: 120     triad          shift: 180   complementary
 ##   shift: 120~60  anywhere from 60 to 180 away
+## A random hue keeps hue_memory degrees away from recent scenes' primaries.
 ## =====================================================================
+
+default:                         # used for any role a scene's scheme doesn't define
+  primary:   { hue: random }
+  secondary: { hue: { from: primary, shift: 120~60 } }
+  accent:    !pick rgb
+  neutral:   warm_white
+
+one_hue:                         # OLD: a single $rand_hue shared by a scene
+  primary:   { hue: random }
+  neutral:   warm_white
+
+two_hues:                        # OLD: $rand_hue<c1> + $rand_hue<c2>, independent
+  primary:   { hue: random }
+  secondary: { hue: random }
+  neutral:   warm_white
 
 hue_split:                       # your favourite: trees one hue, eaves another
   primary:   { hue: random }
@@ -39,3 +57,10 @@ traditional:                     # red / green, never the same twice
 whites:                          # no hue at all
   primary:   !pick white_temps
   neutral:   warm_white
+
+halloween:                       # three different picks from the Halloween trio
+  primary:   !pick { from: hw_trio, nth: 1 }
+  secondary: !pick { from: hw_trio, nth: 2 }
+  tertiary:  !pick { from: hw_trio, nth: 3 }
+  accent:    hw_orange
+  neutral:   hw_orange

@@ -161,3 +161,4 @@ cython_debug/
 
 # WLED Director: local credentials, never commit
 config/secrets.yaml
+config/service.env

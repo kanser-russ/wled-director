@@ -1,0 +1,319 @@
+"""Turns a scene's per-target states into one WLED request per node and one
+MQTT message per flood.
+
+This is where names become ids (per node, from its own catalog), colour
+names become RGB, geometry from nodes.yaml is added, parts become WLED's
+individual-LED array, and a missing effect falls back:
+  look fallback > node fallback > show type defaults.fallback > Solid in the scene's colours
+"""
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Mapping
+from typing import Any, Callable
+
+from .catalog import Catalog
+from .colors import hue_shift, to_hex, to_rgb
+from .config import Config, Node
+from .scene import Scene, TargetState
+
+# Fallback merges these keys from the fallback look's segment.
+FALLBACK_KEYS = ("fx", "pal", "sx", "ix", "c1", "c2", "c3", "o1", "o2", "o3", "col")
+GEOMETRY_KEYS = ("start", "stop", "startY", "stopY")
+# Never sent to WLED (director-only or handled here).
+DROP_TOP = {"parts", "col", "seg", "chance"}
+DEFAULT_MAX_SEGMENTS = 10
+
+
+class RateLimitedWarnings:
+    """Logs each distinct warning at most once per `period` seconds."""
+
+    def __init__(self, log: logging.Logger | Callable[[str], None] | None = None, period: float = 3600):
+        self.log = log
+        self.period = period
+        self.last: dict[str, float] = {}
+
+    def __call__(self, key: str, msg: str) -> None:
+        now = time.monotonic()
+        if now - self.last.get(key, -1e12) < self.period:
+            return
+        self.last[key] = now
+        if isinstance(self.log, logging.Logger):
+            self.log.warning(msg)
+        elif callable(self.log):
+            self.log(msg)
+
+
+def geometry(geom: Any) -> dict:
+    """nodes.yaml segment geometry to WLED keys. [start, stop] for strips,
+    {x: [a, b], y: [c, d]} for matrix rectangles, ~ to leave it to the node."""
+    if geom is None:
+        return {}
+    if isinstance(geom, Mapping):
+        out = {}
+        if "x" in geom:
+            out["start"], out["stop"] = int(geom["x"][0]), int(geom["x"][1])
+        if "y" in geom:
+            out["startY"], out["stopY"] = int(geom["y"][0]), int(geom["y"][1])
+        for k in GEOMETRY_KEYS:
+            if k in geom:
+                out[k] = int(geom[k])
+        return out
+    if isinstance(geom, (list, tuple)) and len(geom) == 2:
+        return {"start": int(geom[0]), "stop": int(geom[1])}
+    raise ValueError(f"segment geometry must be [start, stop] or {{x: [..], y: [..]}}, not {geom!r}")
+
+
+def parse_leds(spec: Any) -> list[tuple[int, int]]:
+    """[0-8, 15] -> [(0, 9), (15, 16)]: inclusive ranges as WLED start/stop."""
+    items = spec if isinstance(spec, (list, tuple)) else [spec]
+    out = []
+    for it in items:
+        if isinstance(it, int):
+            out.append((it, it + 1))
+        else:
+            s = str(it).strip()
+            if "-" in s:
+                a, b = s.split("-", 1)
+                out.append((int(a), int(b) + 1))
+            else:
+                out.append((int(s), int(s) + 1))
+    return out
+
+
+def parts_to_i(parts: Mapping, node: Node, colors: Mapping, warn) -> list:
+    """{skirt: red, wings: [0,0,255]} -> WLED "i" array using the node's named parts."""
+    out: list = []
+    for name, col in parts.items():
+        if name not in node.parts:
+            warn(f"parts:{node.name}:{name}", f"{node.name}: no part called {name!r} in nodes.yaml")
+            continue
+        rgb = to_rgb(col, colors)
+        if rgb is None:
+            warn(f"color:{col}", f"unknown colour {col!r}, using black")
+            rgb = [0, 0, 0]
+        for start, stop in parse_leds(node.parts[name]):
+            if stop - start == 1:
+                out += [start, to_hex(rgb)]
+            else:
+                out += [start, stop, to_hex(rgb)]
+    return out
+
+
+class PayloadBuilder:
+    def __init__(self, config: Config, catalogs: Mapping[str, Catalog] | None = None,
+                 warn: RateLimitedWarnings | None = None):
+        self.config = config
+        self.catalogs = catalogs or {}
+        self.warn = warn or RateLimitedWarnings()
+
+    def catalog(self, node: str) -> Catalog:
+        return self.catalogs.get(node) or Catalog.builtin()
+
+    # ---- colours -----------------------------------------------------------
+    def _color(self, value: Any) -> list[int]:
+        rgb = to_rgb(value, self.config.colors)
+        if rgb is None:
+            self.warn(f"color:{value!r}", f"unknown colour {value!r}, using black")
+            return [0, 0, 0]
+        return rgb
+
+    def _finish_seg(self, seg: dict, node: Node, ts: TargetState | None) -> dict:
+        cat = self.catalog(node.name)
+        seg = dict(seg)
+        if "fx" in seg:
+            fid = cat.effect_id(seg["fx"])
+            if fid is None:
+                fid = self._fallback(seg, node, ts, cat)
+            seg["fx"] = fid
+        if "pal" in seg:
+            pid = cat.palette_id(seg["pal"])
+            if pid is None:
+                self.warn(f"pal:{node.name}:{seg['pal']}",
+                          f"{node.name}: palette {seg['pal']!r} not on this node "
+                          f"(WLED {cat.version or '?'}), using Default")
+                pid = 0
+            seg["pal"] = pid
+        if "col" in seg:
+            cols = seg["col"]
+            if isinstance(cols, (str,)) or (isinstance(cols, (list, tuple)) and cols and isinstance(cols[0], int)):
+                cols = [cols]
+            seg["col"] = [self._color(c) for c in list(cols)[:3]]
+        return seg
+
+    def _fallback(self, seg: dict, node: Node, ts: TargetState | None, cat: Catalog) -> int:
+        fx = seg["fx"]
+        tried = []
+        for name, fseg in (ts.fallbacks if ts else []):
+            tried.append(name)
+            fid = cat.effect_id(fseg.get("fx"))
+            if fid is not None:
+                for k in FALLBACK_KEYS:
+                    if k in fseg:
+                        seg[k] = fseg[k]
+                if "pal" in seg and cat.palette_id(seg["pal"]) is None:
+                    seg["pal"] = 0
+                self.warn(f"fx:{node.name}:{fx}",
+                          f"{node.name}: effect {fx!r} not on this node (WLED {cat.version or '?'}), "
+                          f"using fallback look {name!r}")
+                return fid
+        self.warn(f"fx:{node.name}:{fx}",
+                  f"{node.name}: effect {fx!r} not on this node (WLED {cat.version or '?'})"
+                  + (f", fallbacks {tried} missing too" if tried else "")
+                  + ", playing Solid in the scene's colours")
+        return 0
+
+    # ---- WLED nodes -------------------------------------------------------
+    def node_payloads(self, scene: Scene | None, scene_start: bool = True, tb: int | None = None) -> dict[str, dict]:
+        out = {}
+        for node in self.config.enabled_nodes():
+            out[node.name] = self.node_payload(node, scene, scene_start, tb)
+        return out
+
+    def _claims(self, node: Node, scene: Scene | None) -> list[TargetState]:
+        if scene is None:
+            return []
+        claims = [ts for ts in scene.targets if ts.kind != "flood" and node.name in ts.target.nodes]
+        # Scene-named zones beat defaults; otherwise zone order.
+        rank = {"scene": 0, "companion": 1, "follow": 2, "type": 3, "zone": 4}
+        claims.sort(key=lambda ts: rank.get(ts.plan.source, 9))
+        return claims
+
+    def node_payload(self, node: Node, scene: Scene | None, scene_start: bool = True, tb: int | None = None) -> dict:
+        claims = self._claims(node, scene)
+        whole = next((ts for ts in claims if ts.target.kind in ("node", "span")), None)
+        layout_name = None
+        for ts in claims:
+            lay = (ts.plan.look or {}).get("layout")
+            if lay and (ts is whole):
+                layout_name = lay
+                break
+        layout = node.layout(layout_name)
+        defaults_state = _plain(self.config.default_state)
+        default_seg = (defaults_state.get("seg") or [{}])[0]
+
+        payload: dict = {}
+        if node.bri is not None:
+            payload["bri"] = node.bri
+        for k, v in node.extra.items():
+            payload[k] = v
+        for k, v in defaults_state.items():
+            if k not in DROP_TOP:
+                payload[k] = v
+
+        # top-level keys: whole-node claim first, then segment claims (lowest rank last wins)
+        for ts in reversed(claims):
+            for k, v in ts.state.items():
+                if k not in DROP_TOP:
+                    payload[k] = v
+
+        segs = []
+        for i, (segname, geom) in enumerate(layout.items()):
+            owner = next((ts for ts in claims if ts.target.kind == "segment" and ts.target.segment == segname), None)
+            owner = owner or whole
+            seg_state = dict(default_seg)
+            parts = None
+            if owner is not None:
+                seg_state = _pick_seg(owner.state.get("seg"), segname, i, default_seg)
+                if owner.state.get("parts") and (owner is whole and i == 0 or owner.target.kind == "segment"):
+                    parts = owner.state["parts"]
+            seg = {"id": i, "n": segname, **geometry(geom)}
+            seg.update({k: v for k, v in seg_state.items() if k not in ("n", "id", *GEOMETRY_KEYS)})
+            seg = self._finish_seg(seg, node, owner)
+            if parts:
+                seg["fx"] = 0
+                seg["i"] = parts_to_i(parts, node, self.config.colors, self.warn)
+            segs.append(seg)
+
+        # Spans: the spacing overlay segments fix_segments() used to add for
+        # porch/garage only (ported as-is: a black segment over the gaps).
+        if whole is not None and whole.target.kind == "span":
+            for seg in list(segs):
+                spc = seg.get("spc") or 0
+                if spc and "stop" in seg:
+                    segs.append({"id": len(segs), "start": seg.get("start", 0), "stop": seg["stop"],
+                                 "fx": 0, "pal": 0, "col": [[0, 0, 0]] * 3, "spc": 1, "of": 1, "grp": spc})
+
+        # Delete leftover segments from an earlier layout (stop: 0 removes a segment).
+        if scene_start and all("stop" in s for s in segs):
+            cat = self.catalogs.get(node.name)
+            top = max(DEFAULT_MAX_SEGMENTS, (cat.segment_count or 0) if cat else 0)
+            for j in range(len(segs), top):
+                segs.append({"id": j, "stop": 0})
+        payload["seg"] = segs
+        if scene_start:
+            payload["on"] = True
+            if tb is not None:
+                payload["tb"] = tb
+        return payload
+
+    # ---- floods ------------------------------------------------------------
+    def flood_payloads(self, scene: Scene | None) -> dict[str, dict]:
+        out = {}
+        for name, flood in self.config.floods.items():
+            if flood.disabled:
+                continue
+            claim = None
+            if scene is not None:
+                claims = [ts for ts in scene.targets if ts.kind == "flood" and ts.target.flood == name]
+                rank = {"scene": 0, "companion": 1, "follow": 2, "type": 3, "zone": 4}
+                claims.sort(key=lambda ts: rank.get(ts.plan.source, 9))
+                claim = claims[0] if claims else None
+            out[name] = self.flood_payload(flood, claim)
+        return out
+
+    def flood_payload(self, flood, ts: TargetState | None) -> dict:
+        if ts is None:
+            return {"brightness": 0}
+        st = ts.state
+        col = st.get("col")
+        if col is None:
+            segs = st.get("seg") or []
+            if segs and isinstance(segs[0], Mapping):
+                cols = segs[0].get("col") or []
+                col = cols[0] if cols else None
+        rgb = self._color(col) if col is not None else [255, 255, 255]
+        bri = st.get("bri", 255)
+        bri = int(max(0, min(255, bri)))
+        corr = flood.correct or {}
+        if "bri" in corr:
+            bri = (bri * int(corr["bri"])) >> 8
+        rgb = list(rgb[:3])
+        for i, ch in enumerate("rgb"):
+            if ch in corr:
+                rgb[i] = (rgb[i] * int(corr[ch])) >> 8
+        if corr.get("hue"):
+            rgb = hue_shift(rgb, float(corr["hue"]))
+        payload = {"state": "ON", "brightness": bri, "color": {"r": rgb[0], "g": rgb[1], "b": rgb[2]}}
+        if sum(rgb) == 0:
+            payload["brightness"] = 0
+        return payload
+
+    def off_payloads(self) -> tuple[dict[str, dict], dict[str, dict]]:
+        """Show type 'disabled': on:false once to every enabled node, floods to 0."""
+        nodes = {n.name: {"on": False} for n in self.config.enabled_nodes()}
+        floods = {f: {"brightness": 0} for f, fl in self.config.floods.items() if not fl.disabled}
+        return nodes, floods
+
+
+def _plain(v: Any) -> Any:
+    from .frozen import thaw
+
+    return thaw(v)
+
+
+def _pick_seg(segs: Any, name: str, index: int, default: dict) -> dict:
+    if isinstance(segs, Mapping):
+        return dict(segs)
+    if not segs:
+        return dict(default)
+    segs = list(segs)
+    for s in segs:
+        if isinstance(s, Mapping) and s.get("n") == name:
+            return dict(s)
+    if len(segs) == 1:
+        return dict(segs[0])
+    if index < len(segs):
+        return dict(segs[index])
+    return dict(default)

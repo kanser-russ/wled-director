@@ -7,6 +7,23 @@ I have added code to handle RGB MQTT lights served via ESPHOME ( I picked up som
 
 The configuration logic is quite wild, the entire project could use a rewrite.  I would like to nail down a more flexible configuration to cut down on redundancy - not needing multiple 'shows' just to change simple details ( do I want the floods to match the other lights, or be a complimentary hue, or be a separate color, etc. )  Would be nice to reference key colors or build lists of named colors and keyed colors on the fly in configuration.  It's tough because it becomes messy quick, or the config gets super long when using mapped yaml tag constructors.  Once again, its a learning process.
 
+## Version 2.0 (branch version_2.0)
+
+2.0 replaces the show engine with the zone/look/scheme config described in
+`docs/show-config-design.md`. The config lives in `config/`:
+
+| File | Holds |
+|---|---|
+| `_config.yaml` | settings, MQTT, knobs, rules, defaults, and the includes |
+| `nodes.yaml` | hardware: WLED nodes, segments, layouts, spans, floods |
+| `zones.yaml` | what moves together, `follows`, zone defaults |
+| `colors.yaml`, `lists.yaml`, `schemes.yaml` | colours, pick lists, colour schemes |
+| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus |
+| `shows/*.yaml` | show types and their scenes (every old scene is ported under its old key) |
+
+The old engine and its config are kept for comparison: `config/legacy/`,
+run with `wled-director --legacy`.
+
 ## Setup
 
 Requires Python 3.10+. From the repo folder:
@@ -22,9 +39,23 @@ chmod 600 config/secrets.yaml                 # then fill in MQTT login and sysl
 optional remote syslog server (`logging.syslog_host: host:port`, WARNING and above
 are sent there).
 
-Run it in the foreground with `./run.sh` (or `.venv/bin/wled-director`, or
-`python -m wled_director`). It reads `config/` from the current directory; use
-`--workdir DIR` to point it elsewhere.
+## Commands
+
+```bash
+.venv/bin/wled-director check                       # build every scene, list config problems
+.venv/bin/wled-director dry-run -t xmas             # one random Christmas scene: what each node would get
+.venv/bin/wled-director dry-run -t xmas -s rgb --ticks 2 --seed 42
+.venv/bin/wled-director dry-run -t halloween -w 20  # pretend Home Assistant set wildness 20
+.venv/bin/wled-director dry-run --fetch             # use each node's own effect list (read-only GETs)
+.venv/bin/wled-director dry-run --json --only porch,rgb-1
+.venv/bin/wled-director --dry-run                   # run the full loop, log instead of sending
+.venv/bin/wled-director                             # run for real (what the service runs)
+.venv/bin/wled-director --legacy                    # the old engine with config/legacy/
+```
+
+None of `check`, `dry-run` or `--dry-run` change any lights. `--dry-run` reads
+MQTT inputs (show type, wildness) but publishes nothing, so it can run beside
+the live service.
 
 ## Running as a service
 
@@ -36,12 +67,40 @@ journalctl -u wled-director -f            # follow logs
 
 The service runs from this checkout as the user who ran `sudo`. systemd restarts it
 10 s after a crash, a kill or a hang (watchdog: no main-loop tick for 5 minutes), and
-keeps retrying. It does not restart after `systemctl stop` or when `secrets.yaml` is
-missing or invalid (exit code 78). Uncaught exceptions, including ones in background
-threads, are logged with their traceback to the journal and the syslog server.
+keeps retrying. It does not restart after `systemctl stop` or when the config or
+`secrets.yaml` is missing or invalid (exit code 78).
 
-After a `git pull`, run `sudo systemctl restart wled-director` (re-run
-`.venv/bin/pip install -r requirements.txt` first if dependencies changed).
+To run the service with extra arguments (the old engine, or a dry run), put them in
+`config/service.env` (git-ignored) and restart:
+
+```bash
+echo 'WLD_ARGS=--legacy' > config/service.env     # or --dry-run; delete the file for normal 2.0
+sudo deploy/install-service.sh                    # once, to pick up the new unit file
+sudo systemctl restart wled-director
+```
+
+After a `git pull`, run `.venv/bin/pip install -r requirements.txt` then
+`sudo systemctl restart wled-director`.
+
+## MQTT
+
+Inputs under `wled_director/`: `show_type`, `pick_show` (a scene key as payload
+forces that scene), `animate`, `duration_scale` (100 = normal; the old
+`show_duration` still works), `wildness` (0..100), `pull_config`.
+
+Outputs (retained) under `wled_director/status/`: `show_type`, `show_name`,
+`show` (JSON with colours, looks and `ends_at`), `scene_ends_at`,
+`next_animate_at` (ISO timestamps), `wildness`, `show_types`, `online`, plus the
+old `pick_show_timer` / `animate_timer` durations this season. With
+`mqtt.discovery: true` these appear in Home Assistant as sensors on a
+"WLED Director" device.
+
+## Tests
+
+```bash
+.venv/bin/pip install -e '.[test]'
+.venv/bin/python -m pytest
+```
 
 TODO (Priority - Task):
 --------------------------
