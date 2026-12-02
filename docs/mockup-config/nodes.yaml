@@ -1,0 +1,129 @@
+## =====================================================================
+## nodes.yaml  -  hardware only. No colours, no effects.
+## Geometry lives here so a look never contains start/stop and works on
+## any node. The director pushes this geometry at the start of each scene
+## (like initWLEDSegments() today).
+##
+## disabled: true  -> the node is skipped completely: no requests, no catalog
+##                    fetch, no retries, nothing in syslog beyond one line at
+##                    load. Zones just carry on without it. Use it for anything
+##                    not set up right now (seasonal, unplugged, being built).
+## Not disabled but not answering -> marked unreachable: ONE warning, then
+##                    quiet retries with backoff (30s, 1m, 2m ... up to 10m),
+##                    and one "back online" line when it returns.
+## =====================================================================
+
+wled:
+  porch:
+    host: http://wled-porch.knet
+    kind: string
+    bri: 255
+    # 201 includes the dummy pixels that stand in for the garage half
+    segments: { Main: [0, 201] }
+
+  garage:
+    host: http://wled-garage.knet
+    kind: string
+    bri: 255
+    segments: { Main: [0, 201] }
+
+  stair_railing:
+    host: http://wled-aux2-5v.knet
+    kind: string
+    bri: 92
+    segments: { Main: [0, 100] }
+
+  tree-in:
+    host: http://wled-tree-in.knet
+    kind: string
+    segments: { Main: [0, 325] }
+
+  tree-out:
+    host: http://wled-tree-out.knet
+    kind: string
+    bri: 200
+    segments: { Main: [0, 125] }
+
+  fiber-tree:
+    host: http://wled-fiber-tree.knet
+    kind: string
+    segments: { Main: [0, 7] }
+
+  trees-small:
+    host: http://wled-secondary-trees.knet
+    kind: string
+    # two segments = two targets: trees-small.Tree1 and trees-small.Tree2
+    segments: { Tree1: [0, 61], Tree2: [62, 124] }
+
+  puck:
+    host: http://wled-puck.knet
+    kind: strip           # looks can add an on_strip: layer (replaces today's strip: key)
+    disabled: true
+    segments: { Main: [0, 41] }
+
+  pixel-tree:
+    host: http://wled-pixel-tree-1.knet
+    disabled: false       # usually goes up after Thanksgiving; set true until then
+    kind: matrix
+    bri: 128
+    # 400 LEDs as a 16 x 25 matrix, serpentine, starting bottom-left.
+    # The wiring layout (serpentine, start corner) is set in the node's own
+    # 2D settings; the director only needs the size, and checks it against
+    # /json/info at startup.
+    matrix: { width: 16, height: 25 }
+    segments:
+      # Matrix segments are rectangles: x -> start/stop, y -> startY/stopY.
+      Tree: { x: [0, 16], y: [0, 25] }
+      # Future star: on the node's second LED output, set up as its own segment
+      # (LED index 400 on, after the matrix), so it's a normal strip segment.
+      # TBD: star not designed yet, expected 20-30 LEDs. 30 is a placeholder.
+      # Needs checking: that this WLED build treats LEDs past the matrix as 1D.
+      Star: [400, 430]
+
+  angel:
+    host: http://wled-tree-angel.knet
+    kind: string
+    bri: 200
+    ledmap: 0
+    segments: { Main: [0, 16] }      # the default layout
+    # NEW: alternative segment layouts. A look can ask for one with
+    #   layout: wings   and the director pushes that geometry for the scene.
+    # Each segment runs its own effect, so this is how "effect on the wings
+    # only" works. Ranges match your old angel_match_* presets (with ledmap 0).
+    layouts:
+      wings: { Skirt: [0, 10], Wings: [10, 14], Top: [14, 16] }
+      skirt: { Skirt: [0, 10], Top: [10, 16] }
+    # NEW: named groups of single LEDs, for static colours only. A look can say
+    #   parts: { skirt: white, wings: !pick accent }
+    # and the director builds WLED's  seg: { i: [...] }  array for you.
+    # Raw  seg: { i: [...] }  still passes straight through if you prefer.
+    parts:
+      skirt: [0-8, 15]
+      head:  [9]
+      hands: [10]
+      wings: [11-14]
+
+  pumpkins:
+    host: http://wled-aux2-5v.knet   # same controller as stair_railing, swapped seasonally
+    kind: string
+    disabled: true
+    segments:
+      Pumpkin1: [0, 16]
+      Pumpkin2: [16, 32]              # old file had "end:" here, which WLED ignores
+      Pumpkin3: [32, 48]
+      Pumpkin4: [48, 64]
+
+## A span is several nodes acting as one continuous strip.
+## Every node in the span gets the same state. The blank spacing segments
+## that fix_segments() used to add for porch/garage only are now generated
+## for any span automatically.
+spans:
+  eaves_run: [porch, garage]
+
+## MQTT RGB lights (ESPHome BLE floods, Hue bulb). Same idea as today.
+floods:
+  rgb-1:    { topic: floods/light/rgb-1/command, correct: { bri: 225, hue: 2, r: 230 } }
+  rgb-2:    { topic: floods/light/rgb-2/command, correct: { bri: 225, hue: 2, r: 230 } }
+  rgb-3:    { topic: floods/light/rgb-3/command, correct: { bri: 225 } }
+  rgb-4:    { topic: floods/light/rgb-4/command, correct: { bri: 225 } }
+  hue-rgb1: { topic: lamps/hue-rgb1/command,     correct: { bri: 230 } }

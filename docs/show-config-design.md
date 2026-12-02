@@ -1,0 +1,163 @@
+# Show config design (agreed 2026-12-02)
+
+Condensed from the design proposal Russ and Claude worked out in the
+claude.ai project (doc: "Show config design proposal",
+https://claude.ai/artifact/WchQ1xMBWNX4N817vM4XDJ, and the refactor map
+https://claude.ai/artifact/PSfuLwqRGey24sinSGoxFE). Those links need Russ's
+claude.ai login; this file is the copy an agent in the repo can read.
+`docs/mockup-config/` holds the hand-written mock-up of the new config the
+design was checked against (every file there parses as YAML).
+
+## Goal
+
+The director plays randomized but coordinated "scenes" across several WLED
+nodes and MQTT RGB floods (holiday lighting). Randomness is the reason the
+app exists (vs xLights): set up a look you like and let it "breathe" so it
+never looks stale, while staying calm and themed ("not a seizure").
+
+Guiding rule, **controlled chaos**: every random or automatic feature has a
+knob, and every knob has an "off" value that plays exactly as written.
+
+## Config layers (each file refers only to files above it)
+
+| File | Holds |
+|---|---|
+| `nodes.yaml` | hardware only: WLED nodes, segments/geometry, layouts, parts, spans, floods |
+| `zones.yaml` | which targets move together, `follows`, zone defaults |
+| `colors.yaml`, `lists.yaml`, `schemes.yaml` | named colours, pick lists, colour schemes (roles) |
+| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags + busyness), weighted menus of looks |
+| `shows/*.yaml` | show types (xmas, halloween, ...) holding scenes |
+| `_config.yaml` | settings, mqtt, knobs, rules, defaults, and the !includes |
+| `secrets.yaml` | git-ignored: MQTT login, syslog host |
+
+Vocabulary: show type (xmas) > scene (one entry in shows/xmas.yaml) > zone > target > node.
+
+## Zones and targets
+
+- A **target** is a whole node (`porch`), a node's named segment
+  (`trees-small.Tree1`, `pixel-tree.Star`), a span (`eaves_run` = porch +
+  garage acting as one strip), or an MQTT flood (`rgb-1`).
+- A **zone** is the main driver: a named set of targets that behave as one.
+  Rolls are shared across a zone by default; `vary: target` gives each target
+  its own rolls (colour picks stay scene-wide).
+- How a zone's look is chosen (first match wins): scene entry > lead zone's
+  look `companions` > show type `defaults.zones` > zones.yaml `default` > off.
+- `follows: lead` = share the lead's colour picks (theme). A follower with no
+  look of its own plays the lead's look.
+- Zone `copy: other` = mirror another zone's fully resolved state (re-copied
+  every animate tick). `!copy {zone:, keys:, into:}` = partial copy into one
+  segment. copy and look can be combined.
+- Accessory zones (angel, star, pumpkins, floods) all use the same default
+  mechanism; any zone entry can have `chance: 50` to sit out some scenes.
+
+## Layer order per target (later wins, key by key)
+
+defaults > copy > look > on_strip/on_matrix > scene `global` > zone `wled` > animate
+
+One recursive `merge(base, over)`: maps merge per key; plain values replace;
+`seg` merges by name (`n`) when both sides name segments, else by position,
+and a one-entry `seg` applies to every segment; `col` merges slot by slot;
+`~` (null) deletes a key; `!replace` swaps a value whole. Tags are merged as
+objects and resolved **after** the merge. Loaded config is frozen/read-only;
+merge and resolve return new structures (no deepcopy anywhere).
+
+YAML keeps WLED JSON state structure (`seg`, `fx`, `pal`, `col`, `sx`, `ix`,
+`c1`-`c3`, `bri`, `transition`, ...) so WLED users can read it. Director-only
+keys sit beside `seg`, never inside it. Geometry lives in nodes.yaml only.
+
+## Tags (resolved top-down with a Context: path, key, zone, target, look)
+
+| Tag | Meaning |
+|---|---|
+| `!pick list` | pick from a list; later uses in the scene return the same pick |
+| `!pick {from: list, next: true}` | a new pick, unique by default (`unique: false`) |
+| `!pick {from: list, nth: 2}` / `as: slot` | recall the 2nd pick / separate memory slot |
+| `!pick primary` | a scheme role |
+| `!rand 80~40` | nominal 80, up to 40 either way; `[40, 120]` read as 80~40 |
+| `!rand {nominal: 80, by: 40, wild: on, min:, max:, as:}` | long form |
+| `!chance 50` | true 50% of the time (old `$rand_bool`) |
+| `!hue random` / `!hue {from: primary, shift: 120~60, dir: cw}` | random or derived hue as RGB |
+| `!drift {by: 10}` | nudge from the current value on animate ticks |
+| `!copy {zone: trees, keys: [...], into: Skirt}` | copy another zone's resolved segment |
+| `!replace value` | swap whole instead of merging |
+
+Pick memory = one `PickMemory` object per scene, passed in via ctx (RAM
+only, wiped each scene). This also allows previews/dry-runs alongside the
+live scene. Animate `reroll: [slot]` clears slots and anything derived from
+them (secondary derived from primary moves with it).
+
+## Schemes
+
+A scheme is a bundle of picks made per scene: roles `primary`, `secondary`,
+`tertiary`, `accent`, `neutral`. Hue shifts: exact (`shift: 120` triad,
+`180` complementary) or a band (`120~60`); either direction unless `dir:
+cw|ccw`; `away_from:` picks the direction further from another role.
+HSV maths for now (OKLCH later if needed, no YAML change).
+
+## Randomness, wildness, knobs
+
+- `freedom` (static, per show type/scene/zone) scales every band; 0 = exact nominals.
+- `wildness` 0..100: ONE live MQTT dial, decided by Home Assistant (time,
+  sensors). The director has **no clock/schedule/mood logic**; it only applies
+  the last value it got (retained), publishes it back, and uses plain bands
+  if it never got one. Lean follows wildness (separate lean topic maybe later).
+- Wildness only touches opted-in keys: tag `wild:` > look `wild_keys` >
+  knobs `wild_keys` (default `[sx]`). On opted keys: spread (band x 0.25..1)
+  plus lean (centre -by/2..+by/2). `wild: spread` for hue-like keys, inverse
+  for time keys (transition, every).
+- Looks carry `busyness` 0..100 (or a band) and `motion` family (static,
+  twinkle, flicker, flow, wave, chase, burst); menu picks skip looks above the
+  wildness cap; rules: `max_busy_zones`, `own_palette_max`, `avoid` motion pairs.
+- Knobs (most specific wins: global > show type > scene > zone): freedom,
+  wild_keys, rules, cooldown, hue_memory, matrix_2d, animate. Each has an off.
+- `fixed: true` scene = plays exactly as written (no bands, no animate),
+  still weighted in rotation.
+
+## Nodes and sending
+
+- Async, one `httpx.AsyncClient`, all nodes sent at once, shared `tb`
+  timebase at scene start, transitions, latest-state-wins, `v: true` to
+  verify. No WLED UDP sync (garage at WiFi edge). Timestamp-apply usermod
+  parked (Russ has a GPS/PPS NTP server) unless a filmed skew test shows a problem.
+- Effects and palettes by **name**, looked up per node from its own
+  `/json/effects` and `/json/palettes` (nodes run mixed WLED versions).
+  Missing effect: look `fallback` > node `fallback` > show type
+  `defaults.fallback` > Solid in the scene's colours; rate-limited syslog warning.
+- Home Assistant owns power, relays and reboots. Show type `disabled`: the
+  director sends `on: false` once and releases the nodes. Node `disabled:
+  true` = skipped entirely (no requests, no log spam). Enabled but unreachable
+  = one warning, quiet retries with backoff (30 s up to 10 min), one "back online".
+
+## MQTT (base topic wled_director)
+
+Inputs: `show_type`, `pick_show`, `animate`, `duration_scale` (old
+`show_duration` still read), `wildness`, `pull_config`; later
+`ban_current` ("didn't like that") and `keep_current` (save as fixed scene).
+Outputs (retained): `status/show_type`, `status/show_name` (friendly name or
+key), `status/show` (JSON: id, name, description, show type, colours, looks,
+ends_at), `status/scene_ends_at` and `status/next_animate_at` (ISO 8601
+with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`,
+`status/show_types`. Optional Home Assistant MQTT discovery for the sensors.
+
+## Hardware (Russ's house)
+
+- Eaves: one string split across `porch` + `garage` nodes, each with dummy
+  pixels for the other half (span `eaves_run`).
+- Aux stair railing (`stair_railing`) follows/copies the eaves, a bit dimmer.
+- Secondary trees: one node, two segments (Tree1, Tree2). Normal trees:
+  tree-in, tree-out, fiber-tree. Puck (strip) usually disabled.
+- Pixel tree: 400 LEDs, 16 wide x 25 tall matrix, serpentine, bottom-left
+  start (wiring set in the node's own 2D settings). Star = second output, its
+  own linear segment after the matrix, 20-30 LEDs, not designed yet (30 is a
+  placeholder). Usually up after Thanksgiving; maybe not at Halloween.
+- Angel: 16 LEDs with named layouts (wings, skirt) and parts (skirt 0-8,15;
+  head 9; hands 10; wings 11-14).
+- Pumpkins (Halloween): 4 segments on the same controller as the stair railing.
+- Floods: ESPHome BLE RGB floods rgb-1..rgb-4 and a Hue bulb via MQTT, with
+  per-light colour correction.
+
+## Later phases
+
+Show "generate" mode; "keep this"/ban buttons; import a look from a node's
+web UI (`wled-director import porch --as name`); web editor with live preview
+(lowest priority).

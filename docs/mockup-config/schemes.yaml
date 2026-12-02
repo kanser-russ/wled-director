@@ -1,0 +1,41 @@
+## =====================================================================
+## schemes.yaml  -  a scheme is a named bundle of picks made once per scene,
+## before any zone runs. Each role is then just a remembered pick:
+##   col: [!pick primary]   anywhere in a look or scene.
+##
+## Hue shifts: a number is exact, a band (nominal~by) is random within it.
+## Direction is either way unless dir: cw / ccw.
+##   shift: 120     triad          shift: 180   complementary
+##   shift: 120~60  anywhere from 60 to 180 away
+## =====================================================================
+
+hue_split:                       # your favourite: trees one hue, eaves another
+  primary:   { hue: random }
+  secondary: { hue: { from: primary, shift: 120~60 } }
+  neutral:   !pick { from: [warm_white, white] }
+
+complementary:
+  primary:   { hue: random }
+  secondary: { hue: { from: primary, shift: 180 } }
+  neutral:   warm_white
+
+triad:
+  primary:   { hue: random }
+  secondary: { hue: { from: primary, shift: 120 } }
+  tertiary:  { hue: { from: primary, shift: 120, away_from: secondary } }
+  neutral:   warm_white
+
+hue_with_rgb_accent:
+  primary:   { hue: random }
+  accent:    !pick rgb
+  neutral:   warm_white
+
+traditional:                     # red / green, never the same twice
+  primary:   !pick green_red
+  secondary: !pick { from: green_red, next: true }
+  accent:    white
+  neutral:   warm_white
+
+whites:                          # no hue at all
+  primary:   !pick white_temps
+  neutral:   warm_white

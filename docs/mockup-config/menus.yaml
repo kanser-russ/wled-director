@@ -1,0 +1,29 @@
+## =====================================================================
+## menus.yaml  -  named weighted lists of looks (OLD: lists.yaml presets:).
+## Use a menu anywhere a look goes:  look: calm_tree
+## or write one inline:              look: { solid: 70, solid_glitter: 30 }
+## Weight 0 removes an entry without deleting it.
+## =====================================================================
+
+xmas_white:                       # OLD: lists.presets.xmas_white
+  solid_white: 30
+  twinklefox_whites: 70
+  warm_white_blends: 30
+
+calm_tree:
+  twinkle_soft: 50
+  noise_flow: 30
+  solid: 20
+
+star_default:
+  solid_accent: 60
+  warm_sparkle: 40
+
+angel_still:                      # OLD: lists.presets.angel_still_neutral
+  angel_two_tone: 80
+  angel_match_trees: 40
+  angel_wings_effect: 30
+
+pride:                            # OLD: lists.presets.pride
+  rainbow_runner: 50
+  rainbow_star: 0                 # parked: weight 0

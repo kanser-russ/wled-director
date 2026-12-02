@@ -1,0 +1,84 @@
+## =====================================================================
+## _config.yaml  -  MOCK-UP of the new config layout (not wired to code yet)
+##
+## Layers, each file only refers to the ones above it:
+##   1. nodes.yaml      hardware: nodes, segments, spans, floods
+##   2. zones.yaml      which targets move together, follows, defaults
+##   3. colors.yaml / lists.yaml / schemes.yaml   colour building blocks
+##   4. looks.yaml / menus.yaml                   reusable looks
+##   5. shows/*.yaml    show types, each holding scenes
+## =====================================================================
+
+secrets: !include secrets.yaml        # git-ignored: MQTT host/user/password
+
+mqtt:
+  base_topic: wled_director
+  # Inputs Home Assistant can send (all retained on the broker):
+  #   wled_director/show_type       pick a show type (same as today)
+  #   wled_director/pick_show       next scene now (same as today)
+  #   wled_director/animate         animate tick now (same as today)
+  #   wled_director/duration_scale  stretch all timers (today's show_duration)
+  #   wled_director/wildness        0..100, NEW. Home Assistant decides it,
+  #                                 the director only applies it.
+  #   wled_director/ban_current     NEW. "didn't like that" button
+  #   wled_director/keep_current    NEW. save the current scene as a fixed scene
+  #
+  # Outputs (retained), published when a scene is picked:
+  #   status/show_type        key, same as today
+  #   status/show_name        friendly name if set, else the key (today: always the key)
+  #   status/show             NEW, JSON for Home Assistant, e.g.
+  #     { "id": "white_eaves_hue_trees", "name": "White eaves, coloured trees",
+  #       "description": "...", "show_type": "xmas", "show_type_name": "Christmas",
+  #       "colors": { "primary": "#2fd3c4", "neutral": "#fff5be" },
+  #       "looks": { "eaves": "twinklefox_whites", "trees": "solid" },
+  #       "ends_at": "2026-12-24T19:42:30-06:00" }
+  #   status/scene_ends_at    NEW, ISO time, e.g. 2026-12-24T19:42:30-06:00
+  #   status/next_animate_at  NEW, ISO time, or empty if the scene has no animate ticks
+  #     (replace today's status/pick_show_timer and status/animate_timer durations;
+  #      Home Assistant shows timestamp sensors as a live countdown, no timer helpers)
+  discovery: true          # announce these as Home Assistant sensors automatically
+
+settings:
+  wled_retry: { count: 5, seconds: 10 }
+  flood_retry: { count: 1, seconds: 1 }
+  default_show_type: xmas
+
+## ---------------------------------------------------------------------
+## Knobs: every source of chaos has one, and every knob has an "off".
+## The same block can appear in a show type, a scene or a zone; the most
+## specific one wins.
+## ---------------------------------------------------------------------
+knobs:
+  freedom: 1.0          # 0 = every !rand plays its nominal exactly
+  wild_keys: [sx]       # keys wildness may touch by default (opt-in). [] = none
+  rules: on             # compatibility rules below; off = ignore them
+  cooldown: 3           # recently played scenes/looks are penalised for ~3 picks. 0 = off
+  hue_memory: 40        # new primary hue stays 40 deg away from recent ones. 0 = off
+  matrix_2d: 30         # % chance the pixel tree swaps in a matching 2D look. 0 = never
+  animate: on           # off = no animate ticks anywhere
+
+rules:
+  max_busy_zones: 1     # at most one zone with busyness > 60 at a time
+  own_palette_max: 1    # at most one zone using an effect's own rainbow palette
+  avoid:
+    - [chase, chase]    # motion families that fight each other
+    - [burst, chase]
+
+## Blank state every target starts from (layer 1 of the merge).
+defaults:
+  transition: 20
+  seg:
+    - { fx: Solid, pal: 0, col: [black, black, black], sx: 128, ix: 128,
+        spc: 0, grp: 1, on: true, rev: false, mi: false, frz: false }
+
+nodes:   !include nodes.yaml
+zones:   !include zones.yaml
+colors:  !include colors.yaml
+lists:   !include lists.yaml
+schemes: !include schemes.yaml
+looks:   !include looks.yaml
+menus:   !include menus.yaml
+
+show_types:
+  xmas:      !include shows/christmas.yaml
+  halloween: !include shows/halloween.yaml

@@ -1,0 +1,73 @@
+## =====================================================================
+## zones.yaml  -  what moves together.
+## A target is a node (porch), a node's named segment (trees-small.Tree1),
+## a span (eaves_run) or a flood (rgb-1).
+##
+## Random rolls are shared across a zone by default, so every tree gets the
+## same hue and speed. "vary: target" gives each target its own rolls.
+##
+## How a zone's look is chosen (first match wins):
+##   1. the scene names a look or menu for this zone
+##   2. the lead zone's look lists companions for this zone
+##   3. the show type's defaults.zones entry
+##   4. this file's default
+##   5. off
+## "follows" is separate: it shares the lead zone's colour picks.
+##
+## Three ways to tie zones together, loosest to tightest:
+##   follows: eaves      same colours/picks, own look        (theme)
+##   copy: eaves         take the eaves' fully resolved state (look, effect,
+##                       speeds, colours) as the base layer (mirror).
+##                       Re-copied on every animate tick, so it keeps mirroring.
+##                       Can be combined with look: - see the layer order below.
+##
+## Layer order for each target (later layers win, key by key):
+##   defaults > copy > look > on_strip/on_matrix > scene global > zone wled > animate
+## e.g.  copy: trees + look: sparkle_overlay  = the trees' colours and speed,
+##       with the sparkle look's effect and anything else it sets on top.
+##   !copy {...}         copy only some keys into one segment of a look
+##                       (e.g. the angel's skirt mirrors the trees' effect)
+## =====================================================================
+
+eaves:
+  targets: [eaves_run]
+  default: { look: xmas_white }
+
+aux:
+  targets: [stair_railing]
+  follows: eaves            # shares the eaves' colour picks (theme)
+  default: { copy: eaves }  # and by default mirrors them exactly; a scene can give it its own look
+  wled: { bri: 60 }         # always a bit dimmer, applied on top either way
+
+trees:
+  targets: [tree-in, tree-out, fiber-tree, trees-small.Tree1, trees-small.Tree2, puck]
+  default: { look: calm_tree }
+
+pixel_tree:
+  targets: [pixel-tree.Tree]
+  follows: trees            # plays the trees' 1D look unless matrix_2d swaps in a 2D one
+
+star:
+  targets: [pixel-tree.Star]
+  follows: pixel_tree
+  default: { look: star_default }
+
+angel:
+  targets: [angel]
+  follows: trees
+  default: { look: angel_still }
+
+pumpkins:
+  targets: [pumpkins.Pumpkin1, pumpkins.Pumpkin2, pumpkins.Pumpkin3, pumpkins.Pumpkin4]
+  vary: target              # each pumpkin flickers on its own
+  # no default: only show types that mention pumpkins light them
+
+uplights:
+  targets: [rgb-1, rgb-2, rgb-3]
+  default: { col: !pick primary, bri: 60, chance: 50 }
+
+porch_floods:
+  targets: [rgb-1, rgb-2, rgb-3, hue-rgb1]
+
+feature:                    # snowman at Christmas, skeleton at Halloween
+  targets: [rgb-4]
