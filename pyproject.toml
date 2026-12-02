@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wled-director"
+dynamic = ["version"]
+description = "Coordinated, randomized light shows across multiple WLED nodes"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pyyaml",
+    "pyyaml-include",
+    "httpx",
+    "paho-mqtt>=2.0,<3",
+]
+
+[project.scripts]
+wled-director = "wled_director.app:run"
+
+[tool.setuptools.dynamic]
+version = { attr = "wled_director.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]

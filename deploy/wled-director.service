@@ -1,0 +1,36 @@
+# Template: deploy/install-service.sh fills in @APP_DIR@ and @USER@ and
+# installs it as /etc/systemd/system/wled-director.service.
+[Unit]
+Description=WLED Director light show scheduler
+Wants=network-online.target
+After=network-online.target
+# Never give up restarting (lights should stay up through the season).
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=@USER@
+WorkingDirectory=@APP_DIR@
+ExecStart=@APP_DIR@/.venv/bin/wled-director
+Environment=PYTHONUNBUFFERED=1
+
+# Restart after a crash, a kill signal, or a watchdog timeout, but not after
+# `systemctl stop` (exit 0) or a config error (exit 78, see settings.py).
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+
+# The main loop pings the watchdog every tick (~1 s). If it hangs for 5
+# minutes, systemd kills and restarts it.
+WatchdogSec=300
+TimeoutStartSec=120
+TimeoutStopSec=20
+
+# Light hardening; the app only needs to write inside its own folder.
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

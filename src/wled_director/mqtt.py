@@ -1,10 +1,13 @@
 from paho.mqtt import client as mqtt_client
-from director import WDirector
+from . import settings
 from .logger import WLDLogger
-from typing import Callable
+from typing import Callable, TYPE_CHECKING
 from datetime import timedelta
 from math import floor
 import json
+
+if TYPE_CHECKING:
+    from .director import WDirector
 
 class WDMqtt:
     ## Callbacks:
@@ -52,18 +55,25 @@ class WDMqtt:
         def on_connect(client, userdata, flags, rc):
             if rc == 0:
                 self.log.info("Connected to MQTT Broker!")
+                # Subscriptions are lost on reconnect (clean session), so redo them.
+                if self._topics:
+                    self.Subscribe( self._topics )
             else:
-                self.log.error("Failed to connect, return code %d\n", rc)
+                self.log.error("Failed to connect, return code %d", rc)
 
-        def on_disconnect( client, userdata, flags, rc):
-            self.log.error( "MQTT Disconnected, attempting to reconnect..." )
-            self.Connect()
+        def on_disconnect( client, userdata, rc ):
+            if rc != 0:
+                # paho's network loop (loop_start) reconnects on its own.
+                self.log.warning( f"MQTT disconnected unexpectedly ({rc=}), reconnecting..." )
 
+        cfg = settings.mqtt()
         client = mqtt_client.Client( mqtt_client.CallbackAPIVersion.VERSION1, "wled_director" )
-        client.username_pw_set('wled', 'horse-whale-23' )
+        if cfg['username']:
+            client.username_pw_set( cfg['username'], cfg['password'] )
         client.on_connect = on_connect
         client.on_disconnect = on_disconnect
-        client.connect('10.0.50.41', 1883)
+        client.reconnect_delay_set( min_delay=1, max_delay=60 )
+        client.connect( cfg['host'], cfg['port'] )
 
         self.client = client
 
@@ -115,7 +125,8 @@ class WDMqtt:
 
     def startLoop(self):
         self.log.debug( "Starting MQTT event loop..." )
-        self.Subscribe( ['pick_show', 'animate', 'show_type', 'show_duration', 'pull_config' ] )
+        self._topics = ['pick_show', 'animate', 'show_type', 'show_duration', 'pull_config' ]
+        self.Subscribe( self._topics )
         self.addCallback( 'pick_show', self._wd_pick_show_now )
         self.addCallback( 'animate', self._wd_animate_now )
         self.addCallback( 'show_type', self._wd_show_type )
@@ -123,10 +134,11 @@ class WDMqtt:
         self.addCallback( 'pull_config', self._wd_pull_config_now )
         self.client.loop_start()
 
-    def __init__( self, WD_inst:WDirector, base_topic:str  ):
+    def __init__( self, WD_inst:"WDirector", base_topic:str  ):
         self.wd = WD_inst
         self.log = WLDLogger.get( self.__class__.__name__ )
         self.base_topic = base_topic
+        self._topics: list = []
 
         self.log.debug( "" )
 
@@ -138,4 +150,7 @@ class WDMqtt:
         self.Connect()
 
     def __del__( self ):
-        self.client.loop_stop()
+        client = getattr( self, 'client', None )
+        if client is not None:
+            client.loop_stop()
+            client.disconnect()

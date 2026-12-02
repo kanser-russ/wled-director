@@ -8,8 +8,9 @@
             "name": "WLED Director",
             "type": "python",
             "request": "launch",
-            "program": "./src/app.py",
+            "module": "wled_director",
             "console": "integratedTerminal",
+            "env": {"PYTHONPATH": "${workspaceFolder}/src/${pathSeparator}${env:PYTHONPATH}"},
             "justMyCode": true
         },
         {

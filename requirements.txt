@@ -1,5 +1,3 @@
-pyyaml
-pyyaml-include
-httpx
-paho-mqtt
-
+# Dependencies live in pyproject.toml. This installs the app (editable) with them:
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+-e .

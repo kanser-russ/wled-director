@@ -1,4 +1,4 @@
-from libs.config import *
+from wled_director.config import *
 from time import sleep
 
 ## debug our new data handlers
