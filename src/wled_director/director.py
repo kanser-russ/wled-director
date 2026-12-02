@@ -103,7 +103,9 @@ class Director:
             self.show_type = payload
             self.scene_ends = datetime.now()  # change now
         elif topic == "pick_show":
-            if payload and payload not in ("", "1", "ON", "on", "true", "pick"):
+            # Any payload works like before (HA buttons send PRESS, ON, ...);
+            # a scene key of the current show type forces that scene.
+            if payload and self.show_type in self.config.show_types and payload in self.config.scenes(self.show_type):
                 self.force_scene = payload
             self.scene_ends = datetime.now()
         elif topic == "animate":
