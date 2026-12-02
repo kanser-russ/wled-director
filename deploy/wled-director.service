@@ -14,6 +14,7 @@ User=@USER@
 WorkingDirectory=@APP_DIR@
 # Extra arguments, e.g. WLD_ARGS=--dry-run,
 # go in config/service.env (git-ignored, optional). Then: sudo systemctl restart wled-director
+Environment=WLD_ARGS=
 EnvironmentFile=-@APP_DIR@/config/service.env
 ExecStart=@APP_DIR@/.venv/bin/wled-director $WLD_ARGS
 Environment=PYTHONUNBUFFERED=1
