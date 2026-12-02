@@ -15,6 +15,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
+from .calibrate import Calibrator
 from .config import Config, load_config
 from .logger import WLDLogger
 from .payload import PayloadBuilder, RateLimitedWarnings
@@ -64,6 +65,9 @@ class Director:
         self.flood_repeats = 0
         self.flood_next: float | None = None
         self.last_floods: dict = {}
+        self.flood_resend: dict = {}  # what the flood_retry resends next
+        self.flood_held: dict = {}    # calibration: payloads that win over the scene
+        self.cal = Calibrator(self)
         self._reset_memory()
 
     def _reset_memory(self) -> None:
@@ -87,10 +91,17 @@ class Director:
         return list(self.config.show_types) + [DISABLED]
 
     # ---- MQTT input ----------------------------------------------------------
-    def handle(self, topic: str, payload: str) -> None:
+    def handle(self, topic: str, payload: str) -> list:
+        """Handle one MQTT message. Returns coroutines to await (calibration I/O)."""
         if topic == "connected":
             self.publish_all()
-            return
+            return []
+        if topic.startswith("calibrate/"):
+            return self.cal.handle(topic, payload)
+        for name, f in self.config.floods.items():
+            if topic == f.state_topic:
+                self.cal.flood_reported(name, payload)
+                return []
         if topic == "show_type":
             if not payload:
                 return
@@ -132,6 +143,7 @@ class Director:
         elif topic == "pull_config":
             self.reload()
             self.pub("status/show_types", self.show_types())
+        return []
 
     def pub(self, topic: str, data: Any) -> None:
         if self.mqtt is not None:
@@ -142,9 +154,13 @@ class Director:
             return
         if self.config.mqtt.get("discovery", True):
             self.mqtt.announce()
+            if (self.config.setting("calibration") or {}).get("discovery", True):
+                self.mqtt.announce_calibration(self.cal.floods(), self.cal.nodes(),
+                                               list(self.cal.colors()) + ["custom"])
         self.pub("status/show_types", self.show_types())
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
         self.publish_scene()
+        self.cal.publish()
 
     def publish_scene(self) -> None:
         self.pub("status/show_type", self.show_type)
@@ -280,12 +296,37 @@ class Director:
 
     def send_floods(self, floods: dict) -> None:
         self.last_floods = floods
+        self._publish_floods({**floods, **{k: v for k, v in self.flood_held.items() if k in floods}})
+
+    def _publish_floods(self, floods: dict) -> None:
+        """Publish now, then flood_retry resends the same (BLE floods miss some)."""
         for name, p in floods.items():
-            if self.mqtt is not None:
+            if self.mqtt is not None and name in self.config.floods:
                 self.mqtt.publish(self.config.floods[name].topic, p)
+        self.flood_resend = dict(floods)
         retry = self.config.setting("flood_retry") or {}
         self.flood_repeats = int(retry.get("count", 1))
         self.flood_next = time.monotonic() + float(retry.get("seconds", 1))
+
+    # ---- calibration hooks (calibrate.py) ----------------------------------------
+    def hold_flood(self, name: str, payload: dict) -> None:
+        self.flood_held[name] = payload
+        if self.dry_run:
+            self.log.info(f"[dry-run] calibration flood {name} <- {json.dumps(payload)}")
+            return
+        self._publish_floods({name: payload})
+
+    def release_flood(self, name: str | None) -> None:
+        self.flood_held.pop(name, None)
+
+    async def resend_node(self, name: str | None) -> None:
+        if name and not self.dry_run:
+            await self.nodes.resend(name)
+
+    def resume_after_calibration(self) -> None:
+        """Fresh scene on the next loop pass (it re-sends every node and flood)."""
+        self.scene_ends = datetime.now()
+        self.off_sent = False
 
     async def send_off(self) -> None:
         nodes, floods = self.payload_builder().off_payloads()
@@ -301,14 +342,20 @@ class Director:
     # ---- loop ------------------------------------------------------------------
     async def step(self) -> None:
         """One pass of the main loop (about once a second)."""
+        # Everything queued since the last pass is handled together, so a burst
+        # (an HA colour picker being dragged) collapses to its latest value.
         while not self.queue.empty():
             topic, payload = self.queue.get_nowait()
             try:
-                self.handle(topic, payload)
+                for job in self.handle(topic, payload) or ():
+                    await job
             except Exception:  # noqa: BLE001 - one bad message must not stop the show
                 self.log.exception(f"error handling {topic}")
+        await self.cal.flush()
         now = datetime.now()
-        if self.scene_ends is None and self.show_type != DISABLED:
+        if self.cal.active:
+            await self.cal.tick()  # scene and animate timers are paused
+        elif self.scene_ends is None and self.show_type != DISABLED:
             await self.start_scene()
         elif self.scene_ends is not None and self.scene_ends <= now:
             await self.start_scene()
@@ -319,10 +366,10 @@ class Director:
         if not self.dry_run:
             await self.nodes.retry_due()
         if self.flood_next is not None and time.monotonic() >= self.flood_next:
-            if self.flood_repeats > 0 and self.last_floods:
+            if self.flood_repeats > 0 and self.flood_resend:
                 self.flood_repeats -= 1
-                for name, p in self.last_floods.items():
-                    if self.mqtt is not None:
+                for name, p in self.flood_resend.items():
+                    if self.mqtt is not None and name in self.config.floods:
                         self.mqtt.publish(self.config.floods[name].topic, p)
                 retry = self.config.setting("flood_retry") or {}
                 self.flood_next = time.monotonic() + float(retry.get("seconds", 1))
@@ -338,6 +385,7 @@ class Director:
             mqtt_settings = {**mqtt_settings, "client_id": self.config.mqtt.get("client_id")}
             self.mqtt = DirectorMqtt(mqtt_settings, base, self.queue, loop, WLDLogger.get("mqtt"),
                                      publish=not self.dry_run)
+            self.mqtt.extra_topics = ["calibrate/#"] + sorted({f.state_topic for f in self.config.floods.values()})
             self.mqtt.start()
             # Give the retained show_type/wildness a moment to arrive before the first scene.
             await asyncio.sleep(2.0)

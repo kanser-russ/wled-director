@@ -125,6 +125,11 @@ spans:
 ## wled_director/floods/light/rgb-1/command) as JSON {state, brightness, color}.
 ## correct: per-light colour correction (OLD scalars:): bri/r/g/b scale 0..255
 ## (255 = unchanged), hue shifts by degrees.
+## lut: which colour table in config/flood_lut.yaml this flood uses. Default:
+##   its own name. Same model floods can share one: lut: rgb-1. lut: off = none.
+##   Tables are filled by calibration mode in Home Assistant (see _config.yaml
+##   settings.calibration). Once a flood's table has pairs it replaces correct:
+##   r/g/b/hue for that flood (correct: bri still applies). No pairs = as before.
 floods:
   rgb-1:    { topic: floods/light/rgb-1/command, correct: { bri: 225, hue: 2, r: 230 } }
   rgb-2:    { topic: floods/light/rgb-2/command, correct: { bri: 225, hue: 2, r: 230 } }

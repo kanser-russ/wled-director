@@ -178,8 +178,55 @@ with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`,
 - Angel: 16 LEDs with named layouts (wings, skirt) and parts (skirt 0-8,15;
   head 9; hands 10; wings 11-14).
 - Pumpkins (Halloween): 4 segments on the same controller as the stair railing.
-- Floods: ESPHome BLE RGB floods rgb-1..rgb-4 and a Hue bulb via MQTT, with
-  per-light colour correction.
+- Floods: BLE (fastcon) RGB floods rgb-1..rgb-4 driven by one ESP32 running
+  ESPHome (`esp-melpo-gateway`), plus a Hue bulb. The ESP32 subscribes to
+  MQTT itself (`topic_prefix: wled_director/floods`, so it listens on
+  `wled_director/floods/light/rgb-N/command` and reports `.../state`); no HA
+  automation in the path. The same lights are HA entities via the ESPHome
+  API and ESPHome merges both sides into one state. The bulbs themselves give
+  no feedback (BLE one-way), so floods sometimes miss a command: `flood_retry`.
+
+## Flood colour matching (added 2026-12-02, Russ approved the plan)
+
+Per-channel gain/hue correction (`correct:`) never made the floods match the
+pixels. Instead each flood has a sparse colour table (LUT) of matched pairs,
+"this pixel colour looks like that flood colour", and the director owns the
+maths (`flood_lut.py`):
+
+- Colours are normalised (brightest channel 255) and the level moves into
+  brightness, so a pair for red also covers red_dim. ESPHome normalises
+  light colours anyway.
+- Each pair's correction (flood - pixel) is blended by inverse squared
+  distance; a colour exactly on a pair gets exactly that pair (named
+  colours land exactly). `settings.flood_lut.reach` (default 120, off) adds
+  a pull back to "no correction" so colours far from every pair fade out.
+- Zero pairs = no correction (old `correct:` behaviour). With pairs the LUT
+  replaces `correct: r/g/b/hue`; `correct: bri` still applies.
+- Pairs live in `config/flood_lut.yaml`, git-ignored (Russ: other people's
+  floods differ), written only by the director. A flood's `lut:` in
+  nodes.yaml names its table (default its own name; same-model floods can
+  share; `lut: off`). A capture within `replace_within` (24) of a pair, or
+  with the same colour name, replaces it.
+
+Calibration mode (`calibrate.py`) runs entirely through the director's own
+MQTT topics announced by discovery, so HA needs no helpers or automations:
+switch "Calibrate floods", selects for flood / reference node / test colour,
+button "Next test colour", lights "Calibration pixel" (reference node,
+Solid) and "Calibration flood light" (raw flood, no LUT), buttons "Capture
+LUT pair" and "Delete nearest LUT pair", sensor "Flood LUT pairs".
+
+- On: scene and animate timers pause (other nodes keep their current
+  effect), the reference node is held Solid in the test colour (scene sends
+  and retries skip it), the flood starts at the LUT's current guess.
+- Adjust the Calibration flood light (or the flood's own HA entity: its
+  ESPHome `.../state` is followed), Capture, Next.
+- Capture reads the pixel colour from the node's `/json/state` (so a tweak
+  in the WLED app counts) and the flood colour from ESPHome's state (else
+  what the director last sent), saves the file and reloads.
+- Messages are handled once per loop pass (1 s), so a dragged colour picker
+  becomes one send of the latest colour, followed by the `flood_retry` resend.
+- Off (or `settings.calibration.timeout`, 30 min, off): holds released, a
+  fresh scene starts.
 
 ## Later phases
 

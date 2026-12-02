@@ -25,6 +25,7 @@ mqtt:
   #   wled_director/duration_scale  stretch all timers, 100 = normal (OLD show_duration still works)
   #   wled_director/wildness        0..100. Home Assistant decides it, the director only applies it.
   #   wled_director/pull_config     reload the config now (it also reloads at every scene change)
+  #   wled_director/calibrate/...   flood calibration (see settings.calibration, calibrate.py)
   #
   # Outputs (retained), published when a scene is picked:
   #   status/show_type        key, same as today
@@ -35,6 +36,7 @@ mqtt:
   #   status/next_animate_at  ISO time, or empty if the scene has no animate ticks
   #   status/wildness         the wildness value in use (empty = none received yet)
   #   status/show_types       list of show types
+  #   status/calibrate*, status/flood_lut(_info)   calibration mode state
   #   status/pick_show_timer, status/animate_timer   OLD HH:MM:SS durations, kept for
   #                           this season so existing HA timers keep working
   discovery: true          # announce the status topics as Home Assistant sensors
@@ -47,6 +49,27 @@ settings:
   default_duration: 150                   # seconds, for scenes without duration:
   http_timeout: 3                         # seconds per WLED request
   sync_timebase: true                     # send the same tb to every node at scene start
+
+  ## Flood colour tables (flood_lut.py). Pairs of "this pixel colour looks like
+  ## that flood colour"; the director blends the pairs near any other colour.
+  flood_lut:
+    file: flood_lut.yaml   # in this folder, git-ignored, written by calibration
+    reach: 120             # colours this far (RGB distance) from every pair fade back
+                           # towards no correction. off = every colour uses the pairs
+    replace_within: 24     # a capture this close to an existing pair replaces it. 0 = only exact
+
+  ## Flood calibration mode: Home Assistant entities on the WLED Director
+  ## device (switch "Calibrate floods", selects, two lights, Capture button).
+  ## While on, scene timers pause and the reference node is held Solid.
+  calibration:
+    discovery: true        # announce the calibration entities (needs mqtt.discovery)
+    flood: rgb-1           # starting choices; change them from HA
+    node: porch
+    timeout: 30            # minutes, then calibration ends by itself. off = never
+    pixel_bri: 128         # starting brightness for the reference node
+    # flood_bri: 225       # starting flood brightness (default: its correct: bri)
+    # colors: [red, orange, yellow, green, cyan, blue, purple, magenta, warm_white, white]
+    #                      # test colours; default: every named colour in colors.yaml
 
 ## ---------------------------------------------------------------------
 ## Knobs: every source of chaos has one, and every knob has an "off".

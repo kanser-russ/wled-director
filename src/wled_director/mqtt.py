@@ -1,7 +1,8 @@
 """MQTT for the 2.0 director: paho's network thread feeds an asyncio queue.
 
 Inputs (base topic, default wled_director/):
-  show_type, pick_show, animate, duration_scale (OLD show_duration), wildness, pull_config
+  show_type, pick_show, animate, duration_scale (OLD show_duration), wildness, pull_config,
+  calibrate/# (flood calibration, calibrate.py) and each flood's .../state (ESPHome)
 Outputs (retained) under status/. See config/_config.yaml for the list.
 """
 from __future__ import annotations
@@ -41,6 +42,7 @@ class DirectorMqtt:
         client.reconnect_delay_set(min_delay=1, max_delay=60)
         self.client = client
         self.settings = settings
+        self.extra_topics: list[str] = []  # more base-relative topics to subscribe to
 
     def start(self) -> None:
         self.client.connect_async(self.settings["host"], int(self.settings.get("port", 1883)))
@@ -62,7 +64,7 @@ class DirectorMqtt:
             return
         self.log.info("connected to MQTT broker")
         # Subscriptions are lost on reconnect (clean session), so redo them.
-        client.subscribe([(f"{self.base}/{t}", 1) for t in INPUTS])
+        client.subscribe([(f"{self.base}/{t}", 1) for t in (*INPUTS, *self.extra_topics)])
         if self.publish_enabled:
             client.publish(f"{self.base}/status/online", "online", retain=True)
         self.loop.call_soon_threadsafe(self.queue.put_nowait, ("connected", ""))
@@ -117,3 +119,39 @@ class DirectorMqtt:
             if key == "show_name":
                 cfg["json_attributes_topic"] = f"{self.base}/status/show"
             self.publish(f"homeassistant/sensor/wled_director/{key}/config", cfg, absolute=True)
+
+    def announce_calibration(self, floods: list[str], nodes: list[str], colors: list[str]) -> None:
+        """Home Assistant discovery for flood calibration mode (calibrate.py).
+        Config-category entities on the WLED Director device."""
+        device = {"identifiers": ["wled_director"], "name": "WLED Director", "manufacturer": "wled-director"}
+        b = self.base
+        common = {"device": device, "availability_topic": f"{b}/status/online", "entity_category": "config"}
+
+        def ent(component: str, key: str, cfg: dict) -> None:
+            cfg = {"unique_id": f"wled_director_{key}", "object_id": f"wled_director_{key}", **common, **cfg}
+            self.publish(f"homeassistant/{component}/wled_director/{key}/config", cfg, absolute=True)
+
+        ent("switch", "calibrate", {"name": "Calibrate floods", "icon": "mdi:tune-variant",
+                                    "command_topic": f"{b}/calibrate/set", "state_topic": f"{b}/status/calibrate"})
+        ent("select", "calibrate_flood", {"name": "Calibration flood", "icon": "mdi:spotlight-beam",
+                                          "options": floods, "command_topic": f"{b}/calibrate/flood",
+                                          "state_topic": f"{b}/status/calibrate_flood"})
+        ent("select", "calibrate_node", {"name": "Calibration reference node", "icon": "mdi:led-strip-variant",
+                                         "options": nodes, "command_topic": f"{b}/calibrate/node",
+                                         "state_topic": f"{b}/status/calibrate_node"})
+        ent("select", "calibrate_color", {"name": "Calibration test colour", "icon": "mdi:palette",
+                                          "options": colors, "command_topic": f"{b}/calibrate/color",
+                                          "state_topic": f"{b}/status/calibrate_color"})
+        for key, name in (("pixel_light", "Calibration pixel"), ("flood_light", "Calibration flood light")):
+            ent("light", f"calibrate_{key}", {"name": name, "schema": "json", "brightness": True,
+                                              "supported_color_modes": ["rgb"],
+                                              "command_topic": f"{b}/calibrate/{key}",
+                                              "state_topic": f"{b}/status/calibrate_{key}"})
+        for key, name, icon in (("next", "Next test colour", "mdi:skip-next"),
+                                ("capture", "Capture LUT pair", "mdi:camera-iris"),
+                                ("delete", "Delete nearest LUT pair", "mdi:delete")):
+            ent("button", f"calibrate_{key}", {"name": name, "icon": icon, "command_topic": f"{b}/calibrate/{key}"})
+        ent("sensor", "flood_lut", {"name": "Flood LUT pairs", "icon": "mdi:table",
+                                    "state_topic": f"{b}/status/flood_lut",
+                                    "json_attributes_topic": f"{b}/status/flood_lut_info",
+                                    "entity_category": "diagnostic"})

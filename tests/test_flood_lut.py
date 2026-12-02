@@ -1,0 +1,157 @@
+import json
+
+import pytest
+
+from wled_director.calibrate import parse_light
+from wled_director.director import Director
+from wled_director.flood_lut import FloodLut, Pair, load_luts, normalize, save_luts
+from wled_director.payload import PayloadBuilder
+from wled_director.tags import ConfigError
+
+from .conftest import MINI, make_config
+from .test_wled_director import HOSTS, mock_node, router  # noqa: F401 - fixture
+
+
+def P(px, fl, name=None):
+    return Pair(tuple(px), tuple(fl), name)
+
+
+def test_normalize():
+    assert normalize([135, 0, 0]) == ((255, 0, 0), pytest.approx(135 / 255))
+    assert normalize([0, 0, 0]) == ((0, 0, 0), 0.0)
+    assert normalize([100, 50, 0])[0][1] in (127, 128)
+
+
+def test_no_pairs_is_no_correction():
+    lut = FloodLut(())
+    assert lut.lookup([255, 128, 0]) == (255, 128, 0)
+
+
+def test_exact_pair_and_dim_colour_land_on_pair():
+    lut = FloodLut([P([255, 0, 0], [255, 20, 0]), P([0, 0, 255], [10, 0, 255])])
+    assert lut.lookup([255, 0, 0]) == (255, 20, 0)
+    rgb, bri = lut.apply([135, 0, 0], 200)        # red_dim: same pair, level into brightness
+    assert rgb == [255, 20, 0] and bri == round(200 * 135 / 255)
+    assert lut.apply([0, 0, 0], 200) == ([0, 0, 0], 0)
+
+
+def test_blend_between_pairs_and_reach_fade():
+    pairs = [P([255, 0, 0], [255, 40, 0]), P([255, 255, 0], [255, 215, 0])]
+    lut = FloodLut(pairs, reach=None)
+    mid = lut.lookup([255, 128, 0])                # halfway: both corrections, equal weight
+    assert mid == (255, 128, 0)                    # +40 and -40 on green cancel
+    near_red = lut.lookup([255, 30, 0])
+    assert 30 < near_red[1] < 70                   # mostly red's +40
+    far = FloodLut([P([255, 0, 0], [255, 40, 0])], reach=60).lookup([0, 0, 255])
+    nofade = FloodLut([P([255, 0, 0], [255, 40, 0])], reach=None).lookup([0, 0, 255])
+    assert far[1] < nofade[1]                      # far from every pair: fades towards none
+
+
+def test_add_replaces_near_and_same_name():
+    pairs, gone = FloodLut.add((), [255, 0, 0], [255, 20, 0], "red")
+    assert len(pairs) == 1 and not gone
+    pairs, gone = FloodLut.add(pairs, [255, 10, 0], [255, 25, 0], None, replace_within=24)
+    assert len(pairs) == 1 and len(gone) == 1     # close: replaced
+    pairs, gone = FloodLut.add(pairs, [0, 0, 255], [0, 0, 255], "blue")
+    assert len(pairs) == 2
+    pairs, gone = FloodLut.add(pairs, [10, 0, 255], [0, 5, 255], "blue", replace_within=0)
+    assert len(pairs) == 2 and gone[0].name == "blue"
+    pairs, gone = FloodLut.remove_nearest(pairs, [0, 0, 200])
+    assert len(pairs) == 1 and gone.name == "blue"
+    with pytest.raises(ValueError):
+        FloodLut.add(pairs, [0, 0, 0], [1, 1, 1])
+
+
+def test_save_load_roundtrip(tmp_path):
+    path = str(tmp_path / "flood_lut.yaml")
+    save_luts(path, {"f1": (Pair((255, 0, 0), (255, 20, 0), "red", "2026-12-03T10:00:00"),), "x": ()})
+    got = load_luts(path)
+    assert got["f1"][0] == Pair((255, 0, 0), (255, 20, 0), "red", "2026-12-03T10:00:00")
+    assert got["x"] == ()
+    (tmp_path / "bad.yaml").write_text("f1:\n  - {pixel: [1, 2]}\n")
+    with pytest.raises(ConfigError):
+        load_luts(str(tmp_path / "bad.yaml"))
+
+
+def test_payload_uses_lut_instead_of_rgb_hue(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI)
+    (tmp_path / "flood_lut.yaml").write_text("f1:\n  - {pixel: [255, 0, 0], flood: [255, 30, 0]}\n")
+    from wled_director.config import load_config
+    cfg = load_config(str(tmp_path))
+    fl = cfg.floods["f1"]
+    assert fl.lut == "f1" and fl.state_topic == "floods/f1/state"
+    pb = PayloadBuilder(cfg, {}, lambda *a: None)
+
+    class TS:
+        state = {"col": [128, 0, 0], "bri": 255}
+    p = pb.flood_payload(fl, TS())
+    assert p["color"] == {"r": 255, "g": 30, "b": 0}
+    assert p["brightness"] == (128 * 128) >> 8     # level 128/255 of 255, then correct.bri 128
+    # no LUT file: old behaviour unchanged
+    assert make_config().flood_lut("f1") is None
+
+
+def test_parse_light():
+    assert parse_light('{"state":"ON","color":{"r":1,"g":2,"b":3},"brightness":9}') == \
+        {"state": "ON", "rgb": [1, 2, 3], "bri": 9}
+    assert parse_light("OFF") == {"state": "OFF"}
+
+
+async def test_calibration_flow(router, tmp_path):  # noqa: F811
+    for h in HOSTS.values():
+        mock_node(router, h)
+    router.get("http://a.local/json/state").respond(json={"seg": [{"id": 0, "col": [[255, 0, 0], [0, 0, 0]]}]})
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    published = {}
+
+    class FakeMqtt:
+        def publish(self, topic, data, retain=True, absolute=False):
+            published.setdefault(topic, []).append(data)
+
+        def announce(self):
+            pass
+
+        def announce_calibration(self, *a):
+            published["cal_announced"] = a
+
+    d.mqtt = FakeMqtt()
+    d.publish_all()
+    assert "f1" in published["cal_announced"][0] and "custom" in published["cal_announced"][2]
+    await d.step()                                   # a scene is running
+    ends = d.scene_ends
+    d.queue.put_nowait(("calibrate/node", "a"))
+    d.queue.put_nowait(("calibrate/color", "red"))
+    d.queue.put_nowait(("calibrate/set", "ON"))
+    await d.step()
+    assert d.cal.active and published["status/calibrate"][-1] == "ON"
+    posts = [json.loads(c.request.content) for c in router.calls
+             if c.request.method == "POST" and c.request.url.host == "a.local"]
+    assert posts[-1]["seg"]["fx"] == 0 and posts[-1]["seg"]["col"][0] == [255, 0, 0]
+    assert "a" in d.nodes.held
+    # a burst of picker moves -> one flood send with the latest colour
+    n_before = len(published["floods/f1"])
+    for g in (10, 20, 30):
+        d.queue.put_nowait(("calibrate/flood_light", json.dumps({"color": {"r": 255, "g": g, "b": 0}})))
+    await d.step()
+    assert len(published["floods/f1"]) == n_before + 1
+    assert published["floods/f1"][-1]["color"] == {"r": 255, "g": 30, "b": 0}
+    # scene timers paused
+    d.scene_ends = ends.replace(year=2000)
+    key = d.scene.key
+    d.queue.put_nowait(("calibrate/capture", "PRESS"))
+    await d.step()
+    assert d.scene.key == key
+    pairs = d.config.lut_pairs["f1"]
+    assert pairs[0].pixel == (255, 0, 0) and pairs[0].flood == (255, 30, 0) and pairs[0].name == "red"
+    assert (tmp_path / "flood_lut.yaml").exists()
+    assert published["status/flood_lut"][-1] == 1
+    # leaving: holds released, fresh scene next pass
+    d.queue.put_nowait(("calibrate/set", "OFF"))
+    await d.step()
+    assert not d.cal.active and "a" not in d.nodes.held and "f1" not in d.flood_held
+    await d.step()
+    assert d.scene_ends > ends.replace(year=2000)
+    # the scene's red flood now goes through the LUT
+    assert d.config.flood_lut("f1") is not None
+    await d.nodes.close()

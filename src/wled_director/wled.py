@@ -50,6 +50,8 @@ class WledNodes:
         self._own_client = client is None
         self.status: dict[str, NodeStatus] = {}
         self._build: Callable[[str], dict] | None = None
+        # payloads that win over the scene (calibration holds its reference node)
+        self.held: dict[str, dict] = {}
         self.set_config(config)
 
     def set_config(self, config: Config) -> None:
@@ -114,6 +116,45 @@ class WledNodes:
         if todo:
             await asyncio.gather(*(self.fetch_catalog(n) for n in todo))
 
+    # ---- held nodes (calibration) -------------------------------------------
+    def _payload(self, name: str, build: Callable[[str], dict]) -> dict:
+        return self.held[name] if name in self.held else build(name)
+
+    async def hold(self, name: str, payload: dict) -> bool:
+        """Send `payload` to one node and keep it there: scene sends and
+        retries use it instead of the scene until release()."""
+        if name not in self.status:
+            return False
+        self.held[name] = payload
+        st = self.status[name]
+        st.last_sent = payload
+        st.pending = True
+        if st.online is False and st.next_try > time.monotonic():
+            return False
+        ok = await self.post(name, payload)
+        if ok:
+            st.pending = False
+        return ok
+
+    def release(self, name: str) -> None:
+        self.held.pop(name, None)
+
+    async def resend(self, name: str) -> None:
+        """Send one node the latest scene payload again (after a release)."""
+        if self._build is not None and name in self.status:
+            await self.send(self._build, only=[name])
+
+    async def read_state(self, name: str) -> dict | None:
+        node = self.config.nodes.get(name)
+        if node is None:
+            return None
+        try:
+            got = await self._get(node, "/json/state")
+        except (httpx.HTTPError, ValueError) as e:
+            self.log.warning(f"{name} ({node.host}): couldn't read state: {e!r}")
+            return None
+        return got if isinstance(got, dict) else None
+
     # ---- state -------------------------------------------------------------
     def _failed(self, name: str, host: str, err: str) -> None:
         st = self.status[name]
@@ -143,8 +184,9 @@ class WledNodes:
         if not isinstance(got, dict):
             return
         segs = {s.get("id"): s for s in got.get("seg") or [] if isinstance(s, dict)}
-        for s in sent.get("seg") or []:
-            if "fx" not in s:
+        sent_segs = sent.get("seg") or []
+        for s in ([sent_segs] if isinstance(sent_segs, dict) else sent_segs):
+            if not isinstance(s, dict) or "fx" not in s or "id" not in s:
                 continue
             g = segs.get(s.get("id"))
             if g is not None and "fx" in g and g["fx"] != s["fx"]:
@@ -181,7 +223,7 @@ class WledNodes:
             st = self.status.get(name)
             if st is None:
                 continue
-            payload = build(name)
+            payload = self._payload(name, build)
             if skip_unchanged and st.last_sent == payload and not st.pending:
                 continue
             st.last_sent = payload
@@ -210,7 +252,7 @@ class WledNodes:
             due = [n for n in due if self.status[n].catalog is not None]
         jobs = {}
         for name in due:
-            payload = self._build(name)
+            payload = self._payload(name, self._build)
             self.status[name].last_sent = payload
             jobs[name] = self.post(name, payload)
         results = dict(zip(jobs, await asyncio.gather(*jobs.values())))

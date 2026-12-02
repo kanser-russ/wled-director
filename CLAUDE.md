@@ -60,9 +60,11 @@ Phases:
 | `colors.py` | names/hex to RGB, hue maths, hue specs for schemes and `!hue` |
 | `picker.py` | weighted choice, Cooldown |
 | `scene.py` | `Scene`: zone order, look choice (rules, wildness cap, companions, follow, matrix_2d), layers, animate ticks |
-| `payload.py` | target states -> per-node WLED JSON (ids per node catalog, fallbacks, geometry, parts, spans) and flood JSON |
+| `payload.py` | target states -> per-node WLED JSON (ids per node catalog, fallbacks, geometry, parts, spans) and flood JSON (through the flood's LUT) |
+| `flood_lut.py` | flood colour LUT: normalise, blend nearby pairs, add/replace/delete pairs, `config/flood_lut.yaml` load/save |
+| `calibrate.py` | flood calibration mode driven from HA (calibrate/* topics): hold reference node Solid, raw flood, capture pairs |
 | `catalog.py` | per-node effect/palette catalog; built-in lists when a node can't be asked |
-| `wled.py` | async httpx client: send all at once, `v: true` check, quick retries then backoff, latest state wins |
+| `wled.py` | async httpx client: send all at once, `v: true` check, quick retries then backoff, latest state wins, `hold()` a node for calibration |
 | `mqtt.py` | paho thread -> asyncio queue; status publishing; HA discovery |
 | `director.py` | asyncio main loop: timers, show type, wildness, scene start/animate/off |
 | `dryrun.py` | `dry-run` and `check` commands |
@@ -91,6 +93,11 @@ checks the real `config/`). Run `wled-director check` after any config change.
   resolve own group > up > top, show type `group:` for scenes, max 3 deep,
   errors on unknown names. Groups: `christmas.angel`, `christmas.tree`, `halloween`.
   See "Groups and names" in the design doc.
+- Flood colour matching (Dec 2026): per-flood sparse LUT of pixel -> flood
+  pairs, director does the blending, `config/flood_lut.yaml` is git-ignored
+  and written only by calibration mode. Calibration is all director-owned HA
+  entities via discovery (no HA automations). The flood ESP32 subscribes to
+  MQTT directly; ESPHome reports `.../state`. See "Flood colour matching" in the design doc.
 
 ## Choices made while building 2.0 (marked for Russ to confirm)
 
@@ -109,6 +116,13 @@ checks the real `config/`). Run `wled-director check` after any config change.
   instead of the top-level orange (255,170,0).
 - The angel's `parts:` ranges are a guess from an old comment, so the new
   parts-based angel looks are weight 0 in `menus.yaml`; the old exact "i" presets are used.
+- Flood LUT blending: normalised RGB, inverse squared distance, `reach` 120
+  pull to no correction, `replace_within` 24; each flood has its own table by
+  default (rgb-1/rgb-2 could share with `lut:`). Defaults are guesses to tune.
+- Calibration defaults (flood rgb-1 vs node porch, 30 min timeout, pixel bri 128)
+  are guesses; test colours default to every distinct named colour.
+- With a LUT, a dim scene colour's level moves into flood brightness (ESPHome
+  normalises colours, so dim RGB never dimmed the floods before).
 
 ## Open questions for Russ
 

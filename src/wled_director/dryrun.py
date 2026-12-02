@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import sys
 from typing import Any
@@ -204,6 +205,13 @@ def check(config_dir: str, seeds: int = 5) -> int:
     print(f"built {built} scenes ({seeds} seeds each) across {len(config.show_types)} show types")
     print(f"nodes: {len(config.enabled_nodes())} enabled, "
           f"{len(config.nodes) - len(config.enabled_nodes())} disabled; floods: {len(config.floods)}")
+    for fname, fl in config.floods.items():
+        pairs = config.lut_pairs.get(fl.lut, ()) if fl.lut else ()
+        if fl.lut and pairs:
+            print(f"  flood {fname}: LUT {fl.lut} with {len(pairs)} pair(s) (correct: r/g/b/hue ignored)")
+    unused = sorted(set(config.lut_pairs) - {f.lut for f in config.floods.values()})
+    if unused:
+        print(f"  {os.path.basename(config.lut_path)}: tables no flood uses: {', '.join(unused)}")
     if problems:
         print(f"{len(problems)} problem(s):")
         for p in problems:

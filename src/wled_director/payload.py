@@ -277,14 +277,19 @@ class PayloadBuilder:
         bri = st.get("bri", 255)
         bri = int(max(0, min(255, bri)))
         corr = flood.correct or {}
+        rgb = list(rgb[:3])
+        lut = self.config.flood_lut(flood.name)
+        if lut is not None:
+            # the LUT replaces correct: r/g/b/hue; the colour's level moves into brightness
+            rgb, bri = lut.apply(rgb, bri)
+        else:
+            for i, ch in enumerate("rgb"):
+                if ch in corr:
+                    rgb[i] = (rgb[i] * int(corr[ch])) >> 8
+            if corr.get("hue"):
+                rgb = hue_shift(rgb, float(corr["hue"]))
         if "bri" in corr:
             bri = (bri * int(corr["bri"])) >> 8
-        rgb = list(rgb[:3])
-        for i, ch in enumerate("rgb"):
-            if ch in corr:
-                rgb[i] = (rgb[i] * int(corr[ch])) >> 8
-        if corr.get("hue"):
-            rgb = hue_shift(rgb, float(corr["hue"]))
         payload = {"state": "ON", "brightness": bri, "color": {"r": rgb[0], "g": rgb[1], "b": rgb[2]}}
         if sum(rgb) == 0:
             payload["brightness"] = 0

@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from .flood_lut import DEFAULT_REACH, FloodLut, load_luts
 from .frozen import FrozenDict, freeze
 from .names import apply_groups
 from .tags import ConfigError, load_file
@@ -59,6 +60,13 @@ class Flood:
     topic: str
     correct: Mapping = field(default_factory=FrozenDict)
     disabled: bool = False
+    lut: str | None = None  # name of its table in flood_lut.yaml (default: its own name)
+
+    @property
+    def state_topic(self) -> str:
+        """Where ESPHome reports the light's state (.../command -> .../state)."""
+        t = self.topic
+        return (t[: -len("/command")] if t.endswith("/command") else t) + "/state"
 
 
 @dataclass(frozen=True)
@@ -113,9 +121,17 @@ class Config:
         }
         self.floods: dict[str, Flood] = {}
         for name, f in (nodes_cfg.get("floods") or {}).items():
+            lut = f.get("lut", name)
             self.floods[name] = Flood(
-                name, str(f["topic"]), f.get("correct") or FrozenDict(), bool(f.get("disabled", False))
+                name, str(f["topic"]), f.get("correct") or FrozenDict(), bool(f.get("disabled", False)),
+                None if lut in (None, False, "off") else str(lut),
             )
+        # flood colour pairs (flood_lut.py), written by calibration mode
+        lut_cfg = self.settings.get("flood_lut") or FrozenDict()
+        reach = lut_cfg.get("reach", DEFAULT_REACH)
+        self.lut_reach: float | None = None if reach in (None, False, "off", 0) else float(reach)
+        self.lut_path = os.path.join(path, str(lut_cfg.get("file", "flood_lut.yaml")))
+        self.lut_pairs = load_luts(self.lut_path)
         self.zones: dict[str, Zone] = {}
         for name, z in (t.get("zones") or {}).items():
             targets = z.get("targets") or ()
@@ -165,6 +181,12 @@ class Config:
             if node in self.nodes:
                 return Target(name, "segment", nodes=(node,), segment=seg)
         raise ConfigError(f"unknown target {name!r} (not a node, node.segment, span or flood)")
+
+    def flood_lut(self, flood: str) -> FloodLut | None:
+        """The flood's LUT, or None when it has no pairs (no correction)."""
+        f = self.floods.get(flood)
+        pairs = self.lut_pairs.get(f.lut) if f is not None and f.lut else None
+        return FloodLut(pairs, self.lut_reach) if pairs else None
 
     def enabled_nodes(self) -> list[Node]:
         return [n for n in self.nodes.values() if not n.disabled]
