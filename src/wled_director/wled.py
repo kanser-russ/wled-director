@@ -85,7 +85,7 @@ class WledNodes:
                 self._get(node, "/json/state"),
             )
         except (httpx.HTTPError, ValueError) as e:
-            self._failed(node.name, f"catalog: {e!r}")
+            self._failed(node.name, node.host, f"catalog: {e!r}")
             return None
         fxdata = None
         try:
@@ -115,12 +115,12 @@ class WledNodes:
             await asyncio.gather(*(self.fetch_catalog(n) for n in todo))
 
     # ---- state -------------------------------------------------------------
-    def _failed(self, name: str, err: str) -> None:
+    def _failed(self, name: str, host: str, err: str) -> None:
         st = self.status[name]
         st.last_error = err
         st.failures += 1
         if st.online is not False:
-            self.log.warning(f"{name}: not answering ({err}); retrying quietly")
+            self.log.warning(f"{name} ({host}): not answering ({err}); retrying quietly")
             st.quick_retries_left = self.quick_count
         st.online = False
         if st.quick_retries_left > 0:
@@ -129,7 +129,7 @@ class WledNodes:
         else:
             step = min(max(st.failures - self.quick_count - 1, 0), len(BACKOFF) - 1)
             st.next_try = time.monotonic() + BACKOFF[step]
-        self.log.debug(f"{name}: failure {st.failures}: {err}")
+        self.log.debug(f"{name} ({host}): failure {st.failures}: {err}")
 
     def _succeeded(self, name: str) -> None:
         st = self.status[name]
@@ -163,7 +163,7 @@ class WledNodes:
             r.raise_for_status()
             got = r.json() if r.content else None
         except (httpx.HTTPError, ValueError) as e:
-            self._failed(name, repr(e))
+            self._failed(name, node.host, repr(e))
             return False
         self._succeeded(name)
         self._verify(name, payload, got)
