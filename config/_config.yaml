@@ -71,7 +71,7 @@ settings:
   ## While on, scene timers pause and the reference node is held Solid.
   calibration:
     discovery: true        # announce the calibration entities (needs mqtt.discovery)
-    lut: ble_floods        # starting choices (HA's selects win and are remembered in
+    lut: melpro_floods     # starting choices (HA's selects win and are remembered in
     flood: rgb-1           #   flood_lut.yaml); the flood select lists the group's floods
     node: porch
     timeout: 30            # minutes, then calibration ends by itself. off = never

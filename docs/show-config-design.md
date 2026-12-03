@@ -218,8 +218,8 @@ maths (`flood_lut.py`):
   within `replace_within` (24) of a pair, or with the same colour name,
   replaces it.
 - LUT groups (Russ, 2026-12-03): a flood's `lut:` in nodes.yaml names its
-  group = its table. Same-make floods share one group (the four BLE floods);
-  the Hue bulb (via HA, very different colour) has its own. Default: the
+  group = its table. Same-make floods share one group (the four BLE floods, `melpro_floods`);
+  the Hue bulb (via HA, very different colour) has its own (`hue_bulbs`). Default: the
   flood's own name; `lut: off`. Pairs saved under a flood's own name before
   it joined a group are merged into the group at load (pairs within
   `replace_within` of a group pair skipped) and the old table is dropped on

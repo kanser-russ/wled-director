@@ -133,8 +133,8 @@ spans:
 ##   settings.calibration). Once a flood's table has pairs it replaces correct:
 ##   r/g/b/hue for that flood (correct: bri still applies). No pairs = as before.
 floods:
-  rgb-1:    { topic: floods/light/rgb-1/command, correct: { bri: 225, hue: 2, r: 230 } }
-  rgb-2:    { topic: floods/light/rgb-2/command, correct: { bri: 225, hue: 2, r: 230 } }
-  rgb-3:    { topic: floods/light/rgb-3/command, correct: { bri: 225 } }
-  rgb-4:    { topic: floods/light/rgb-4/command, correct: { bri: 225 } }
-  hue-rgb1: { topic: lamps/hue-rgb1/command,     correct: { bri: 230 } }
+  rgb-1:    { topic: floods/light/rgb-1/command, lut: melpro_floods, correct: { bri: 225, hue: 2, r: 230 } }
+  rgb-2:    { topic: floods/light/rgb-2/command, lut: melpro_floods, correct: { bri: 225, hue: 2, r: 230 } }
+  rgb-3:    { topic: floods/light/rgb-3/command, lut: melpro_floods, correct: { bri: 225 } }
+  rgb-4:    { topic: floods/light/rgb-4/command, lut: melpro_floods, correct: { bri: 225 } }
+  hue-rgb1: { topic: lamps/hue-rgb1/command,     lut: hue_bulbs,     correct: { bri: 230 } }
