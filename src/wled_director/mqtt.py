@@ -148,6 +148,7 @@ class DirectorMqtt:
                                               "command_topic": f"{b}/calibrate/{key}",
                                               "state_topic": f"{b}/status/calibrate_{key}"})
         for key, name, icon in (("next", "Next test colour", "mdi:skip-next"),
+                                ("next_pair", "Next LUT pair", "mdi:skip-next-circle"),
                                 ("capture", "Capture LUT pair", "mdi:camera-iris"),
                                 ("delete", "Delete nearest LUT pair", "mdi:delete")):
             ent("button", f"calibrate_{key}", {"name": name, "icon": icon, "command_topic": f"{b}/calibrate/{key}"})

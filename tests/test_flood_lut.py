@@ -146,6 +146,13 @@ async def test_calibration_flow(router, tmp_path):  # noqa: F811
     assert pairs[0].pixel == (255, 0, 0) and pairs[0].flood == (255, 30, 0) and pairs[0].name == "red"
     assert (tmp_path / "flood_lut.yaml").exists()
     assert published["status/flood_lut"][-1] == 1
+    # Next LUT pair: reference and flood go to a saved pair
+    d.queue.put_nowait(("calibrate/next", "PRESS"))          # move away first
+    await d.step()
+    d.queue.put_nowait(("calibrate/next_pair", "PRESS"))
+    await d.step()
+    assert d.cal.state.pixel == [255, 0, 0] and d.cal.state.flood_rgb == [255, 30, 0]
+    assert published["floods/f1"][-1]["color"] == {"r": 255, "g": 30, "b": 0}
     # leaving: holds released, fresh scene next pass
     d.queue.put_nowait(("calibrate/set", "OFF"))
     await d.step()

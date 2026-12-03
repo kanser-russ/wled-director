@@ -62,7 +62,7 @@ Phases:
 | `scene.py` | `Scene`: zone order, look choice (rules, wildness cap, companions, follow, matrix_2d), layers, animate ticks |
 | `payload.py` | target states -> per-node WLED JSON (ids per node catalog, fallbacks, geometry, parts, spans) and flood JSON (through the flood's LUT) |
 | `flood_lut.py` | flood colour LUT: normalise, blend nearby pairs, add/replace/delete pairs, `config/flood_lut.yaml` load/save |
-| `calibrate.py` | flood calibration mode driven from HA (calibrate/* topics): hold reference node Solid, raw flood, capture pairs |
+| `calibrate.py` | flood calibration mode driven from HA (calibrate/* topics): hold reference node Solid, raw flood, capture pairs, step through saved pairs |
 | `catalog.py` | per-node effect/palette catalog; built-in lists when a node can't be asked |
 | `wled.py` | async httpx client: send all at once, `v: true` check, quick retries then backoff, latest state wins, `hold()` a node for calibration |
 | `mqtt.py` | paho thread -> asyncio queue; status publishing; HA discovery |

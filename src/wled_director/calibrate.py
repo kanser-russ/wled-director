@@ -11,6 +11,7 @@ Assistant by discovery (mqtt.py announce_calibration):
   wled_director/calibrate/next         any            button "Next test colour"
   wled_director/calibrate/pixel_light  HA JSON light  light "Calibration pixel"
   wled_director/calibrate/flood_light  HA JSON light  light "Calibration flood" (raw, no LUT)
+  wled_director/calibrate/next_pair    any            button "Next LUT pair" (load a saved pair to re-check)
   wled_director/calibrate/capture      any            button "Capture LUT pair"
   wled_director/calibrate/delete       any            button "Delete nearest pair"
 
@@ -197,6 +198,8 @@ class Calibrator:
                     self._set_pixel(self.colors()[self.color], self.color)
                     self.pixel_dirty = True
                     self.flood_dirty = True
+        elif sub == "next_pair" and self.state:
+            self.next_pair()
         elif sub == "pixel_light" and self.state:
             cmd = parse_light(payload)
             if "rgb" in cmd:
@@ -376,6 +379,26 @@ class Calibrator:
                         f"{' (' + new.name + ')' if new.name else ''}"
                         f"{f', replaced {len(gone)}' if gone else ''}; {len(pairs)} pairs")
         self._save(luts)
+
+    def next_pair(self) -> None:
+        """Load the next saved pair of the flood's table (file order, wraps):
+        reference at its pixel colour, flood at its saved raw colour, ready to
+        tweak and Capture again (which replaces it)."""
+        st = self.state
+        lut_name = self.d.config.floods[st.flood].lut
+        pairs = sorted(self.d.config.lut_pairs.get(lut_name, ()) if lut_name else (),
+                       key=lambda q: (q.name or "~", q.pixel))
+        if not pairs:
+            self.d.log.info(f"calibration: {st.flood} has no saved pairs yet")
+            return
+        here = normalize(st.pixel)[0]
+        at = next((i for i, q in enumerate(pairs) if q.pixel == here), -1)
+        pair = pairs[(at + 1) % len(pairs)]
+        self._set_pixel(list(pair.pixel), pair.name if pair.name in self.colors() else None)
+        st.flood_rgb = list(pair.flood)
+        self.pixel_dirty = self.flood_dirty = True
+        self.d.log.info(f"calibration: loaded {lut_name} pair {list(pair.pixel)} -> {list(pair.flood)}"
+                        f"{' (' + pair.name + ')' if pair.name else ''}")
 
     def delete_nearest(self) -> None:
         st = self.state

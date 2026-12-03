@@ -225,6 +225,9 @@ LUT pair" and "Delete nearest LUT pair", sensor "Flood LUT pairs".
   what the director last sent), saves the file and reloads.
 - Messages are handled once per loop pass (1 s), so a dragged colour picker
   becomes one send of the latest colour, followed by the `flood_retry` resend.
+- "Next LUT pair" loads the flood's saved pairs one by one (reference at the
+  pair's pixel colour, flood at its saved raw colour) to re-check or tweak;
+  Capture then replaces that pair.
 - Off (or `settings.calibration.timeout`, 30 min, off): holds released, a
   fresh scene starts.
 
