@@ -21,7 +21,9 @@ from .config import Config, load_config
 from .logger import WLDLogger
 from .payload import PayloadBuilder, RateLimitedWarnings
 from .picker import Cooldown
+from .payload import check_2d_looks
 from .scene import Scene, pick_scene
+from .studio import Studio
 from .tags import ConfigError
 from .wled import WledNodes
 
@@ -70,6 +72,9 @@ class Director:
         self.flood_resend: dict = {}  # what the flood_retry resends next
         self.flood_held: dict = {}    # calibration: payloads that win over the scene
         self.cal = Calibrator(self)
+        self.studio = Studio(self)
+        self.announced_studio: tuple | None = None  # what the Studio selects offer
+        self.checked_2d: set[str] = set()  # matrix nodes whose 2D look tags were checked
         lut_file = os.path.abspath(self.config.lut_path)
         for note in self.config.lut_migrated:
             self.log.info(f"flood LUT: {note} (written on the next save)")
@@ -119,6 +124,8 @@ class Director:
             return []
         if topic.startswith("calibrate/"):
             return self.cal.handle(topic, payload)
+        if topic.startswith("studio/"):
+            return self.studio.handle(topic, payload)
         for name, f in self.config.floods.items():
             if topic == f.state_topic:
                 self.cal.flood_reported(name, payload)
@@ -165,6 +172,7 @@ class Director:
         elif topic == "pull_config":
             self.reload()
             self.publish_show_types()
+            self.announce_studio()
         return []
 
     def pub(self, topic: str, data: Any) -> None:
@@ -178,10 +186,12 @@ class Director:
         self.publish_show_types()
         if self.config.mqtt.get("discovery", True):
             self.announce_calibration()
+            self.announce_studio()
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
         self.pub("status/duration_scale", round(self.duration_scale * 100, 1))
         self.publish_scene()
         self.cal.publish()
+        self.studio.publish()
 
     def publish_show_types(self) -> None:
         """status/show_types, and (re)announce discovery when the list changed,
@@ -259,6 +269,9 @@ class Director:
         self.reload()
         if self.announced_types is not None and self.show_types() != self.announced_types:
             self.publish_show_types()  # a show type was added/removed in the config
+        if self.announced_studio is not None and self.announced_studio != (
+                self.studio.nodes(), self.studio.zones(), self.studio.look_options()):
+            self.announce_studio()  # looks/zones/nodes changed in the config
         now = datetime.now()
         if self.show_type == DISABLED:
             self.scene = None
@@ -286,6 +299,7 @@ class Director:
         self.schedule_animate(now)
         if not self.dry_run:
             await self.nodes.ensure_catalogs()
+            self.check_2d()
         await self.send(scene_start=True)
         self.publish_scene()
 
@@ -374,6 +388,26 @@ class Director:
         self.mqtt.announce_calibration(list(self.cal.groups()), self.cal.floods(), self.cal.nodes(),
                                        list(self.cal.colors()) + ["custom"])
 
+    def announce_studio(self) -> None:
+        if (self.mqtt is None or not self.config.mqtt.get("discovery", True)
+                or (self.config.setting("studio") or {}).get("discovery", True) in (False, "off")):
+            return
+        self.studio.selections()
+        opts = (self.studio.nodes(), self.studio.zones(), self.studio.look_options())
+        self.mqtt.announce_studio(*opts)
+        self.announced_studio = opts
+        self.studio.publish()
+
+    def check_2d(self) -> None:
+        """The 2D tag assert, once per matrix node after its catalog arrives."""
+        cats = self.nodes.catalogs()
+        new = [n for n in cats if n not in self.checked_2d]
+        if not new:
+            return
+        self.checked_2d.update(new)
+        for msg in check_2d_looks(self.config, cats, new):
+            self.warn(f"2d:{msg}", msg)
+
     async def resend_node(self, name: str | None) -> None:
         if name and not self.dry_run:
             await self.nodes.resend(name)
@@ -407,9 +441,12 @@ class Director:
             except Exception:  # noqa: BLE001 - one bad message must not stop the show
                 self.log.exception(f"error handling {topic}")
         await self.cal.flush()
+        await self.studio.flush()
         now = datetime.now()
         if self.cal.active:
             await self.cal.tick()  # scene and animate timers are paused
+        elif self.studio.active:
+            await self.studio.tick()  # paused too: Studio holds the scene
         elif self.scene_ends is None and self.show_type != DISABLED:
             await self.start_scene()
         elif self.scene_ends is not None and self.scene_ends <= now:
@@ -440,7 +477,7 @@ class Director:
             mqtt_settings = {**mqtt_settings, "client_id": self.config.mqtt.get("client_id")}
             self.mqtt = DirectorMqtt(mqtt_settings, base, self.queue, loop, WLDLogger.get("mqtt"),
                                      publish=not self.dry_run)
-            self.mqtt.extra_topics = ["calibrate/#"] + sorted({f.state_topic for f in self.config.floods.values()})
+            self.mqtt.extra_topics = ["calibrate/#", "studio/#"] + sorted({f.state_topic for f in self.config.floods.values()})
             self.mqtt.start()
             # Give the retained show_type/wildness a moment to arrive before the first scene.
             await asyncio.sleep(2.0)
@@ -450,6 +487,7 @@ class Director:
                 self.watchdog()
                 await asyncio.sleep(tick)
         finally:
+            await self.studio._stop_ws()
             if self.mqtt is not None:
                 self.mqtt.stop()
             await self.nodes.close()

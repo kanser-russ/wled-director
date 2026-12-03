@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import studio_file
 from .flood_lut import DEFAULT_REACH, DEFAULT_REPLACE_WITHIN, FloodLut, distance, load_lut_file
 from .frozen import FrozenDict, freeze
 from .names import apply_groups
@@ -94,9 +95,27 @@ class Zone:
 class Config:
     def __init__(self, tree: Mapping, path: str = "config"):
         self.path = path
+        # Studio captures (studio_file.py): a broken or clashing side file is
+        # reported (studio_error) and left out, never a reason not to start.
+        st_cfg = (tree.get("settings") or {}).get("studio") or {}
+        self.studio_path = os.path.join(path, str(st_cfg.get("file", "studio.yaml")))
+        self.studio_error: str | None = None
+        self.studio_counts: dict[str, int] = {}
+        with_studio = tree
+        try:
+            with_studio = self._add_studio(tree, studio_file.load(self.studio_path), st_cfg)
+        except ConfigError as e:
+            self.studio_error = str(e)
         # groups in looks/menus/lists/colors flattened to dotted names, every
         # reference rewritten to its full name (names.py)
-        self.tree: FrozenDict = freeze(apply_groups(tree, LOOK_META))
+        try:
+            self.tree: FrozenDict = freeze(apply_groups(with_studio, LOOK_META))
+        except ConfigError as e:
+            if with_studio is tree:
+                raise
+            self.studio_error = f"{self.studio_path}: {e}"
+            self.studio_counts = {}
+            self.tree = freeze(apply_groups(tree, LOOK_META))
         t = self.tree
         self.settings: Mapping = t.get("settings") or FrozenDict()
         self.mqtt: Mapping = t.get("mqtt") or FrozenDict()
@@ -141,6 +160,34 @@ class Config:
             self.zones[name] = Zone(
                 name, tuple(targets), z.get("follows"), z.get("default"), z.get("wled"), z.get("vary")
             )
+
+    def _add_studio(self, tree: Mapping, data: Mapping, st_cfg: Mapping) -> Mapping:
+        """Studio looks -> look group 'studio', schemes -> studio.<key>,
+        scenes -> show type 'studio' (settings.studio.show_type: off to leave out)."""
+        if not any(data.values()):
+            return tree
+        out = dict(tree)
+        if data["looks"]:
+            looks = dict(tree.get("looks") or {})
+            if "studio" in looks:
+                raise ConfigError(f"{self.studio_path}: looks.yaml already has a 'studio' entry; captured looks left out")
+            looks["studio"] = dict(data["looks"])
+            out["looks"] = looks
+        if data["schemes"]:
+            schemes = dict(tree.get("schemes") or {})
+            for k, v in data["schemes"].items():
+                schemes[f"studio.{k}"] = v
+            out["schemes"] = schemes
+        if data["scenes"] and st_cfg.get("show_type", True) not in (False, "off", None):
+            types = dict(tree.get("show_types") or {})
+            if "studio" in types:
+                raise ConfigError(f"{self.studio_path}: a show type is already called 'studio'; saved scenes left out")
+            types["studio"] = {"name": "Studio", "group": "studio",
+                               "description": "Scenes saved in Studio mode (studio.yaml)",
+                               "scenes": dict(data["scenes"])}
+            out["show_types"] = types
+        self.studio_counts = {k: len(v) for k, v in data.items()}
+        return out
 
     def _migrate_luts(self, within: float) -> list[str]:
         """A flood that moved into a LUT group (lut: other name) brings the

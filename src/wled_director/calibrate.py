@@ -276,6 +276,8 @@ class Calibrator:
 
     # ---- enter / leave -----------------------------------------------------------
     async def enter(self) -> None:
+        if self.d.studio.active:
+            await self.d.studio.leave("calibration started")
         flood, node, color = self.selections()
         if flood is None or node is None:
             self.d.log.error("calibration: needs at least one enabled flood and one enabled WLED node")

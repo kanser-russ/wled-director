@@ -165,3 +165,6 @@ config/service.env
 config/flood_lut.yaml
 config/flood_lut.yaml.tmp
 config/flood_lut.yaml.bak
+config/studio.yaml
+config/studio.yaml.tmp
+config/studio.yaml.bak

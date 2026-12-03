@@ -2,7 +2,7 @@
 
 Inputs (base topic, default wled_director/):
   show_type, pick_show, animate, duration_scale (OLD show_duration), wildness, pull_config,
-  calibrate/# (flood calibration, calibrate.py) and each flood's .../state (ESPHome)
+  calibrate/# (flood calibration, calibrate.py), studio/# (Studio mode, studio.py) and each flood's .../state (ESPHome)
 Outputs (retained) under status/. See config/_config.yaml for the list.
 """
 from __future__ import annotations
@@ -204,3 +204,54 @@ class DirectorMqtt:
                                     "state_topic": f"{b}/status/flood_lut",
                                     "json_attributes_topic": f"{b}/status/flood_lut_info",
                                     "entity_category": "diagnostic"})
+
+    def announce_studio(self, nodes: list[str], zones: list[str], looks: list[str]) -> None:
+        """Home Assistant discovery for Studio mode (studio.py). Ordinary
+        controls (no entity_category), in the order the Studio card uses them."""
+        b = self.base
+
+        def cmd(sub: str) -> str:
+            return f"{b}/studio/{sub}"
+
+        def state(sub: str) -> str:
+            return f"{b}/status/studio_{sub}" if sub else f"{b}/status/studio"
+
+        self.discover("switch", "studio", {"name": "Studio", "icon": "mdi:palette-swatch-variant",
+                                           "command_topic": cmd("set"), "state_topic": state("")})
+        self.discover("select", "studio_reference", {"name": "Studio reference WLED", "icon": "mdi:led-strip-variant",
+                                                     "options": nodes or ["none"], "command_topic": cmd("reference"),
+                                                     "state_topic": state("reference")})
+        self.discover("sensor", "studio_reference_url", {"name": "Studio reference URL", "icon": "mdi:web",
+                                                         "state_topic": state("reference_url")})
+        self.discover("text", "studio_name", {"name": "Studio name", "icon": "mdi:rename", "max": 60,
+                                              "command_topic": cmd("name"), "state_topic": state("name")})
+        self.discover("select", "studio_zone", {"name": "Studio zone", "icon": "mdi:texture-box",
+                                                "options": zones or ["none"], "command_topic": cmd("zone"),
+                                                "state_topic": state("zone")})
+        self.discover("sensor", "studio_zone_kind", {"name": "Studio zone kind", "icon": "mdi:shape",
+                                                     "state_topic": state("zone_kind")})
+        self.discover("switch", "studio_mirror", {"name": "Mirror zone", "icon": "mdi:mirror",
+                                                  "command_topic": cmd("mirror"), "state_topic": state("mirror")})
+        self.discover("select", "studio_look", {"name": "Studio look", "icon": "mdi:palette",
+                                                "options": looks, "command_topic": cmd("look"),
+                                                "state_topic": state("look")})
+        self.discover("light", "studio_flood", {"name": "Studio flood color", "schema": "json", "brightness": True,
+                                                "supported_color_modes": ["rgb"], "command_topic": cmd("flood_light"),
+                                                "state_topic": state("flood_light")})
+        self.discover("select", "studio_flood_slot", {"name": "Studio flood color slot", "icon": "mdi:numeric",
+                                                      "options": ["Primary", "Secondary", "Tertiary"],
+                                                      "command_topic": cmd("flood_slot"),
+                                                      "state_topic": state("flood_slot")})
+        self.discover("sensor", "studio_mirroring", {"name": "Studio mirroring", "icon": "mdi:mirror-variant",
+                                                     "state_topic": state("mirroring"),
+                                                     "json_attributes_topic": state("info")})
+        self.discover("sensor", "studio_status", {"name": "Studio status", "icon": "mdi:information-outline",
+                                                  "state_topic": state("status")})
+        for key, name, icon in (("next_look", "Next look", "mdi:skip-next"),
+                                ("capture_look", "Capture look", "mdi:camera"),
+                                ("capture_colors", "Capture colors", "mdi:eyedropper"),
+                                ("clear", "Clear all", "mdi:restore"),
+                                ("save_scene", "Save as scene", "mdi:content-save"),
+                                ("delete", "Delete named capture", "mdi:delete")):
+            self.discover("button", f"studio_{key}", {"name": name, "icon": icon, "command_topic": cmd(key),
+                                                      "retain": False, "qos": 1})

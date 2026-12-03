@@ -12,6 +12,7 @@ dependencies = [
     "pyyaml",
     "httpx",
     "paho-mqtt>=2.0,<3",
+    "websockets>=13",
 ]
 
 [project.scripts]

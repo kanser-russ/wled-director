@@ -52,6 +52,8 @@ class WledNodes:
         self._build: Callable[[str], dict] | None = None
         # payloads that win over the scene (calibration holds its reference node)
         self.held: dict[str, dict] = {}
+        # nodes left alone entirely (Studio's reference node, edited in its own UI)
+        self.skip: set[str] = set()
         self.set_config(config)
 
     def set_config(self, config: Config) -> None:
@@ -221,7 +223,7 @@ class WledNodes:
         jobs = {}
         for name in names:
             st = self.status.get(name)
-            if st is None:
+            if st is None or name in self.skip:
                 continue
             payload = self._payload(name, build)
             if skip_unchanged and st.last_sent == payload and not st.pending:
@@ -241,7 +243,7 @@ class WledNodes:
         if self._build is None:
             return
         now = time.monotonic()
-        due = [n for n, st in self.status.items() if st.pending and st.next_try <= now]
+        due = [n for n, st in self.status.items() if st.pending and st.next_try <= now and n not in self.skip]
         if not due:
             return
         # a node that comes back without a catalog gets one first, so the

@@ -252,6 +252,61 @@ group's pairs, file path, last save error).
 - Off (or `settings.calibration.timeout`, 30 min, off): holds released, a
   fresh scene starts.
 
+## Studio mode (added 2026-12-03, Russ approved the plan)
+
+Purpose: find looks that go together ("trees on White Glitter, which eaves
+looks work?"), and build new looks and their complements. Used from a phone
+or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
+`studio.py`, settings under `settings.studio` (every knob has an off).
+
+- All controls are director-owned MQTT discovery entities (`studio/*` in,
+  `status/studio*` out), one control per row. The director owns the state and
+  republishes the zone-dependent rows (Mirror, Look, Flood color, Zone kind)
+  when the Zone select changes.
+- Studio switch: the current scene becomes the baseline and the scene and
+  animate timers pause. Off (or `timeout`, 120 min) starts a fresh scene.
+  Studio and flood calibration are exclusive (starting one ends the other).
+- Reference WLED select + Reference URL sensor (for a Markdown-card link).
+  The reference node is left alone entirely while Studio is on (no scene
+  sends, no retries), so it can be edited in its own UI.
+- Zone select lists every zone; Zone kind sensor says `pixel` or `flood`
+  (all targets floods). Look select (Scene / Off / Mirror / every look,
+  studio captures included) and Next look (skips 2D-only looks on zones
+  without a matrix) for pixel zones; Flood color light (through the LUT) for
+  flood zones.
+- Mirror switch (the selected zone): the director listens to the
+  reference's `/ws` websocket (WLED pushes every change; nothing is polled,
+  no UDP sync) and sends the reference's main segment (`mirror_keys`: fx,
+  pal, col, speeds, custom sliders and options, by name) to every mirrored
+  zone through the normal per-node fitting. At most one send per
+  `mirror_interval` (0.25 s). Several zones may mirror; where zones overlap
+  the most recently changed one wins. Flood zones take one colour of the
+  reference (Flood color slot select, default Primary). Mirror off freezes
+  the zone at the last mirrored state, so zones can be built one after the
+  other. A manual pick on a mirrored zone turns its mirror off.
+- Zones that `copy:` an overridden zone (aux copies eaves) follow it.
+- Clear all: mirrors off, picks dropped, every zone back to the baseline;
+  Studio stays on.
+- Captures (Name text + buttons) go to `config/studio.yaml` (git-ignored,
+  machine-owned, `studio_file.py`): Capture look (reference main segment ->
+  plain look, colours named when they match colors.yaml, `dims: [2d]` when
+  the effect is 2D), Capture colors (-> scheme), Save as scene (what's
+  showing, `fixed: true`: looks by name plus their resolved colours/rolls,
+  mirrored zones as WLED state, floods as colour + bri, dark zones `false`),
+  Delete (every capture with that name). Each entry sits between `# >>>` /
+  `# <<<` marker comments: same name replaces, Delete removes, hand edits
+  outside the blocks are kept. Loaded at once: looks as `studio.<name>`,
+  schemes as `studio.<name>`, scenes as show type `studio`. A broken or
+  clashing side file is reported (Studio status) and left out, never a
+  reason not to start. Russ vets captures and moves them by hand.
+- 2D (Russ 2026-12-03): a node's `/json/fxdata` marks its 2D effects. A 2D
+  effect on a 1D segment (strings, strips, the matrix's star) plays the
+  normal fallback chain instead (everywhere, not only in Studio); Studio
+  shows a warning when a look or mirror puts a 2D effect on a zone with
+  strings. After each matrix node's catalog arrives, looks tagged `dims:
+  [2d]` whose effect isn't 2D on it (or `[1d]` looks whose effect is) are
+  logged once (the "2D tag assert").
+
 ## Later phases
 
 Show "generate" mode; "keep this"/ban buttons; import a look from a node's

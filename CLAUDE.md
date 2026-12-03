@@ -62,6 +62,8 @@ Phases:
 | `scene.py` | `Scene`: zone order, look choice (rules, wildness cap, companions, follow, matrix_2d), layers, animate ticks |
 | `payload.py` | target states -> per-node WLED JSON (ids per node catalog, fallbacks, geometry, parts, spans) and flood JSON (through the flood's LUT) |
 | `flood_lut.py` | flood colour LUT: normalise, blend nearby pairs, add/replace/delete pairs, `config/flood_lut.yaml` load/save |
+| `studio.py` | Studio mode driven from HA (studio/* topics): hold the scene, per-zone look picks, mirror a reference node via its /ws websocket, captures |
+| `studio_file.py` | `config/studio.yaml` side file: marker-comment blocks (replace/delete), loaded as studio.* looks/schemes and show type `studio` |
 | `calibrate.py` | flood calibration mode driven from HA (calibrate/* topics): hold reference node Solid, raw flood, capture pairs, step through saved pairs |
 | `catalog.py` | per-node effect/palette catalog; built-in lists when a node can't be asked |
 | `wled.py` | async httpx client: send all at once, `v: true` check, quick retries then backoff, latest state wins, `hold()` a node for calibration |
@@ -113,6 +115,12 @@ checks the real `config/`). Run `wled-director check` after any config change.
   table; no `lut:` key = no LUT (plain `correct:`), not offered for calibration; HA select "Calibration LUT group" filters the flood select. Old
   per-flood tables merge into the group at load. Calibration selects are
   remembered in flood_lut.yaml `_selected`.
+- Studio mode (Dec 2026, Russ's design): director-owned discovery entities,
+  scheduler paused while on, reference node left alone, mirroring via WLED's
+  `/ws` push (no polling, no UDP sync), captures in git-ignored
+  `config/studio.yaml` with marker blocks. See "Studio mode" in the design doc.
+- 2D: a 2D effect (per the node's `/json/fxdata`) on a 1D segment plays the
+  fallback chain; dims tags are checked against matrix nodes' fxdata once.
 
 ## Choices made while building 2.0 (marked for Russ to confirm)
 
@@ -140,6 +148,15 @@ checks the real `config/`). Run `wled-director check` after any config change.
   are guesses; test colours default to every distinct named colour.
 - With a LUT, a dim scene colour's level moves into flood brightness (ESPHome
   normalises colours, so dim RGB never dimmed the floods before).
+- Studio (Dec 2026, guesses): Mirror off freezes the zone at its last
+  mirrored state (rather than going back to the scene); a flood zone's
+  Mirror takes the reference's Primary by default (Flood color slot select);
+  mirrors don't copy the reference's master brightness (`mirror_bri`);
+  Studio sends use transition 0.5 s; the reference defaults to porch;
+  Studio needs a running scene (not show type disabled); saved scenes are
+  `fixed: true` and store the first target's colours for `vary: target` zones.
+- Websocket mirroring needs the `websockets` package: after pulling, run
+  `.venv/bin/pip install -e .` once.
 
 ## Open questions for Russ
 

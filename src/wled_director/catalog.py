@@ -33,6 +33,22 @@ class Catalog:
             return self._fx.get(fx.strip().lower())
         return None
 
+    def is_2d(self, fx: Any) -> bool:
+        """True when the node marks this effect (id or name) as 2D."""
+        fid = self.effect_id(fx)
+        return fid is not None and fid < len(self.effects) and self.effects[fid] in self.fx_2d
+
+    def effect_name(self, fid: Any) -> Any:
+        """id -> name (what a look stores); unknown ids stay ids."""
+        if isinstance(fid, int) and not isinstance(fid, bool) and 0 <= fid < len(self.effects):
+            return self.effects[fid]
+        return fid
+
+    def palette_name(self, pid: Any) -> Any:
+        if isinstance(pid, int) and not isinstance(pid, bool) and 0 <= pid < len(self.palettes):
+            return self.palettes[pid]
+        return pid
+
     def palette_id(self, pal: Any) -> int | None:
         if isinstance(pal, int) and not isinstance(pal, bool):
             return pal

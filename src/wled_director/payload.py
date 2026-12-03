@@ -119,12 +119,16 @@ class PayloadBuilder:
             return [0, 0, 0]
         return rgb
 
-    def _finish_seg(self, seg: dict, node: Node, ts: TargetState | None) -> dict:
+    def _finish_seg(self, seg: dict, node: Node, ts: TargetState | None, flat: bool = False) -> dict:
+        """flat: the segment is 1D (a string, strip or the matrix's star), so
+        a 2D effect (per the node's /json/fxdata) plays the fallback instead."""
         cat = self.catalog(node.name)
         seg = dict(seg)
         if "fx" in seg:
             fid = cat.effect_id(seg["fx"])
-            if fid is None:
+            if fid is not None and flat and cat.is_2d(fid):
+                fid = self._fallback(seg, node, ts, cat, flat=True)
+            elif fid is None:
                 fid = self._fallback(seg, node, ts, cat)
             seg["fx"] = fid
         if "pal" in seg:
@@ -142,24 +146,25 @@ class PayloadBuilder:
             seg["col"] = [self._color(c) for c in list(cols)[:3]]
         return seg
 
-    def _fallback(self, seg: dict, node: Node, ts: TargetState | None, cat: Catalog) -> int:
+    def _fallback(self, seg: dict, node: Node, ts: TargetState | None, cat: Catalog, flat: bool = False) -> int:
         fx = seg["fx"]
+        why = "is a 2D effect, this segment is 1D" if flat else "not on this node"
         tried = []
         for name, fseg in (ts.fallbacks if ts else []):
             tried.append(name)
             fid = cat.effect_id(fseg.get("fx"))
-            if fid is not None:
+            if fid is not None and not (flat and cat.is_2d(fid)):
                 for k in FALLBACK_KEYS:
                     if k in fseg:
                         seg[k] = fseg[k]
                 if "pal" in seg and cat.palette_id(seg["pal"]) is None:
                     seg["pal"] = 0
-                self.warn(f"fx:{node.name}:{fx}",
-                          f"{node.name}: effect {fx!r} not on this node (WLED {cat.version or '?'}), "
+                self.warn(f"fx:{node.name}:{fx}:{flat}",
+                          f"{node.name}: effect {fx!r} {why} (WLED {cat.version or '?'}), "
                           f"using fallback look {name!r}")
                 return fid
-        self.warn(f"fx:{node.name}:{fx}",
-                  f"{node.name}: effect {fx!r} not on this node (WLED {cat.version or '?'})"
+        self.warn(f"fx:{node.name}:{fx}:{flat}",
+                  f"{node.name}: effect {fx!r} {why} (WLED {cat.version or '?'})"
                   + (f", fallbacks {tried} missing too" if tried else "")
                   + ", playing Solid in the scene's colours")
         return 0
@@ -220,7 +225,8 @@ class PayloadBuilder:
                     parts = owner.state["parts"]
             seg = {"id": i, "n": segname, **geometry(geom)}
             seg.update({k: v for k, v in seg_state.items() if k not in ("n", "id", *GEOMETRY_KEYS)})
-            seg = self._finish_seg(seg, node, owner)
+            flat = not (node.kind == "matrix" and (geom is None or isinstance(geom, Mapping)))
+            seg = self._finish_seg(seg, node, owner, flat=flat)
             if parts:
                 seg["fx"] = 0
                 seg["i"] = parts_to_i(parts, node, self.config.colors, self.warn)
@@ -300,6 +306,34 @@ class PayloadBuilder:
         nodes = {n.name: {"on": False} for n in self.config.enabled_nodes()}
         floods = {f: {"brightness": 0} for f, fl in self.config.floods.items() if not fl.disabled}
         return nodes, floods
+
+
+def check_2d_looks(config: Config, catalogs: Mapping[str, Catalog], nodes: list[str] | None = None) -> list[str]:
+    """The "2D tag assert": looks tagged dims: [2d] whose effect a matrix
+    node's own WLED doesn't mark as 2D (/json/fxdata), and 1D-tagged looks
+    whose effect it does. Only nodes whose catalog came from the node itself."""
+    out = []
+    for name in nodes if nodes is not None else list(catalogs):
+        node = config.nodes.get(name)
+        cat = catalogs.get(name)
+        if node is None or node.kind != "matrix" or cat is None or cat.source != "node" or not cat.fx_2d:
+            continue
+        for look_name, look in config.looks.items():
+            dims = tuple(look.get("dims") or ())
+            if not dims or "1d" in dims and "2d" in dims:
+                continue
+            for seg in (look.get("seg") or ()):
+                fx = seg.get("fx") if isinstance(seg, Mapping) else None
+                if not isinstance(fx, str):
+                    continue
+                fid = cat.effect_id(fx)
+                if fid is None:
+                    continue
+                if dims == ("2d",) and not cat.is_2d(fid):
+                    out.append(f"look {look_name} is tagged dims: [2d] but {fx!r} isn't a 2D effect on {name}")
+                elif dims == ("1d",) and cat.is_2d(fid):
+                    out.append(f"look {look_name} is tagged dims: [1d] but {fx!r} is a 2D effect on {name}")
+    return out
 
 
 def _plain(v: Any) -> Any:

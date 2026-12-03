@@ -1,0 +1,920 @@
+"""Studio mode: find looks that go together, from Home Assistant.
+
+Hold the current scene, then try looks zone by zone, or design a look on a
+reference WLED node in its own web UI and have the director mirror it live
+onto whole zones (through the normal per-node fitting: effect names looked
+up per node, fallbacks, geometry, flood LUT). Good combinations are
+captured into config/studio.yaml (studio_file.py).
+
+Everything goes through the director's own MQTT topics, announced to Home
+Assistant by discovery (mqtt.py announce_studio):
+
+  wled_director/studio/set             ON / OFF     switch "Studio"
+  wled_director/studio/reference       node name    select "Studio reference WLED"
+  wled_director/studio/name            text         text "Studio name"
+  wled_director/studio/capture_look    any          button "Capture look"
+  wled_director/studio/capture_colors  any          button "Capture colors"
+  wled_director/studio/zone            zone name    select "Studio zone"
+  wled_director/studio/mirror          ON / OFF     switch "Mirror zone" (the selected zone)
+  wled_director/studio/look            look name    select "Studio look" (Scene / Off / a look)
+  wled_director/studio/next_look       any          button "Next look"
+  wled_director/studio/flood_light     HA JSON      light "Studio flood color" (flood zones)
+  wled_director/studio/flood_slot      slot         select "Studio flood color slot"
+  wled_director/studio/clear           any          button "Clear all"
+  wled_director/studio/save_scene      any          button "Save as scene"
+  wled_director/studio/delete          any          button "Delete named capture"
+
+Studio on: the scene and animate timers pause and the current scene becomes
+the baseline. Every zone shows the baseline until it gets a pick (a look,
+Off, a flood colour) or is mirrored. The reference node is left alone
+entirely (the director never sends to it) so it can be edited in WLED.
+Mirror on for a zone: the director listens to the reference's /ws
+websocket (WLED pushes every change, nothing is polled) and sends the
+reference's main segment to that zone. Several zones can mirror at once.
+Mirror off keeps the zone at the last mirrored state (frozen), so one zone
+can be built, then the next zone built against it.
+Clear all: mirrors off, picks dropped, every zone back to the baseline.
+Studio off (or settings.studio.timeout): a fresh scene starts.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from . import studio_file
+from .calibrate import light_state, parse_light
+from .colors import to_rgb
+from .config import LOOK_META
+from .frozen import FrozenDict, freeze, thaw
+from .scene import ZonePlan, TargetState
+from .tags import Tag
+
+if TYPE_CHECKING:
+    from .director import Director
+
+PIXEL, FLOOD = "pixel", "flood"
+SCENE_OPT, OFF_OPT, MIRROR_OPT = "Scene", "Off", "Mirror"
+SLOTS = ("Primary", "Secondary", "Tertiary")
+# reference segment keys a mirror (and Capture look) carries over by default
+MIRROR_KEYS = ("fx", "pal", "col", "sx", "ix", "c1", "c2", "c3", "o1", "o2", "o3", "si")
+
+
+@dataclass
+class Pick:
+    """A zone's Studio override. kind: look | off | state (frozen mirror) | flood."""
+    kind: str
+    look: str | None = None
+    state: dict | None = None
+    label: str = ""
+
+
+@dataclass
+class View:
+    """What PayloadBuilder needs from a scene: just its targets."""
+    targets: list
+
+
+class Studio:
+    def __init__(self, director: "Director"):
+        self.d = director
+        self.active = False
+        self.baseline = None  # the Scene held when Studio started
+        self.started = 0.0
+        # selections (survive leaving Studio, not restarts)
+        self.reference: str | None = None
+        self.zone: str | None = None
+        self.name = ""
+        self.slot = SLOTS[0]
+        # per Studio session
+        self.mirrors: list[str] = []
+        self.picks: dict[str, Pick] = {}
+        self.recent: list[str] = []  # zones, most recently changed first (wins on overlaps)
+        self.ref_state: dict | None = None
+        self.ref_connected = False
+        self.message = ""
+        self.warnings: list[str] = []
+        self.last_capture: dict | None = None
+        self.dirty = False
+        self._ws_task: asyncio.Task | None = None
+        self._push_task: asyncio.Task | None = None
+        self._lock = asyncio.Lock()
+        self._ws_warned = False
+        self._warn_changed = False
+
+    # ---- settings / choices --------------------------------------------------
+    @property
+    def cfg(self):
+        return self.d.config.setting("studio") or {}
+
+    def nodes(self) -> list[str]:
+        return [n.name for n in self.d.config.enabled_nodes()]
+
+    def zones(self) -> list[str]:
+        return list(self.d.config.zones)
+
+    def zone_kind(self, zone: str | None) -> str:
+        z = self.d.config.zones.get(zone) if zone else None
+        if z is None or not z.targets:
+            return PIXEL
+        return FLOOD if all(t in self.d.config.floods for t in z.targets) else PIXEL
+
+    def looks(self) -> list[str]:
+        return sorted(self.d.config.looks)
+
+    def look_options(self) -> list[str]:
+        return [SCENE_OPT, OFF_OPT, MIRROR_OPT] + self.looks()
+
+    def selections(self) -> None:
+        nodes, zones = self.nodes(), self.zones()
+        for want in (self.reference, self.cfg.get("reference"), nodes[0] if nodes else None):
+            if want in nodes:
+                self.reference = want
+                break
+        else:
+            self.reference = None
+        for want in (self.zone, self.cfg.get("zone"), zones[0] if zones else None):
+            if want in zones:
+                self.zone = want
+                break
+        else:
+            self.zone = None
+        slot = str(self.cfg.get("flood_slot", "")).title()
+        if self.slot not in SLOTS:
+            self.slot = slot if slot in SLOTS else SLOTS[0]
+
+    def _matrix_zone(self, zone: str) -> bool:
+        """True when any of the zone's targets is a 2D matrix area."""
+        if self.baseline is None:
+            return False
+        for tname in self.d.config.zones[zone].targets:
+            try:
+                t = self.d.config.target(tname)
+            except Exception:  # noqa: BLE001
+                continue
+            if t.kind != "flood" and self.baseline._target_kind(t) == "matrix":
+                return True
+        return False
+
+    # ---- MQTT ------------------------------------------------------------------
+    def handle(self, topic: str, payload: str) -> list:
+        """Handle a studio/* topic. Returns coroutines to await."""
+        sub = topic.split("/", 1)[1] if "/" in topic else ""
+        todo: list = []
+        self.selections()
+        if sub == "set":
+            on = payload.strip().upper() in ("ON", "1", "TRUE")
+            if on and not self.active:
+                todo.append(self.enter())
+            elif not on and self.active:
+                todo.append(self.leave("switched off"))
+        elif sub == "reference" and payload in self.nodes():
+            if payload != self.reference:
+                todo.append(self.set_reference(payload))
+        elif sub == "name":
+            self.name = payload.strip()
+        elif sub == "zone" and payload in self.zones():
+            self.zone = payload
+        elif sub == "flood_slot" and payload in SLOTS:
+            self.slot = payload
+            if self.active and any(self.zone_kind(z) == FLOOD for z in self.mirrors):
+                self.dirty = True
+        elif not self.active:
+            if sub in ("mirror", "look", "next_look", "flood_light", "clear", "capture_look",
+                       "capture_colors", "save_scene"):
+                self.message = "Turn Studio on first"
+        elif sub == "mirror" and self.zone:
+            on = payload.strip().upper() in ("ON", "1", "TRUE")
+            self.set_mirror(self.zone, on)
+        elif sub == "look" and self.zone:
+            self.pick_look(self.zone, payload)
+        elif sub == "next_look" and self.zone:
+            self.next_look(self.zone)
+        elif sub == "flood_light" and self.zone:
+            self.flood_light(self.zone, payload)
+        elif sub == "clear":
+            todo.append(self.clear())
+        elif sub == "capture_look":
+            todo.append(self.capture_look())
+        elif sub == "capture_colors":
+            todo.append(self.capture_colors())
+        elif sub == "save_scene":
+            todo.append(self.save_scene())
+        if sub == "delete":
+            self.delete()
+        self.publish()
+        return todo
+
+    # ---- enter / leave -----------------------------------------------------------
+    async def enter(self) -> None:
+        if self.d.cal.active:
+            await self.d.cal.leave("Studio started")
+        self.selections()
+        if self.d.scene is None:
+            self.message = "No scene is playing (show type disabled?): pick a show type first"
+            self.d.log.error(f"studio: {self.message}")
+            self.publish()
+            return
+        if self.reference is None:
+            self.message = "Needs at least one enabled WLED node as the reference"
+            self.d.log.error(f"studio: {self.message}")
+            self.publish()
+            return
+        self.active = True
+        self.started = time.monotonic()
+        self.baseline = self.d.scene
+        self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
+        self.d.nodes.skip.add(self.reference)
+        self.message = f"Holding {self.baseline.name}"
+        self.d.log.info(f"studio ON: holding {self.baseline.show_type_key}.{self.baseline.key}, "
+                        f"reference {self.reference}; scene timers paused")
+        self.publish()
+
+    async def leave(self, why: str) -> None:
+        if not self.active:
+            return
+        self.active = False
+        await self._stop_ws()
+        self.d.nodes.skip.discard(self.reference)
+        self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
+        self.baseline = None
+        self.message = f"Off ({why})"
+        self.d.log.info(f"studio OFF ({why}); starting a fresh scene")
+        self.d.resume_after_calibration()
+        self.publish()
+
+    async def tick(self) -> None:
+        minutes = self.cfg.get("timeout", 120)
+        if minutes not in (None, False, "off", 0) and time.monotonic() - self.started > float(minutes) * 60:
+            await self.leave(f"timeout after {minutes} min")
+
+    async def flush(self) -> None:
+        """Once per loop pass: one send for everything that changed."""
+        if self.active and self.dirty:
+            self.dirty = False
+            await self.push()
+
+    async def set_reference(self, name: str) -> None:
+        old = self.reference
+        self.reference = name
+        if not self.active:
+            return
+        self.d.nodes.skip.discard(old)
+        if old in self.d.nodes.status:
+            self.d.nodes.status[old].last_sent = None  # gets the Studio state back
+        self.d.nodes.skip.add(name)
+        self.ref_state = None
+        if self._ws_task is not None:
+            await self._stop_ws()
+            self._start_ws()
+        self.message = f"Reference {name}"
+        self.dirty = True
+
+    # ---- picks -------------------------------------------------------------------
+    def _touch(self, zone: str) -> None:
+        if zone in self.recent:
+            self.recent.remove(zone)
+        self.recent.insert(0, zone)
+        self.dirty = True
+
+    def set_mirror(self, zone: str, on: bool) -> None:
+        if on and zone not in self.mirrors:
+            self.mirrors.append(zone)
+            self._touch(zone)
+            self.message = f"Mirroring {self.reference} onto {zone}"
+            if self._ws_task is None:
+                self._start_ws()
+        elif not on and zone in self.mirrors:
+            frozen = self._mirror_state(zone)
+            self.mirrors.remove(zone)
+            if frozen is not None:
+                self.picks[zone] = Pick("flood" if self.zone_kind(zone) == FLOOD else "state",
+                                        state=frozen, label="frozen mirror")
+            self._touch(zone)
+            self.message = f"{zone} keeps the last mirrored state"
+            if not self.mirrors:
+                asyncio.ensure_future(self._stop_ws())
+
+    def _manual(self, zone: str) -> None:
+        """A manual pick replaces a mirror on that zone."""
+        if zone in self.mirrors:
+            self.mirrors.remove(zone)
+            if not self.mirrors:
+                asyncio.ensure_future(self._stop_ws())
+
+    def pick_look(self, zone: str, look: str) -> None:
+        if look == MIRROR_OPT:
+            return  # shown while mirrored; picking it does nothing
+        if look == SCENE_OPT:
+            self._manual(zone)
+            self.picks.pop(zone, None)
+        elif look == OFF_OPT:
+            self._manual(zone)
+            self.picks[zone] = Pick("off", label=OFF_OPT)
+        elif look in self.d.config.looks:
+            if self.zone_kind(zone) == FLOOD:
+                self.message = "Floods take a colour, not a look"
+                return
+            self._manual(zone)
+            self.picks[zone] = Pick("look", look=look, label=look)
+        else:
+            return
+        self._touch(zone)
+
+    def next_look(self, zone: str) -> None:
+        if self.zone_kind(zone) == FLOOD:
+            self.message = "Floods take a colour, not a look"
+            return
+        flat = not self._matrix_zone(zone)
+        names = [n for n in self.looks()
+                 if not (flat and tuple(self.d.config.looks[n].get("dims") or ()) == ("2d",))]
+        if not names:
+            return
+        cur = self.current_look(zone)
+        i = (names.index(cur) + 1) % len(names) if cur in names else 0
+        self.pick_look(zone, names[i])
+
+    def flood_light(self, zone: str, payload: str) -> None:
+        if self.zone_kind(zone) != FLOOD:
+            self.message = f"{zone} isn't a flood zone"
+            return
+        rgb, bri = self.flood_color(zone)
+        cmd = parse_light(payload)
+        if "rgb" in cmd:
+            rgb = cmd["rgb"]
+        if "bri" in cmd:
+            bri = cmd["bri"]
+        if cmd.get("state") == "OFF":
+            bri = 0
+        elif cmd.get("state") == "ON" and bri == 0:
+            bri = 255
+        self._manual(zone)
+        self.picks[zone] = Pick("flood", state={"col": list(rgb[:3]), "bri": int(bri)}, label="colour")
+        self._touch(zone)
+
+    async def clear(self) -> None:
+        await self._stop_ws()
+        self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
+        self.message = f"Back to {self.baseline.name}" if self.baseline else "Cleared"
+        self.d.log.info("studio: cleared, every zone back to the held scene")
+        self.dirty = True
+
+    # ---- reference / mirror state ------------------------------------------------
+    def _ref_catalog(self):
+        st = self.d.nodes.status.get(self.reference or "")
+        from .catalog import Catalog
+
+        return (st.catalog if st and st.catalog else None) or Catalog.builtin()
+
+    def _ref_seg(self, state: dict | None) -> dict | None:
+        if not isinstance(state, dict):
+            return None
+        segs = [s for s in state.get("seg") or [] if isinstance(s, dict)]
+        if not segs:
+            return None
+        main = state.get("mainseg", 0)
+        return next((s for s in segs if s.get("id") == main), segs[0])
+
+    def ref_look(self, state: dict | None = None) -> dict | None:
+        """The reference's main segment as a look body (names, not ids)."""
+        state = self.ref_state if state is None else state
+        seg = self._ref_seg(state)
+        if seg is None:
+            return None
+        cat = self._ref_catalog()
+        keys = self.cfg.get("mirror_keys") or MIRROR_KEYS
+        out: dict[str, Any] = {}
+        for k in keys:
+            if k not in seg:
+                continue
+            v = seg[k]
+            if k == "fx":
+                v = cat.effect_name(v)
+            elif k == "pal":
+                v = cat.palette_name(v)
+            elif k == "col":
+                v = [list(c) for c in v][:3] if isinstance(v, list) else v
+            out[k] = v
+        look: dict[str, Any] = {"seg": [out]}
+        if self.cfg.get("mirror_bri", False) and "bri" in state:
+            look["bri"] = state["bri"]
+        return look
+
+    def _ref_color(self) -> list[int] | None:
+        seg = self._ref_seg(self.ref_state)
+        if seg is None:
+            return None
+        cols = seg.get("col") or []
+        i = SLOTS.index(self.slot) if self.slot in SLOTS else 0
+        c = cols[i] if i < len(cols) else None
+        return list(c[:3]) if isinstance(c, list) and len(c) >= 3 else None
+
+    def _mirror_state(self, zone: str) -> dict | None:
+        if self.zone_kind(zone) == FLOOD:
+            rgb = self._ref_color()
+            if rgb is None:
+                return None
+            _, bri = self.flood_color(zone, baseline_only=True)
+            if self.cfg.get("mirror_bri", False) and self.ref_state and "bri" in self.ref_state:
+                bri = int(self.ref_state["bri"])
+            return {"col": rgb, "bri": bri or 255}
+        return self.ref_look()
+
+    # ---- what each zone shows ----------------------------------------------------
+    def override(self, zone: str) -> Pick | None:
+        if zone in self.mirrors:
+            st = self._mirror_state(zone)
+            if st is None:
+                return self.picks.get(zone)  # until the reference answers
+            return Pick("flood" if self.zone_kind(zone) == FLOOD else "state", state=st, label=MIRROR_OPT)
+        return self.picks.get(zone)
+
+    def current_look(self, zone: str) -> str:
+        """For the Look select: Mirror / Off / a look name / Scene."""
+        if zone in self.mirrors:
+            return MIRROR_OPT
+        p = self.picks.get(zone)
+        if p is None:
+            return SCENE_OPT
+        if p.kind == "off":
+            return OFF_OPT
+        if p.kind == "look":
+            return p.look
+        return MIRROR_OPT if p.kind == "state" else SCENE_OPT
+
+    def label(self, zone: str) -> str:
+        o = self.override(zone)
+        if o is not None:
+            return o.label
+        if zone in self.mirrors:
+            return "mirror (waiting for the reference)"
+        if self.baseline is None:
+            return ""
+        plan = self.baseline.plans.get(zone)
+        if plan is None or not plan.active:
+            return "off (scene)"
+        return f"{plan.look_name or (('copy of ' + plan.copy) if plan.copy else 'custom')} (scene)"
+
+    def _ts_for(self, scene, zone: str, look_name: str | None, look: Any) -> list[TargetState]:
+        plan = ZonePlan(zone, "scene", FrozenDict(), look_name, look, scope=zone)
+        out = []
+        for tname in self.d.config.zones[zone].targets:
+            try:
+                t = self.d.config.target(tname)
+            except Exception:  # noqa: BLE001 - zones.yaml problems are reported elsewhere
+                continue
+            if not scene._target_enabled(t):
+                continue
+            kind = scene._target_kind(t)
+            pre, post = scene._layers(plan, kind)
+            out.append(TargetState(zone, t, kind, plan, pre, post))
+        return out
+
+    def view(self) -> View:
+        """The baseline scene's targets with every Studio override laid on top."""
+        scene = self.baseline
+        if scene is None:
+            return View([])
+        overrides = {z: o for z in self.recent if (o := self.override(z)) is not None}
+        new: list[TargetState] = []
+        zone_states = dict(scene.zone_states)
+        warnings: list[str] = []
+        saved = scene.zone_states
+        scene.zone_states = zone_states
+        try:
+            for zone in [z for z in scene.order if z in overrides] + [z for z in overrides if z not in scene.order]:
+                o = overrides[zone]
+                zone_states.pop(zone, None)
+                if o.kind == "off":
+                    continue
+                if o.kind == "look":
+                    look = self.d.config.looks.get(o.look)
+                    if look is None:
+                        continue
+                    tss = self._ts_for(scene, zone, o.look, look)
+                else:
+                    tss = self._ts_for(scene, zone, None, freeze(o.state))
+                for i, ts in enumerate(tss):
+                    scene._resolve_target(ts, first=(i == 0))
+                    if i == 0:
+                        zone_states[zone] = ts.state
+                warnings += self._check_2d(zone, o, tss)
+                new.extend(tss)
+            # baseline zones that copy an overridden zone follow it
+            kept = []
+            for ts in scene.targets:
+                if ts.zone in overrides:
+                    continue
+                if ts.plan.copy and ts.plan.copy in overrides:
+                    ts = replace(ts, state={}, fallbacks=[])
+                    scene._resolve_target(ts, first=False)
+                kept.append(ts)
+        finally:
+            scene.zone_states = saved
+        # most recent override first: it wins where zones overlap
+        order = {z: i for i, z in enumerate(self.recent)}
+        new.sort(key=lambda ts: order.get(ts.zone, 99))
+        if warnings != self.warnings:
+            for w in warnings:
+                if w not in self.warnings:
+                    self.d.log.warning(f"studio: {w}")
+            self.warnings = warnings
+            self._warn_changed = True
+        return View(new + kept)
+
+    def _check_2d(self, zone: str, o: Pick, tss: list[TargetState]) -> list[str]:
+        """A 2D effect on a zone with 1D targets: they play their fallback."""
+        if o.kind not in ("look", "state"):
+            return []
+        flat = [ts for ts in tss if ts.kind != "matrix" and ts.kind != "flood"]
+        if not flat:
+            return []
+        look = self.d.config.looks.get(o.look) if o.kind == "look" else None
+        segs = (ts.state.get("seg") for ts in tss[:1])
+        fxs = {s.get("fx") for seg in segs for s in (seg if isinstance(seg, (list, tuple)) else [seg] if seg else [])
+               if isinstance(s, dict) and s.get("fx") is not None}
+        is2d = bool(look and tuple(look.get("dims") or ()) == ("2d",))
+        cats = self.d.nodes.catalogs()
+        if o.kind == "state":
+            cats = {**cats, "_ref": self._ref_catalog()}
+        for fx in fxs:
+            if any(c.is_2d(fx) for c in cats.values()):
+                is2d = True
+        if not is2d:
+            return []
+        what = o.look if o.kind == "look" else ", ".join(str(f) for f in fxs)
+        return [f"{zone}: {what} is 2D; the 1D strings play their fallback"]
+
+    def flood_color(self, zone: str, baseline_only: bool = False) -> tuple[list[int], int]:
+        """The zone's flood colour (pixel space, before the LUT) and brightness."""
+        if not baseline_only:
+            o = self.override(zone)
+            if o is not None and o.kind == "flood" and o.state:
+                return list(o.state["col"]), int(o.state.get("bri", 255))
+            if o is not None and o.kind == "off":
+                return [255, 255, 255], 0
+        if self.baseline is not None:
+            for ts in self.baseline.targets:
+                if ts.zone == zone:
+                    col = ts.state.get("col")
+                    if col is None:
+                        seg = (ts.state.get("seg") or [{}])
+                        seg = seg[0] if isinstance(seg, (list, tuple)) else seg
+                        col = ((seg or {}).get("col") or [None])[0]
+                    if isinstance(col, (list, tuple)) and col and isinstance(col[0], (list, tuple)):
+                        col = col[0]
+                    rgb = to_rgb(thaw(col), self.d.config.colors) if col is not None else None
+                    return (rgb or [255, 255, 255])[:3], int(ts.state.get("bri", 255))
+        return [255, 255, 255], 0
+
+    # ---- output --------------------------------------------------------------------
+    async def push(self) -> None:
+        async with self._lock:
+            if not self.active:
+                return
+            view = self.view()
+            pb = self.d.payload_builder()
+            tr = self.cfg.get("transition", 5)
+
+            def build(name: str) -> dict:
+                p = pb.node_payload(self.d.config.nodes[name], view, scene_start=False)
+                p["on"] = True
+                if tr not in (None, False, "off"):
+                    p["transition"] = int(tr)
+                return p
+
+            floods = pb.flood_payloads(view)
+            if self.d.dry_run:
+                for name in self.d.nodes.status:
+                    if name not in self.d.nodes.skip:
+                        self.d.log.info(f"[dry-run] studio {name} <- {json.dumps(build(name))}")
+                for name, p in floods.items():
+                    self.d.log.info(f"[dry-run] studio flood {name} <- {json.dumps(p)}")
+                self._warn_changed = False
+                return
+            await self.d.nodes.send(build, skip_unchanged=True)
+            if floods != self.d.last_floods:
+                self.d.send_floods(floods)
+        if self._warn_changed:
+            self._warn_changed = False
+            self.publish()
+
+    def _schedule_push(self) -> None:
+        """Mirror: at most one send per settings.studio.mirror_interval."""
+        if self._push_task is not None and not self._push_task.done():
+            return
+        interval = float(self.cfg.get("mirror_interval", 0.25) or 0)
+
+        async def later() -> None:
+            await asyncio.sleep(interval)
+            await self.d.nodes.ensure_catalogs()
+            await self.push()
+
+        self._push_task = asyncio.ensure_future(later())
+
+    # ---- websocket -------------------------------------------------------------------
+    def _start_ws(self) -> None:
+        if self.d.dry_run or self.reference is None:
+            return
+        self._ws_task = asyncio.ensure_future(self._ws_loop(self.reference))
+
+    async def _stop_ws(self) -> None:
+        task, self._ws_task = self._ws_task, None
+        self.ref_connected = False
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+
+    def ref_changed(self, state: dict) -> None:
+        self.ref_state = state
+        if self.active and self.mirrors:
+            self._schedule_push()
+
+    async def _ws_loop(self, node_name: str) -> None:
+        try:
+            from websockets.asyncio.client import connect
+        except ImportError:
+            self.message = "Mirror needs the websockets package: pip install -e . in the venv"
+            self.d.log.error(f"studio: {self.message}")
+            self.publish()
+            return
+        node = self.d.config.nodes[node_name]
+        url = "ws" + node.host[len("http"):] + "/ws"
+        backoff = 1.0
+        while True:
+            try:
+                async with connect(url, open_timeout=5, ping_interval=20, max_size=2 ** 22) as ws:
+                    backoff = 1.0
+                    self.ref_connected = True
+                    self._ws_warned = False
+                    self.d.log.info(f"studio: listening to {node_name} ({url})")
+                    self.publish()
+                    async for msg in ws:
+                        try:
+                            data = json.loads(msg)
+                        except (TypeError, ValueError):
+                            continue
+                        st = data.get("state") if isinstance(data, dict) else None
+                        if isinstance(st, dict):
+                            self.ref_changed(st)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 - reconnect quietly
+                if not self._ws_warned:
+                    self.d.log.warning(f"studio: {node_name} websocket: {e!r}; retrying")
+                    self._ws_warned = True
+            self.ref_connected = False
+            self.publish()
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 30.0)
+
+    async def _read_ref(self) -> dict | None:
+        if self.ref_connected and self.ref_state:
+            return self.ref_state
+        if self.d.dry_run:
+            return self.ref_state
+        await self.d.nodes.ensure_catalogs()
+        st = await self.d.nodes.read_state(self.reference) if self.reference else None
+        if st:
+            self.ref_state = st
+        return st
+
+    # ---- captures ----------------------------------------------------------------------
+    def _color_value(self, rgb: Any) -> Any:
+        """[r,g,b] -> a top-level colour name when one matches exactly."""
+        if not isinstance(rgb, (list, tuple)) or len(rgb) < 3:
+            return rgb
+        rgb = [int(c) for c in rgb[:3]] + ([int(rgb[3])] if len(rgb) > 3 and rgb[3] else [])
+        for name, v in self.d.config.colors.items():
+            if "." not in name and to_rgb(v, self.d.config.colors) == rgb:
+                return name
+        return rgb
+
+    def _key(self) -> str | None:
+        key = studio_file.slug(self.name)
+        if not key:
+            self.message = "Type a Name first"
+        return key or None
+
+    def _save(self, kind: str, key: str, body: Any, comment: str) -> bool:
+        path = self.d.config.studio_path
+        if self.d.dry_run:
+            self.d.log.info(f"[dry-run] studio: not writing {kind} {key} to {path}")
+            self.message = f"Dry run: {kind} {key} not saved"
+            return False
+        try:
+            replaced = studio_file.save(path, kind, key, body, comment)
+        except OSError as e:
+            self.message = f"Couldn't write {path}: {e}"
+            self.d.log.error(f"studio: {self.message}")
+            return False
+        full = f"studio.{key}" if kind in ("look", "scheme") else key
+        self.last_capture = {"kind": kind, "key": full, "replaced": replaced,
+                             "at": datetime.now().astimezone().isoformat(timespec="seconds")}
+        self.message = f"{'Replaced' if replaced else 'Saved'} {kind} {full}"
+        self.d.log.info(f"studio: {self.message} in {path}")
+        self.d.reload()
+        if self.d.config.studio_error:
+            self.message += f" (but: {self.d.config.studio_error})"
+            self.d.log.error(f"studio: {self.d.config.studio_error}")
+        self.d.announce_studio()
+        return True
+
+    def _stamp(self, what: str) -> str:
+        cat = self._ref_catalog()
+        when = datetime.now().strftime("%Y-%m-%d %H:%M")
+        return f"{what} {when}" + (f" (WLED {cat.version})" if cat.version else "")
+
+    async def capture_look(self) -> None:
+        key = self._key()
+        if key is None:
+            return
+        state = await self._read_ref()
+        look = self.ref_look(state)
+        if not look:
+            self.message = f"Couldn't read {self.reference}"
+            return
+        seg = look["seg"][0]
+        if "col" in seg and isinstance(seg["col"], list):
+            seg["col"] = [self._color_value(c) for c in seg["col"]]
+        body: dict[str, Any] = {"name": self.name}
+        fx = seg.get("fx")
+        if fx is not None and self._ref_catalog().is_2d(fx):
+            body["dims"] = ["2d"]
+        body.update(look)
+        self._save("look", key, body,
+                   self._stamp(f"captured from {self.reference}") + "; add busyness/motion before moving it")
+
+    async def capture_colors(self) -> None:
+        key = self._key()
+        if key is None:
+            return
+        seg = self._ref_seg(await self._read_ref())
+        cols = (seg or {}).get("col") or []
+        body: dict[str, Any] = {}
+        for role, c in zip(("primary", "secondary", "tertiary"), cols):
+            if isinstance(c, list) and len(c) >= 3 and (role == "primary" or any(c[:3])):
+                body[role] = self._color_value(c)
+        if not body:
+            self.message = f"Couldn't read colours from {self.reference}"
+            return
+        self._save("scheme", key, body, self._stamp(f"colours from {self.reference}"))
+
+    def scene_entry(self, zone: str, view: View) -> Any:
+        """One zone of a saved scene: plain YAML that replays what's showing."""
+        tss = [ts for ts in view.targets if ts.zone == zone]
+        if not tss:
+            return False
+        ts = tss[0]
+        st = thaw(ts.state)
+        if ts.kind == "flood":
+            rgb, bri = self.flood_color(zone)
+            o = self.override(zone)
+            if o is None:  # baseline: the resolved colour
+                col = st.get("col")
+                if col is None:
+                    seg = st.get("seg") or [{}]
+                    col = ((seg[0] if isinstance(seg, list) else seg).get("col") or [None])[0]
+                rgb = to_rgb(col, self.d.config.colors) or rgb
+                bri = st.get("bri", bri)
+            return {"col": self._color_value(rgb), "bri": int(bri)}
+        plan = ts.plan
+        entry: dict[str, Any] = {}
+        if plan.copy and plan.copy != zone and not plan.look_name:
+            return {"copy": plan.copy}
+        if plan.copy:
+            entry["copy"] = plan.copy
+        if plan.look_name and plan.look_name in self.d.config.looks:
+            entry["look"] = plan.look_name
+            look = self.d.config.looks[plan.look_name]
+            wled = _resolved_tags(look, st)
+            if wled:
+                entry["wled"] = wled
+            return entry
+        # mirrored / inline: the WLED state itself
+        segs = st.get("seg") or []
+        seg = segs[0] if isinstance(segs, list) and segs else (segs or {})
+        keys = self.cfg.get("mirror_keys") or MIRROR_KEYS
+        out = {k: seg[k] for k in keys if k in seg}
+        if "col" in out:
+            out["col"] = [self._color_value(c) for c in out["col"]]
+        entry["wled"] = {"seg": [out]}
+        return entry
+
+    async def save_scene(self) -> None:
+        key = self._key()
+        if key is None:
+            return
+        view = self.view()
+        zones = {z: self.scene_entry(z, view) for z in self.d.config.zones}
+        base = self.baseline
+        body = {
+            "name": self.name,
+            "description": f"Saved in Studio from {base.name if base else '?'}",
+            "fixed": True,
+            "zones": zones,
+        }
+        self._save("scene", key, body,
+                   f"saved {datetime.now().strftime('%Y-%m-%d %H:%M')} from {base.show_type_key}.{base.key}"
+                   if base else None)
+
+    def delete(self) -> None:
+        key = studio_file.slug(self.name)
+        if not key:
+            self.message = "Type the Name of the capture to delete"
+            return
+        path = self.d.config.studio_path
+        if self.d.dry_run:
+            self.message = f"Dry run: {key} not deleted"
+            return
+        try:
+            gone = studio_file.delete(path, key)
+        except OSError as e:
+            self.message = f"Couldn't write {path}: {e}"
+            return
+        if not gone:
+            self.message = f"Nothing called {key} in studio.yaml"
+            return
+        self.message = f"Deleted {', '.join(gone)} {key}"
+        self.d.log.info(f"studio: {self.message}")
+        self.picks = {z: p for z, p in self.picks.items() if not (p.kind == "look" and p.look == f"studio.{key}")}
+        self.d.reload()
+        self.d.announce_studio()
+        self.dirty = self.active
+
+    # ---- status ------------------------------------------------------------------------
+    def publish(self) -> None:
+        self.selections()
+        pub = self.d.pub
+        zone = self.zone
+        kind = self.zone_kind(zone)
+        pub("status/studio", "ON" if self.active else "OFF")
+        pub("status/studio_reference", self.reference or "")
+        node = self.d.config.nodes.get(self.reference or "")
+        pub("status/studio_reference_url", node.host if node else "")
+        pub("status/studio_name", self.name)
+        pub("status/studio_zone", zone or "")
+        pub("status/studio_zone_kind", kind)
+        pub("status/studio_mirror", "ON" if zone in self.mirrors else "OFF")
+        pub("status/studio_look", self.current_look(zone) if (zone and self.active) else SCENE_OPT)
+        pub("status/studio_flood_slot", self.slot)
+        if self.active and zone and kind == FLOOD:
+            rgb, bri = self.flood_color(zone)
+            pub("status/studio_flood_light", light_state(rgb, bri))
+        else:
+            pub("status/studio_flood_light", {"state": "OFF"})
+        mirroring = ", ".join(z.replace("_", " ").title() for z in self.mirrors) if self.mirrors else "None"
+        pub("status/studio_mirroring", mirroring if self.active else "Off")
+        status = self.warnings[0] if self.warnings else (self.message or ("Ready" if self.active else "Off"))
+        pub("status/studio_status", status[:250])
+        base = self.baseline
+        pub("status/studio_info", {
+            "active": self.active,
+            "scene": f"{base.show_type_key}.{base.key}" if base else None,
+            "scene_name": base.name if base else None,
+            "reference": self.reference,
+            "reference_connected": self.ref_connected,
+            "mirrors": list(self.mirrors),
+            "zones": {z: self.label(z) for z in self.zones()} if self.active else {},
+            "warnings": list(self.warnings),
+            "message": self.message,
+            "last_capture": self.last_capture,
+            "file": self.d.config.studio_path,
+            "file_error": self.d.config.studio_error,
+            "captures": self.d.config.studio_counts,
+        })
+
+
+def _resolved_tags(look: Any, state: dict) -> dict:
+    """The resolved values of a look's random/scheme parts (and colours), so a
+    saved scene replays exactly what was showing: {seg: [{col, sx...}], bri}."""
+    out: dict[str, Any] = {}
+    for k, v in look.items():
+        if k in LOOK_META or k == "seg":
+            continue
+        if isinstance(v, Tag) and k in state:
+            out[k] = state[k]
+    lsegs = look.get("seg")
+    ssegs = state.get("seg")
+    if isinstance(lsegs, (list, tuple)) and isinstance(ssegs, list):
+        segs = []
+        for i, ls in enumerate(lsegs):
+            ss = ssegs[i] if i < len(ssegs) else {}
+            if not isinstance(ls, Mapping):
+                segs.append({})
+                continue
+            s = {}
+            for k, v in ls.items():
+                if k in ss and (k == "col" or isinstance(v, Tag)):
+                    s[k] = ss[k]
+            segs.append(s)
+        if any(segs):
+            out["seg"] = segs
+    return out

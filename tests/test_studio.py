@@ -1,0 +1,205 @@
+import json
+
+from wled_director import studio_file
+from wled_director.catalog import BUILTIN_EFFECTS, BUILTIN_PALETTES, Catalog
+from wled_director.director import Director
+from wled_director.payload import PayloadBuilder, check_2d_looks
+from wled_director.scene import Scene
+
+from .conftest import MINI, make_config
+from .test_wled_director import HOSTS, mock_node, router  # noqa: F401
+
+TWINKLEFOX = BUILTIN_EFFECTS.index("Twinklefox")
+SPIRAL = BUILTIN_EFFECTS.index("DNA Spiral")
+
+
+# ---- side file -------------------------------------------------------------
+def test_side_file_blocks_keep_hand_edits(tmp_path):
+    path = str(tmp_path / "studio.yaml")
+    assert studio_file.save(path, "look", "warm", {"name": "Warm", "seg": [{"fx": "Solid", "col": [[1, 2, 3]]}]}) is False
+    text = open(path).read()
+    assert "# >>> look warm" in text and "col: [[1, 2, 3]]" in text
+    # a hand edit outside the block, and a hand-written look
+    open(path, "a").write("# my note\n")
+    text = open(path).read().replace("looks:\n", "looks:\n  mine: { seg: [{ fx: Solid }] }\n")
+    open(path, "w").write(text)
+    assert studio_file.save(path, "look", "warm", {"name": "Warm", "seg": [{"fx": "Glitter"}]}) is True
+    studio_file.save(path, "scheme", "warm", {"primary": "red"})
+    data = studio_file.load(path)
+    assert data["looks"]["warm"]["seg"][0]["fx"] == "Glitter"
+    assert "mine" in data["looks"] and data["schemes"]["warm"]["primary"] == "red"
+    assert "# my note" in open(path).read()
+    assert studio_file.delete(path, "warm") == ["look", "scheme"]
+    data = studio_file.load(path)
+    assert "warm" not in data["looks"] and "mine" in data["looks"] and not data["schemes"]
+    assert studio_file.slug("Trees - Warm Glitter") == "trees_warm_glitter"
+
+
+def test_side_file_loads_into_config(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI)
+    studio_file.save(str(tmp_path / "studio.yaml"), "look", "warm", {"name": "Warm", "seg": [{"fx": "Glitter", "col": ["red"]}]})
+    studio_file.save(str(tmp_path / "studio.yaml"), "scheme", "warm", {"primary": "red"})
+    studio_file.save(str(tmp_path / "studio.yaml"), "scene", "pair",
+                     {"name": "Pair", "fixed": True, "zones": {"eaves": {"look": "studio.warm"}, "trees": {"look": "plain"}}})
+    from wled_director.config import load_config
+
+    cfg = load_config(str(tmp_path))
+    assert cfg.studio_error is None
+    assert "studio.warm" in cfg.looks and "studio.warm" in cfg.schemes
+    assert "pair" in cfg.scenes("studio")
+    s = Scene(cfg, "studio", "pair")
+    assert s.plans["eaves"].look_name == "studio.warm"
+
+
+def test_broken_side_file_is_left_out(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI)
+    (tmp_path / "studio.yaml").write_text("looks:\n  bad: { seg: [{ fx: Solid, col: [no_such_colour] }] }\n  : : :\n")
+    from wled_director.config import load_config
+
+    cfg = load_config(str(tmp_path))
+    assert cfg.studio_error and "plain" in cfg.looks and not any(k.startswith("studio.") for k in cfg.looks)
+
+
+# ---- 2D --------------------------------------------------------------------
+def test_2d_effect_on_strings_falls_back():
+    cfg = make_config()
+    cat = Catalog(list(BUILTIN_EFFECTS), list(BUILTIN_PALETTES), "node", "0.15", {"DNA Spiral"})
+    pb = PayloadBuilder(cfg, {"duo": cat, "mat": cat})
+    scene = Scene(cfg, "xmas", "basic")
+    for ts in scene.targets:
+        if ts.zone in ("trees", "tree2d"):
+            ts.state = {"seg": [{"fx": "DNA Spiral"}]}
+            ts.fallbacks = [("plain", {"fx": "Solid"})]
+    duo = pb.node_payload(cfg.nodes["duo"], scene)
+    assert {s["fx"] for s in duo["seg"] if "start" in s} == {0}
+    mat = pb.node_payload(cfg.nodes["mat"], scene)
+    assert mat["seg"][0]["fx"] == SPIRAL  # the matrix keeps its 2D effect
+
+
+def test_2d_tag_assert():
+    cfg = make_config()
+    cat = Catalog(list(BUILTIN_EFFECTS), list(BUILTIN_PALETTES), "node", "0.15", {"Twinklefox"})
+    msgs = check_2d_looks(cfg, {"mat": cat, "duo": cat})
+    assert any("spiral" in m and "isn't a 2D effect on mat" in m for m in msgs)
+    assert not any("duo" in m for m in msgs)  # only matrix nodes
+
+
+# ---- Studio flow -------------------------------------------------------------
+def posts_to(router, host):  # noqa: F811
+    return [json.loads(c.request.content) for c in router.calls
+            if c.request.method == "POST" and c.request.url.host == host]
+
+
+async def test_studio_flow(router, tmp_path):  # noqa: F811
+    for h in HOSTS.values():
+        mock_node(router, h)
+    ref_state = {"on": True, "bri": 128, "mainseg": 0,
+                 "seg": [{"id": 0, "fx": TWINKLEFOX, "pal": 5, "sx": 90, "ix": 70,
+                          "col": [[255, 0, 0], [0, 255, 0], [0, 0, 0]]}]}
+    router.get("http://angel.local/json/state").respond(json=ref_state)
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    published = {}
+    announced = []
+
+    class FakeMqtt:
+        def publish(self, topic, data, retain=True, absolute=False):
+            published[topic] = data
+
+        def announce(self, *a):
+            pass
+
+        def announce_calibration(self, *a):
+            pass
+
+        def announce_studio(self, *a):
+            announced.append(a)
+
+    d.mqtt = FakeMqtt()
+    d.studio._start_ws = lambda: None  # the websocket is simulated with ref_changed()
+    d.publish_all()
+    assert announced and "Scene" in announced[-1][2] and "plain" in announced[-1][2]
+    d.handle("pick_show", "basic")
+    await d.step()
+    ends = d.scene_ends
+
+    # Studio on, reference = angel
+    for t, p in (("studio/reference", "angel"), ("studio/set", "ON")):
+        d.queue.put_nowait((t, p))
+    await d.step()
+    assert d.studio.active and published["status/studio"] == "ON"
+    assert published["status/studio_reference_url"] == "http://angel.local"
+    assert "angel" in d.nodes.skip
+    before = len(router.calls)
+
+    # Look pick on trees
+    d.queue.put_nowait(("studio/zone", "trees"))
+    d.queue.put_nowait(("studio/look", "twinkle"))
+    await d.step()
+    assert published["status/studio_look"] == "twinkle" and published["status/studio_zone_kind"] == "pixel"
+    assert posts_to(router, "duo.local")[-1]["seg"][0]["fx"] == TWINKLEFOX
+    assert not [c for c in router.calls[before:] if c.request.url.host == "angel.local"
+                and c.request.method == "POST"]
+
+    # Mirror the reference onto eaves (span a + b)
+    d.queue.put_nowait(("studio/zone", "eaves"))
+    d.queue.put_nowait(("studio/mirror", "ON"))
+    await d.step()
+    d.studio.ref_changed(ref_state)
+    await d.studio._push_task
+    seg = posts_to(router, "a.local")[-1]["seg"][0]
+    assert seg["fx"] == TWINKLEFOX and seg["sx"] == 90 and seg["col"][0] == [255, 0, 0]
+    assert published["status/studio_mirroring"] == "Eaves"
+
+    # flood zone mirrors the reference's colour slot
+    d.queue.put_nowait(("studio/zone", "up"))
+    d.queue.put_nowait(("studio/flood_slot", "Secondary"))
+    d.queue.put_nowait(("studio/mirror", "ON"))
+    await d.step()
+    assert published["status/studio_zone_kind"] == "flood"
+    flood = published["floods/f1"]
+    assert flood["color"] == {"r": 0, "g": 255, "b": 0}
+
+    # mirror off keeps the zone frozen at the last state
+    d.queue.put_nowait(("studio/zone", "eaves"))
+    d.queue.put_nowait(("studio/mirror", "OFF"))
+    await d.step()
+    assert d.studio.picks["eaves"].kind == "state" and "eaves" not in d.studio.mirrors
+
+    # Captures
+    d.queue.put_nowait(("studio/name", "Red Twinkle"))
+    d.queue.put_nowait(("studio/capture_look", "PRESS"))
+    d.queue.put_nowait(("studio/capture_colors", "PRESS"))
+    await d.step()
+    assert "studio.red_twinkle" in d.config.looks and "studio.red_twinkle" in d.config.schemes
+    look = d.config.looks["studio.red_twinkle"]
+    assert look["seg"][0]["fx"] == "Twinklefox" and look["seg"][0]["col"][0] == "red"
+    assert "studio.red_twinkle" in announced[-1][2]
+    d.queue.put_nowait(("studio/save_scene", "PRESS"))
+    await d.step()
+    saved = d.config.scenes("studio")["red_twinkle"]
+    assert saved["zones"]["trees"]["look"] == "twinkle"
+    assert saved["zones"]["eaves"]["wled"]["seg"][0]["fx"] == "Twinklefox"
+    Scene(d.config, "studio", "red_twinkle")  # builds
+
+    # Clear all: every zone back to the held scene
+    d.queue.put_nowait(("studio/clear", "PRESS"))
+    await d.step()
+    assert not d.studio.picks and not d.studio.mirrors and d.studio.active
+    assert published["floods/f1"] == d.payload_builder().flood_payloads(d.scene)["f1"]
+
+    # Delete, then Studio off: fresh scene, reference released
+    d.queue.put_nowait(("studio/delete", "PRESS"))
+    await d.step()
+    assert "studio.red_twinkle" not in d.config.looks and "studio" not in d.config.show_types
+    d.queue.put_nowait(("studio/set", "OFF"))
+    await d.step()
+    assert not d.studio.active and "angel" not in d.nodes.skip and d.scene_ends != ends
+
+
+async def test_studio_needs_a_scene(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path), dry_run=True)
+    d.handle("show_type", "disabled")
+    await d.studio.enter()
+    assert not d.studio.active and "show type" in d.studio.message

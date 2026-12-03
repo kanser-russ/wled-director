@@ -26,6 +26,7 @@ mqtt:
   #   wled_director/wildness        0..100. Home Assistant decides it, the director only applies it.
   #   wled_director/pull_config     reload the config now (it also reloads at every scene change)
   #   wled_director/calibrate/...   flood calibration (see settings.calibration, calibrate.py)
+  #   wled_director/studio/...      Studio mode (see settings.studio, studio.py)
   #
   # Outputs (retained), published when a scene is picked:
   #   status/show_type        key, same as today
@@ -40,6 +41,7 @@ mqtt:
   #   status/online           online / offline (last will)
   #   status/show_types       list of show types
   #   status/calibrate*, status/flood_lut(_info)   calibration mode state
+  #   status/studio*          Studio mode state (status/studio_info: JSON attributes)
   #   status/pick_show_timer, status/animate_timer   OLD HH:MM:SS durations, kept for
   #                           this season so existing HA timers keep working
   discovery: true          # Home Assistant discovery: one "WLED Director" device with sensors for the
@@ -79,6 +81,23 @@ settings:
     # flood_bri: 225       # starting flood brightness (default: its correct: bri)
     # colors: [red, orange, yellow, green, cyan, blue, purple, magenta, warm_white, white]
     #                      # test colours; default: every named colour in colors.yaml
+
+  ## Studio mode (studio.py): find looks that go together from Home Assistant.
+  ## Switch "Studio" holds the current scene (timers pause); pick looks per
+  ## zone, or design on the reference WLED in its own web UI and Mirror it
+  ## live onto zones; capture looks/colours/scenes into the side file below.
+  studio:
+    discovery: true        # announce the Studio entities (needs mqtt.discovery)
+    file: studio.yaml      # captures, in this folder, git-ignored; loads as studio.<name>
+    show_type: true        # saved scenes play as show type "studio". off = leave them out
+    reference: porch       # starting choices (HA's selects win while running)
+    # zone: trees
+    flood_slot: primary    # which colour of the reference a mirrored flood takes
+    timeout: 120           # minutes, then Studio ends by itself. off = never
+    transition: 5          # transition (tenths of a second) for Studio sends. off = the look's own
+    mirror_interval: 0.25  # seconds: at most one mirror send this often while dragging in WLED
+    mirror_bri: false      # true = mirrors copy the reference's master brightness too
+    # mirror_keys: [fx, pal, col, sx, ix, c1, c2, c3, o1, o2, o3, si]   # what a mirror/capture copies
 
 ## ---------------------------------------------------------------------
 ## Knobs: every source of chaos has one, and every knob has an "off".
