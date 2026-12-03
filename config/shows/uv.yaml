@@ -1,5 +1,6 @@
 ## shows/uv.yaml  -  OLD show type uv (in the old _config.yaml)
 name: UV
+description: Steady UV.
 
 defaults:
   zones:
@@ -9,6 +10,8 @@ defaults:
 
 scenes:
   solid_uv:
+    name: UV
+    description: Everything solid UV at reduced brightness.
     duration: 1200
     zones:
       eaves: { look: solid_uv, wled: { bri: 100 } }

@@ -1,5 +1,6 @@
 ## shows/fireworks.yaml  -  OLD shows/fireworks.yaml
 name: Fireworks
+description: Fireworks and starbursts in changing palettes.
 
 defaults:
   zones:
@@ -12,6 +13,8 @@ scenes:
   # $list<trees> (the trees' palette). NEW: both !pick fireworks_pals, which
   # returns the same remembered palette.
   1d_trees:
+    name: Fireworks
+    description: Fireworks on the trees and starbursts on the eaves, a new palette every 30 s.
     weight: 50
     zones:
       trees: { look: fireworks_1d }

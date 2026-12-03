@@ -85,7 +85,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - HA owns power/relays/reboots; `disabled` show type sends `on: false` once.
   Every scene start sends `on: true` (re-takes the nodes).
 - Node `disabled: true` is skipped entirely; unreachable nodes back off quietly.
-- Shows/scenes get optional `name`/`description`, published over MQTT.
+- Shows/scenes get optional `name`/`description`, published over MQTT. `status/show_name`
+  stays the scene key; the friendly name is the `scene_name` attribute (HA drops `name`).
 - MQTT timers become ISO timestamps (`status/scene_ends_at`, `status/next_animate_at`);
   old HH:MM:SS timer topics still published this season (`mqtt.legacy_timers`).
 - Flood topics stay under the base topic and retained, exactly like the old engine.
@@ -124,6 +125,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - Old flat names (`angel_*`, `hw_*`, `star_default`) were renamed into the groups with
   no aliases. `halloween.candle_flicker` now uses `halloween.orange` (240,150,0)
   instead of the top-level orange (255,170,0).
+- Every shipped scene has a best-guess `name`/`description` (Dec 2026), written from
+  the config, not from watching the lights.
 - The angel's `parts:` ranges are a guess from an old comment, so the new
   parts-based angel looks are weight 0 in `menus.yaml`; the old exact "i" presets are used.
 - Flood LUT blending: normalised RGB, inverse squared distance, `reach` 120

@@ -29,8 +29,9 @@ mqtt:
   #
   # Outputs (retained), published when a scene is picked:
   #   status/show_type        key, same as today
-  #   status/show_name        friendly name if set, else the key
-  #   status/show             JSON for Home Assistant: id, name, description, show type,
+  #   status/show_name        the scene key, same as today (friendly name is in status/show)
+  #   status/show             JSON for Home Assistant (attributes of the Scene sensor):
+  #                           id, scene_name, description, show_type, show_type_name,
   #                           scheme colours, each zone's look, ends_at
   #   status/scene_ends_at    ISO time, e.g. 2026-12-24T19:42:30-06:00
   #   status/next_animate_at  ISO time, or empty if the scene has no animate ticks

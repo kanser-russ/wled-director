@@ -1,5 +1,6 @@
 ## shows/warm_white.yaml  -  OLD show type warm_white (in the old _config.yaml)
 name: Warm white
+description: Steady warm white.
 
 defaults:
   zones:
@@ -9,6 +10,8 @@ defaults:
 
 scenes:
   solid_white:
+    name: Warm white
+    description: Everything solid warm white at reduced brightness.
     duration: 1200
     zones:
       eaves: { look: solid_warm_white, wled: { bri: 100 } }

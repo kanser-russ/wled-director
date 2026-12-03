@@ -107,7 +107,7 @@ forces that scene), `animate`, `duration_scale` (100 = normal; the old
 `show_duration` still works), `wildness` (0..100), `pull_config`.
 
 Outputs (retained) under `wled_director/status/`: `show_type`, `show_name`,
-`show` (JSON with colours, looks and `ends_at`), `scene_ends_at`,
+`show` (JSON: `scene_name`, `description`, colours, looks and `ends_at`; the Scene sensor's attributes), `scene_ends_at`,
 `next_animate_at` (ISO timestamps), `wildness`, `show_types`, `online`, plus the
 old `pick_show_timer` / `animate_timer` durations this season. With
 `mqtt.discovery: true` these appear in Home Assistant as sensors on a

@@ -196,9 +196,13 @@ class Director:
             self.pub("status/scene_ends_at", "")
             self.pub("status/next_animate_at", "")
             return
-        self.pub("status/show_name", s.name)
+        # state stays the scene key (as the old engine), so automations keep working;
+        # the friendly name is an attribute. HA drops a JSON attribute called
+        # "name", so it's published as scene_name too.
+        self.pub("status/show_name", s.key)
         self.pub("status/show", {
             "id": s.key,
+            "scene_name": s.name,
             "name": s.name,
             "description": s.description,
             "show_type": s.show_type_key,

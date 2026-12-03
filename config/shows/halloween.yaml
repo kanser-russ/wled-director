@@ -35,6 +35,8 @@ defaults:
 scenes:
 
   phased_hw_trio_sngl_red:
+    name: Plasma, Halloween colour and red
+    description: Eaves in purple, green or orange plasma, red plasma on the trees.
     weight: 50
     duration: 300
     global: { transition: 75 }    # applies to every zone in this scene
@@ -44,6 +46,8 @@ scenes:
       porch_floods: { col: red, bri: 128, chance: 25 }
 
   phased_hw_trio_sngl_tri:
+    name: Plasma, three Halloween colours
+    description: Eaves, trees and porch floods each in a different Halloween colour.
     weight: 30
     duration: 300
     global: { transition: 75 }
@@ -55,6 +59,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 25 }
 
   phased_hw_trio_sngl_tri_match:  # OLD weight was "te30" (a typo), read as 30
+    name: Plasma, floods match trees
+    description: Eaves and trees in different Halloween colours; the porch floods match the trees.
     weight: 30
     duration: 300
     global: { transition: 75 }
@@ -66,6 +72,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 128, chance: 25 }
 
   phased_hw_trio_dual_red:
+    name: Two-colour plasma, red trees
+    description: Two Halloween colours on the eaves, red plasma on the trees.
     weight: 30
     duration: 300
     global: { transition: 75 }
@@ -77,6 +85,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 33 }
 
   phased_hw_trio_dual_match_comp:
+    name: Two-colour plasma everywhere
+    description: The same two Halloween colours on eaves and trees; floods in the third.
     weight: 30
     duration: 300
     global: { transition: 75 }
@@ -90,6 +100,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 40 }
 
   phased_hw_trio_dual_comp:
+    name: Two-colour plasma, mixed
+    description: Eaves and trees share one Halloween colour and differ in the other.
     weight: 30
     duration: 300
     global: { transition: 75 }
@@ -105,6 +117,8 @@ scenes:
   # OLD group "all" included the angel host; the angel is dark at Halloween
   # (defaults above), so these light eaves + trees.
   colorful_hw_dual_all:
+    name: Halloween bulbs, two colours
+    description: Still bulbs in two Halloween colours on eaves and trees.
     weight: 50
     duration: 300
     zones:
@@ -115,6 +129,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 180, chance: 10 }
 
   colorful_hw_dual_split:
+    name: Halloween bulbs, split
+    description: Still bulbs in Halloween colours, a different pair on the trees.
     weight: 50
     duration: 300
     zones:
@@ -127,6 +143,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 200, chance: 10 }
 
   colorful_hw_trio_all:
+    name: Halloween bulbs, three colours
+    description: Still bulbs in purple, green and orange.
     weight: 50
     duration: 300
     zones:
@@ -140,6 +158,8 @@ scenes:
       porch_floods: { col: red, bri: 200, chance: 10 }
 
   solid_hw_all:
+    name: Solid Halloween colour
+    description: Eaves and trees in one Halloween colour, floods in another.
     weight: 30
     duration: 300
     zones:
@@ -148,6 +168,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 255, chance: 90 }
 
   solid_hw_split_trio:            # OLD weight was "test" (always picked); now a normal 50
+    name: Solid, three Halloween colours
+    description: Eaves, trees and floods each solid in a different Halloween colour.
     weight: 50
     duration: 300
     zones:
@@ -156,6 +178,8 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 225, chance: 100 }
 
   solid_hw_split_dual:
+    name: Solid, two Halloween colours
+    description: Eaves in one Halloween colour; trees and floods in another.
     weight: 50
     duration: 300
     zones:
