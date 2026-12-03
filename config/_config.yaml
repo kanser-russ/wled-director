@@ -97,6 +97,8 @@ settings:
     transition: 5          # transition (tenths of a second) for Studio sends. off = the look's own
     mirror_interval: 0.25  # seconds: at most one mirror send this often while dragging in WLED
     mirror_bri: false      # true = mirrors copy the reference's master brightness too
+    link_port: 8089        # http://<director host>:8089/ redirects to the reference's web UI,
+                           # for one static "Open reference" link in HA. off = no link server
     # mirror_keys: [fx, pal, col, sx, ix, c1, c2, c3, o1, o2, o3, si]   # what a mirror/capture copies
 
 ## ---------------------------------------------------------------------

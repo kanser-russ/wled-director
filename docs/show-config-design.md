@@ -266,7 +266,10 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
 - Studio switch: the current scene becomes the baseline and the scene and
   animate timers pause. Off (or `timeout`, 120 min) starts a fresh scene.
   Studio and flood calibration are exclusive (starting one ends the other).
-- Reference WLED select + Reference URL sensor (for a Markdown-card link).
+- Reference WLED select + Reference URL sensor. Open reference (Russ: no
+  per-node rows, must stay dynamic): the director serves a tiny redirect on
+  `settings.studio.link_port` (8089, off): any request gets a 302 to the
+  current reference's web UI, so HA needs one static weblink row.
   The reference node is left alone entirely while Studio is on (no scene
   sends, no retries), so it can be edited in its own UI.
 - Reference look select + Next reference look button (Russ 2026-12-03, so

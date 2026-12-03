@@ -481,6 +481,7 @@ class Director:
             self.mqtt.start()
             # Give the retained show_type/wildness a moment to arrive before the first scene.
             await asyncio.sleep(2.0)
+        await self.studio.start_link_server()
         try:
             while True:
                 await self.step()

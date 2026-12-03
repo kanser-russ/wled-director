@@ -104,6 +104,7 @@ class Studio:
         self.last_capture: dict | None = None
         self.dirty = False
         self._ws_task: asyncio.Task | None = None
+        self._link_server = None
         self._push_task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
         self._ws_warned = False
@@ -367,6 +368,41 @@ class Studio:
         self._manual(zone)
         self.picks[zone] = Pick("flood", state={"col": list(rgb[:3]), "bri": int(bri)}, label="colour")
         self._touch(zone)
+
+    # ---- "Open reference" link ------------------------------------------------------
+    async def start_link_server(self) -> None:
+        """A tiny HTTP redirect (settings.studio.link_port, off = none): any
+        request answers 302 to the reference node's web UI, so one static
+        link in Home Assistant always opens whichever node is the reference."""
+        port = self.cfg.get("link_port", 8089)
+        if port in (None, False, "off", 0):
+            return
+        try:
+            self._link_server = await asyncio.start_server(self._link, host=None, port=int(port))
+        except OSError as e:
+            self.d.log.error(f"studio: reference link port {port} unavailable: {e!r}")
+            return
+        self.d.log.info(f"studio: reference link on port {port} (redirects to the reference's web UI)")
+
+    async def _link(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
+            self.selections()
+            node = self.d.config.nodes.get(self.reference or "")
+            if node is not None:
+                head = f"HTTP/1.1 302 Found\r\nLocation: {node.host}/\r\nCache-Control: no-store\r\n"
+                body = f"Opening {node.name}: {node.host}/"
+            else:
+                head = "HTTP/1.1 503 Service Unavailable\r\n"
+                body = "No reference WLED selected"
+            data = body.encode()
+            writer.write((head + f"Content-Type: text/plain\r\nContent-Length: {len(data)}\r\n"
+                          "Connection: close\r\n\r\n").encode() + data)
+            await writer.drain()
+        except (asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, OSError):
+            pass
+        finally:
+            writer.close()
 
     # ---- reference look ------------------------------------------------------------
     def ref_looks(self) -> list[str]:

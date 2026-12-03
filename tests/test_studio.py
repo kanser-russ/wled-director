@@ -211,3 +211,16 @@ async def test_studio_needs_a_scene(tmp_path):
     d.handle("show_type", "disabled")
     await d.studio.enter()
     assert not d.studio.active and "show type" in d.studio.message
+
+
+async def test_reference_link_redirects(tmp_path):
+    import asyncio
+    (tmp_path / "_config.yaml").write_text(MINI.replace("settings: {", "settings: { studio: { link_port: 18089, reference: mat },"))
+    d = Director(str(tmp_path), dry_run=True)
+    await d.studio.start_link_server()
+    r, w = await asyncio.open_connection("127.0.0.1", 18089)
+    w.write(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+    got = (await r.read()).decode()
+    w.close()
+    d.studio._link_server.close()
+    assert got.startswith("HTTP/1.1 302") and "Location: http://mat.local/" in got
