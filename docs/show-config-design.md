@@ -210,7 +210,7 @@ maths (`flood_lut.py`):
 
 Calibration mode (`calibrate.py`) runs entirely through the director's own
 MQTT topics announced by discovery, so HA needs no helpers or automations:
-switch "Calibrate floods", selects for flood / reference node / test colour,
+switch "Calibrate floods", selects "Calibration reference flood" / "Calibration reference WLED" / test colour,
 button "Next test colour", lights "Calibration pixel" (reference node,
 Solid) and "Calibration flood light" (raw flood, no LUT), buttons "Capture
 LUT pair" and "Delete nearest LUT pair", sensor "Flood LUT pairs".

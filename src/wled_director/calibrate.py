@@ -5,8 +5,8 @@ Everything goes through the director's own MQTT topics, announced to Home
 Assistant by discovery (mqtt.py announce_calibration):
 
   wled_director/calibrate/set          ON / OFF       switch "Calibrate floods"
-  wled_director/calibrate/flood        flood name     select "Calibration flood"
-  wled_director/calibrate/node         node name      select "Reference node"
+  wled_director/calibrate/flood        flood name     select "Calibration reference flood"
+  wled_director/calibrate/node         node name      select "Calibration reference WLED"
   wled_director/calibrate/color        colour name    select "Test colour" (or "custom")
   wled_director/calibrate/next         any            button "Next test colour"
   wled_director/calibrate/pixel_light  HA JSON light  light "Calibration pixel"

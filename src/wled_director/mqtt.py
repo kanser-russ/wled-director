@@ -133,10 +133,10 @@ class DirectorMqtt:
 
         ent("switch", "calibrate", {"name": "Calibrate floods", "icon": "mdi:tune-variant",
                                     "command_topic": f"{b}/calibrate/set", "state_topic": f"{b}/status/calibrate"})
-        ent("select", "calibrate_flood", {"name": "Calibration flood", "icon": "mdi:spotlight-beam",
+        ent("select", "calibrate_flood", {"name": "Calibration reference flood", "icon": "mdi:spotlight-beam",
                                           "options": floods, "command_topic": f"{b}/calibrate/flood",
                                           "state_topic": f"{b}/status/calibrate_flood"})
-        ent("select", "calibrate_node", {"name": "Calibration reference node", "icon": "mdi:led-strip-variant",
+        ent("select", "calibrate_node", {"name": "Calibration reference WLED", "icon": "mdi:led-strip-variant",
                                          "options": nodes, "command_topic": f"{b}/calibrate/node",
                                          "state_topic": f"{b}/status/calibrate_node"})
         ent("select", "calibrate_color", {"name": "Calibration test colour", "icon": "mdi:palette",
