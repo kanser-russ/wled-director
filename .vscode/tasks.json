@@ -1,0 +1,13 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Restart wled-director service",
+            "type": "shell",
+            "command": "sudo systemctl restart wled-director && systemctl status wled-director --no-pager -n 5",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "focus": true, "panel": "shared", "clear": true },
+            "problemMatcher": []
+        }
+    ]
+}
