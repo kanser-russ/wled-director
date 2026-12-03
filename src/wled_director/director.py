@@ -59,8 +59,9 @@ class Director:
         self.scene_ends: datetime | None = None
         self.next_animate: datetime | None = None
         self.force_scene: str | None = None
-        self.wildness: float | None = None
+        self.wildness: float | None = self._default_wildness()
         self.duration_scale = 1.0
+        self.announced_types: list[str] | None = None  # show types in the HA select
         self.off_sent = False
         self.flood_repeats = 0
         self.flood_next: float | None = None
@@ -86,6 +87,17 @@ class Director:
         self.config = cfg
         self.nodes.set_config(cfg)
         return True
+
+    def _default_wildness(self) -> float | None:
+        """settings.default_wildness: used until HA sends one. Blank = none (plain bands)."""
+        v = self.config.setting("default_wildness")
+        if v is None or v == "":
+            return None
+        try:
+            return max(0.0, min(100.0, float(v)))
+        except (TypeError, ValueError):
+            self.log.error(f"default_wildness {v!r} isn't a number 0..100; ignoring it")
+            return None
 
     def show_types(self) -> list[str]:
         return list(self.config.show_types) + [DISABLED]
@@ -129,9 +141,10 @@ class Director:
                 return
             self.duration_scale = max(0.05, v / 100.0)
             self.log.info(f"duration scale {self.duration_scale:g}")
+            self.pub("status/duration_scale", round(self.duration_scale * 100, 1))
         elif topic == "wildness":
             if payload == "":
-                self.wildness = None
+                self.wildness = self._default_wildness()
             else:
                 try:
                     self.wildness = max(0.0, min(100.0, float(payload)))
@@ -142,7 +155,7 @@ class Director:
             self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
         elif topic == "pull_config":
             self.reload()
-            self.pub("status/show_types", self.show_types())
+            self.publish_show_types()
         return []
 
     def pub(self, topic: str, data: Any) -> None:
@@ -152,15 +165,27 @@ class Director:
     def publish_all(self) -> None:
         if self.mqtt is None:
             return
+        self.announced_types = None
+        self.publish_show_types()
         if self.config.mqtt.get("discovery", True):
-            self.mqtt.announce()
             if (self.config.setting("calibration") or {}).get("discovery", True):
                 self.mqtt.announce_calibration(self.cal.floods(), self.cal.nodes(),
                                                list(self.cal.colors()) + ["custom"])
-        self.pub("status/show_types", self.show_types())
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
+        self.pub("status/duration_scale", round(self.duration_scale * 100, 1))
         self.publish_scene()
         self.cal.publish()
+
+    def publish_show_types(self) -> None:
+        """status/show_types, and (re)announce discovery when the list changed,
+        so the HA Show type select always offers the configured show types."""
+        if self.mqtt is None:
+            return
+        types = self.show_types()
+        self.pub("status/show_types", types)
+        if types != self.announced_types and self.config.mqtt.get("discovery", True):
+            self.mqtt.announce(types)
+            self.announced_types = types
 
     def publish_scene(self) -> None:
         self.pub("status/show_type", self.show_type)
@@ -221,6 +246,8 @@ class Director:
 
     async def start_scene(self) -> None:
         self.reload()
+        if self.announced_types is not None and self.show_types() != self.announced_types:
+            self.publish_show_types()  # a show type was added/removed in the config
         now = datetime.now()
         if self.show_type == DISABLED:
             self.scene = None

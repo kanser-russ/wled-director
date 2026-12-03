@@ -65,7 +65,7 @@ Phases:
 | `calibrate.py` | flood calibration mode driven from HA (calibrate/* topics): hold reference node Solid, raw flood, capture pairs, step through saved pairs |
 | `catalog.py` | per-node effect/palette catalog; built-in lists when a node can't be asked |
 | `wled.py` | async httpx client: send all at once, `v: true` check, quick retries then backoff, latest state wins, `hold()` a node for calibration |
-| `mqtt.py` | paho thread -> asyncio queue; status publishing; HA discovery |
+| `mqtt.py` | paho thread -> asyncio queue; status publishing; HA discovery (`discover()` helper shared by all entities) |
 | `director.py` | asyncio main loop: timers, show type, wildness, scene start/animate/off |
 | `dryrun.py` | `dry-run` and `check` commands |
 
@@ -89,6 +89,16 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - MQTT timers become ISO timestamps (`status/scene_ends_at`, `status/next_animate_at`);
   old HH:MM:SS timer topics still published this season (`mqtt.legacy_timers`).
 - Flood topics stay under the base topic and retained, exactly like the old engine.
+- HA discovery (Dec 2026): every entity on one "WLED Director" device via
+  `DirectorMqtt.discover()`; unique_id `wled_director_<key>` never changes,
+  `default_entity_id` (not the deprecated `object_id`), origin + sw_version.
+  Controls reuse the old input topics: Show type select (options re-announced
+  when the show types change), Wildness 0-100 and Duration scale % numbers
+  (retained, state from `status/wildness` / `status/duration_scale`), buttons
+  Next scene / Animate now / Reload config (never retained), Director online
+  binary sensor. The old read-only Wildness sensor is removed. Russ deleted his
+  hand-written YAML sensors (same unique_ids as discovery's show_type/show_name).
+  `settings.default_wildness` (blank = none) is used until HA sends a value.
 - Nested groups (looks, menus, lists, colors): dotted full names, short names
   resolve own group > up > top, show type `group:` for scenes, max 3 deep,
   errors on unknown names. Groups: `christmas.angel`, `christmas.tree`, `halloween`.

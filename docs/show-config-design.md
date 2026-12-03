@@ -162,7 +162,16 @@ Outputs (retained): `status/show_type`, `status/show_name` (friendly name or
 key), `status/show` (JSON: id, name, description, show type, colours, looks,
 ends_at), `status/scene_ends_at` and `status/next_animate_at` (ISO 8601
 with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`,
-`status/show_types`. Optional Home Assistant MQTT discovery for the sensors.
+`status/show_types`, `status/duration_scale` (%), `status/online` (last will).
+
+Home Assistant discovery (`mqtt.discovery`, on by default): one "WLED
+Director" device. Sensors: Show type, Scene (attributes from `status/show`),
+Scene ends, Next animate, Director online. Controls on the same input topics
+an HA automation would use: Show type select, Wildness slider 0-100, Duration
+scale % (both retained so the director gets them back at startup), and
+buttons Next scene, Animate now, Reload config (not retained). Plus the flood
+calibration entities. unique_ids are `wled_director_<key>` and never change.
+`settings.default_wildness` (blank = none) applies until HA sends a value.
 
 ## Hardware (Russ's house)
 

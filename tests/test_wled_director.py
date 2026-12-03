@@ -78,7 +78,7 @@ async def test_director_scene_cycle_and_mqtt_status(router, tmp_path, monkeypatc
         def publish(self, topic, data, retain=True, absolute=False):
             published[topic] = data
 
-        def announce(self):
+        def announce(self, show_types):
             published["announced"] = True
 
     d.mqtt = FakeMqtt()
@@ -109,3 +109,74 @@ async def test_director_scene_cycle_and_mqtt_status(router, tmp_path, monkeypatc
 
 def test_hms():
     assert hms(3725.25) == "01:02:05.2"
+
+
+def test_discovery_entities():
+    """HA discovery: one device, stable unique_ids, controls on the old input topics."""
+    from wled_director.mqtt import DirectorMqtt
+
+    sent = {}
+
+    class Client:
+        def publish(self, topic, payload, retain=False):
+            sent[topic] = (payload, retain)
+
+    m = DirectorMqtt.__new__(DirectorMqtt)
+    m.base, m.publish_enabled, m.client = "wled_director", True, Client()
+    m.announce(["xmas", "halloween", "disabled"])
+    import json as _json
+
+    def cfg(component, key):
+        payload, retain = sent[f"homeassistant/{component}/wled_director/{key}/config"]
+        assert retain
+        return _json.loads(payload)
+
+    # unique_ids that HA already has in its registry must never change
+    for comp, key in (("sensor", "show_type"), ("sensor", "show_name"),
+                      ("sensor", "scene_ends_at"), ("sensor", "next_animate_at")):
+        c = cfg(comp, key)
+        assert c["unique_id"] == f"wled_director_{key}" and "object_id" not in c
+        assert c["device"]["identifiers"] == ["wled_director"]
+    assert sent["homeassistant/sensor/wled_director/wildness/config"] == ("", True)  # removed
+    sel = cfg("select", "show_type")
+    assert sel["command_topic"] == "wled_director/show_type" and sel["retain"] is True
+    assert sel["options"] == ["xmas", "halloween", "disabled"]
+    assert sel["state_topic"] == "wled_director/status/show_type"
+    w = cfg("number", "wildness")
+    assert w["command_topic"] == "wled_director/wildness" and (w["min"], w["max"]) == (0, 100)
+    d = cfg("number", "duration_scale")
+    assert d["command_topic"] == "wled_director/duration_scale"
+    for key in ("pick_show", "animate", "pull_config"):
+        b = cfg("button", key)
+        assert b["command_topic"] == f"wled_director/{key}" and b["retain"] is False
+    on = cfg("binary_sensor", "online")
+    assert "availability_topic" not in on and on["payload_off"] == "offline"
+
+
+async def test_show_types_reannounced(tmp_path):
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI + "\n")
+    d = Director(str(tmp_path))
+    announced = []
+    published = {}
+
+    class FakeMqtt:
+        def publish(self, topic, data, retain=True, absolute=False):
+            published[topic] = data
+
+        def announce(self, show_types):
+            announced.append(list(show_types))
+
+        def announce_calibration(self, *a):
+            pass
+
+    d.mqtt = FakeMqtt()
+    d.publish_all()
+    assert len(announced) == 1 and published["status/duration_scale"] == 100
+    d.handle("pull_config", "")
+    assert len(announced) == 1          # same show types: no re-announce
+    d.announced_types = ["old"]
+    d.handle("pull_config", "")
+    assert len(announced) == 2
+    d.handle("duration_scale", "50")
+    assert published["status/duration_scale"] == 50

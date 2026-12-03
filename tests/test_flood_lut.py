@@ -109,7 +109,7 @@ async def test_calibration_flow(router, tmp_path):  # noqa: F811
         def publish(self, topic, data, retain=True, absolute=False):
             published.setdefault(topic, []).append(data)
 
-        def announce(self):
+        def announce(self, show_types):
             pass
 
         def announce_calibration(self, *a):

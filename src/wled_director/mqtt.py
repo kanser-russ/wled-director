@@ -14,6 +14,11 @@ from typing import Any
 
 from paho.mqtt import client as mqtt_client
 
+from . import __version__
+
+ORIGIN = {"name": "wled-director", "sw_version": __version__,
+          "support_url": "https://github.com/kanser-russ/wled-director"}
+
 INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "pull_config")
 
 
@@ -93,43 +98,82 @@ class DirectorMqtt:
             payload = json.dumps(data)
         self.client.publish(topic if absolute else f"{self.base}/{topic}", payload, retain=retain)
 
-    def announce(self) -> None:
-        """Home Assistant MQTT discovery for the status topics."""
-        device = {"identifiers": ["wled_director"], "name": "WLED Director", "manufacturer": "wled-director"}
-        avail = {"availability_topic": f"{self.base}/status/online"}
-        sensors = {
-            "show_type": {"name": "Show type", "icon": "mdi:string-lights"},
-            "show_name": {"name": "Scene", "icon": "mdi:palette"},
-            "scene_ends_at": {"name": "Scene ends", "device_class": "timestamp",
-                              "value_template": "{{ value if value else 'None' }}"},
-            "next_animate_at": {"name": "Next animate", "device_class": "timestamp",
-                                "value_template": "{{ value if value else 'None' }}"},
-            "wildness": {"name": "Wildness", "icon": "mdi:weather-windy",
-                         "value_template": "{{ value if value else 'None' }}"},
+    # Home Assistant discovery ------------------------------------------------
+    # Every entity sits on one "WLED Director" device. unique_ids are
+    # wled_director_<key> and must never change (HA keys its registry on them;
+    # Russ's old hand-written YAML sensors used the same ids for show_type and
+    # show_name, so discovery took those entries over).
+    def _device(self) -> dict:
+        return {"identifiers": ["wled_director"], "name": "WLED Director",
+                "manufacturer": "wled-director", "sw_version": __version__}
+
+    def discover(self, component: str, key: str, cfg: dict, available: bool = True) -> None:
+        """Publish (retained) one HA discovery config. cfg=None removes the entity."""
+        topic = f"homeassistant/{component}/wled_director/{key}/config"
+        if cfg is None:
+            self.publish(topic, "", absolute=True)
+            return
+        full = {
+            "unique_id": f"wled_director_{key}",
+            "default_entity_id": f"{component}.wled_director_{key}",
+            "device": self._device(),
+            "origin": ORIGIN,
         }
-        for key, extra in sensors.items():
-            cfg = {
-                "unique_id": f"wled_director_{key}",
-                "object_id": f"wled_director_{key}",
-                "state_topic": f"{self.base}/status/{key}",
-                "device": device,
-                **avail,
-                **extra,
-            }
-            if key == "show_name":
-                cfg["json_attributes_topic"] = f"{self.base}/status/show"
-            self.publish(f"homeassistant/sensor/wled_director/{key}/config", cfg, absolute=True)
+        if available:
+            full["availability_topic"] = f"{self.base}/status/online"
+        full.update(cfg)
+        self.publish(topic, full, absolute=True)
+
+    def announce(self, show_types: list[str]) -> None:
+        """Discovery for the status topics and the HA controls (inputs)."""
+        b = self.base
+        stamp = {"device_class": "timestamp", "value_template": "{{ value if value else 'None' }}"}
+        self.discover("sensor", "show_type", {"name": "Show type", "icon": "mdi:string-lights",
+                                              "state_topic": f"{b}/status/show_type"})
+        self.discover("sensor", "show_name", {"name": "Scene", "icon": "mdi:palette",
+                                              "state_topic": f"{b}/status/show_name",
+                                              "json_attributes_topic": f"{b}/status/show"})
+        self.discover("sensor", "scene_ends_at", {"name": "Scene ends", "state_topic": f"{b}/status/scene_ends_at", **stamp})
+        self.discover("sensor", "next_animate_at", {"name": "Next animate",
+                                                    "state_topic": f"{b}/status/next_animate_at", **stamp})
+        # Wildness used to be a read-only sensor; it is a number (slider) now.
+        self.discover("sensor", "wildness", None)
+        self.discover("binary_sensor", "online", {
+            "name": "Director online", "device_class": "connectivity", "entity_category": "diagnostic",
+            "state_topic": f"{b}/status/online", "payload_on": "online", "payload_off": "offline",
+        }, available=False)
+        # Controls. Selects and numbers publish retained (like a retained input
+        # from an HA automation) so the director gets them back at startup;
+        # buttons are never retained, so a restart doesn't press them.
+        self.discover("select", "show_type", {
+            "name": "Show type", "icon": "mdi:string-lights", "options": list(show_types),
+            "command_topic": f"{b}/show_type", "state_topic": f"{b}/status/show_type",
+            "retain": True, "qos": 1,
+        })
+        self.discover("number", "wildness", {
+            "name": "Wildness", "icon": "mdi:weather-windy", "min": 0, "max": 100, "step": 1,
+            "mode": "slider", "command_topic": f"{b}/wildness", "state_topic": f"{b}/status/wildness",
+            "value_template": "{{ value if value else 'None' }}", "retain": True, "qos": 1,
+        })
+        self.discover("number", "duration_scale", {
+            "name": "Duration scale", "icon": "mdi:timer-cog-outline", "min": 5, "max": 400, "step": 5,
+            "unit_of_measurement": "%", "mode": "box",
+            "command_topic": f"{b}/duration_scale", "state_topic": f"{b}/status/duration_scale",
+            "retain": True, "qos": 1,
+        })
+        for key, name, icon in (("pick_show", "Next scene", "mdi:skip-next"),
+                                ("animate", "Animate now", "mdi:animation-play"),
+                                ("pull_config", "Reload config", "mdi:reload")):
+            self.discover("button", key, {"name": name, "icon": icon, "command_topic": f"{b}/{key}",
+                                          "retain": False, "qos": 1})
 
     def announce_calibration(self, floods: list[str], nodes: list[str], colors: list[str]) -> None:
         """Home Assistant discovery for flood calibration mode (calibrate.py).
         Config-category entities on the WLED Director device."""
-        device = {"identifiers": ["wled_director"], "name": "WLED Director", "manufacturer": "wled-director"}
         b = self.base
-        common = {"device": device, "availability_topic": f"{b}/status/online", "entity_category": "config"}
 
         def ent(component: str, key: str, cfg: dict) -> None:
-            cfg = {"unique_id": f"wled_director_{key}", "object_id": f"wled_director_{key}", **common, **cfg}
-            self.publish(f"homeassistant/{component}/wled_director/{key}/config", cfg, absolute=True)
+            self.discover(component, key, {"entity_category": "config", **cfg})
 
         ent("switch", "calibrate", {"name": "Calibrate floods", "icon": "mdi:tune-variant",
                                     "command_topic": f"{b}/calibrate/set", "state_topic": f"{b}/status/calibrate"})

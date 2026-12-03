@@ -34,18 +34,24 @@ mqtt:
   #                           scheme colours, each zone's look, ends_at
   #   status/scene_ends_at    ISO time, e.g. 2026-12-24T19:42:30-06:00
   #   status/next_animate_at  ISO time, or empty if the scene has no animate ticks
-  #   status/wildness         the wildness value in use (empty = none received yet)
+  #   status/wildness         the wildness value in use (empty = none, plain bands)
+  #   status/duration_scale   the duration scale in use, in % (100 = normal)
+  #   status/online           online / offline (last will)
   #   status/show_types       list of show types
   #   status/calibrate*, status/flood_lut(_info)   calibration mode state
   #   status/pick_show_timer, status/animate_timer   OLD HH:MM:SS durations, kept for
   #                           this season so existing HA timers keep working
-  discovery: true          # announce the status topics as Home Assistant sensors
+  discovery: true          # Home Assistant discovery: one "WLED Director" device with sensors for the
+                           # status topics, a Show type select, Wildness and Duration scale numbers,
+                           # Next scene / Animate now / Reload config buttons, Director online.
+                           # The controls send to the same input topics as above (select/numbers retained).
   legacy_timers: true      # keep publishing the old timer topics; set false once HA uses the timestamps
 
 settings:
   wled_retry: { count: 5, seconds: 10 }   # resend to a node that failed, this many times
   flood_retry: { count: 1, seconds: 1 }   # BLE floods sometimes miss a command, so resend
   default_show_type: xmas
+  default_wildness:                       # 0..100 until HA sends one; blank = none (plain bands)
   default_duration: 150                   # seconds, for scenes without duration:
   http_timeout: 3                         # seconds per WLED request
   sync_timebase: true                     # send the same tb to every node at scene start
