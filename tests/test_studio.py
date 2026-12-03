@@ -298,3 +298,21 @@ def test_studio_look_list_follows_zone(tmp_path):
     assert "busy" in d.studio.look_options()
     d.studio.zone = "tree2d"
     assert "spiral" in d.studio.look_options()
+
+
+async def test_studio_override_reaches_copy_tags(tmp_path):
+    # the angel's look !copy-s the trees' effect into its Wings segment
+    text = MINI.replace("""          trees: { look: plain, wled: { seg: [{ col: [!pick secondary] }] } }""",
+                        """          trees: { look: plain, wled: { seg: [{ col: [!pick secondary] }] } }
+          angel: { look: wings }""")
+    (tmp_path / "_config.yaml").write_text(text)
+    d = Director(str(tmp_path), dry_run=True)
+    d.handle("pick_show", "basic")
+    await d.step()
+    d.queue.put_nowait(("studio/set", "ON"))
+    d.queue.put_nowait(("studio/zone", "trees"))
+    d.queue.put_nowait(("studio/look", "busy"))
+    await d.step()
+    angel = [ts for ts in d.studio.view().targets if ts.zone == "angel"][0]
+    wings = [s for s in angel.state["seg"] if s.get("n") == "Wings"][0]
+    assert wings["fx"] == "Rolling Balls"

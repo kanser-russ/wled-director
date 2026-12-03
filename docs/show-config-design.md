@@ -324,7 +324,9 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   reference (Flood color slot select, default Primary). Mirror off freezes
   the zone at the last mirrored state, so zones can be built one after the
   other. A manual pick on a mirrored zone turns its mirror off.
-- Zones that `copy:` an overridden zone (aux copies eaves) follow it.
+- Zones that copy an overridden zone follow it: `copy:` on the zone (aux
+  copies eaves) and `!copy` inside the look (the angel's match_trees /
+  match_wings take the trees' effect into a segment), live while mirroring.
 - Clear all: mirrors off, picks dropped, every zone back to the baseline;
   Studio stays on.
 - Captures (Name text + buttons) go to `config/studio.yaml` (git-ignored,

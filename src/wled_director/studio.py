@@ -57,7 +57,7 @@ from .calibrate import light_state, parse_light
 from .colors import to_rgb
 from .config import LOOK_META
 from .frozen import FrozenDict, freeze, thaw
-from .scene import ZonePlan, TargetState
+from .scene import TargetState, ZonePlan, _find_copy_zones
 from .tags import Tag
 
 if TYPE_CHECKING:
@@ -641,12 +641,20 @@ class Studio:
                         zone_states[zone] = ts.state
                 warnings += self._check_2d(zone, o, tss)
                 new.extend(tss)
-            # baseline zones that copy an overridden zone follow it
+            # baseline zones that copy an overridden zone follow it: copy: on
+            # the zone, or !copy inside its look (the angel's match_trees)
             kept = []
+            deps: dict[str, set] = {}
             for ts in scene.targets:
                 if ts.zone in overrides:
                     continue
-                if ts.plan.copy and ts.plan.copy in overrides:
+                if ts.zone not in deps:
+                    d = _find_copy_zones(ts.plan.look, set())
+                    _find_copy_zones(ts.plan.entry, d)
+                    if ts.plan.copy:
+                        d.add(ts.plan.copy)
+                    deps[ts.zone] = d
+                if deps[ts.zone] & set(overrides):
                     ts = replace(ts, state={}, fallbacks=[])
                     scene._resolve_target(ts, first=False)
                 kept.append(ts)
