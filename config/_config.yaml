@@ -23,7 +23,10 @@ mqtt:
   #   wled_director/pick_show       next scene now; a scene key as payload forces that scene
   #   wled_director/animate         animate tick now
   #   wled_director/duration_scale  stretch all timers, 100 = normal (OLD show_duration still works)
-  #   wled_director/wildness        0..100. Home Assistant decides it, the director only applies it.
+  #   wled_director/wildness        0..100, how busy. Gates which scenes and looks get picked (100 = no gating).
+  #   wled_director/drift           0..100, how far random bands wander (0 = nominal, 100 = whole band).
+  #                                 Empty = settings.default_drift, blank there = follows wildness.
+  #                                 Home Assistant decides both, the director only applies them.
   #   wled_director/pull_config     reload the config now (it also reloads at every scene change)
   #   wled_director/calibrate/...   flood calibration (see settings.calibration, calibrate.py)
   #   wled_director/studio/...      Studio mode (see settings.studio, studio.py)
@@ -36,7 +39,8 @@ mqtt:
   #                           scheme colours, each zone's look, ends_at
   #   status/scene_ends_at    ISO time, e.g. 2026-12-24T19:42:30-06:00
   #   status/next_animate_at  ISO time, or empty if the scene has no animate ticks
-  #   status/wildness         the wildness value in use (empty = none, plain bands)
+  #   status/wildness         the wildness value in use (empty = none, nothing gated)
+  #   status/drift            the drift value set (empty = following wildness)
   #   status/duration_scale   the duration scale in use, in % (100 = normal)
   #   status/online           online / offline (last will)
   #   status/show_types       list of show types
@@ -54,7 +58,8 @@ settings:
   wled_retry: { count: 5, seconds: 10 }   # resend to a node that failed, this many times
   flood_retry: { count: 1, seconds: 1 }   # BLE floods sometimes miss a command, so resend
   default_show_type: xmas
-  default_wildness:                       # 0..100 until HA sends one; blank = none (plain bands)
+  default_wildness:                       # 0..100 until HA sends one; blank = none (nothing gated)
+  default_drift:                          # 0..100 until HA sends one; blank = follow wildness (the old one-dial behaviour)
   default_duration: 150                   # seconds, for scenes without duration:
   http_timeout: 3                         # seconds per WLED request
   sync_timebase: true                     # send the same tb to every node at scene start
@@ -110,13 +115,13 @@ settings:
 ## ---------------------------------------------------------------------
 knobs:
   freedom: 1.0          # 0 = every !rand plays its nominal exactly
-  wild_keys: [sx]       # keys wildness may touch by default (opt-in). [] = none
+  wild_keys: [sx]       # keys drift may touch by default (opt-in). [] = none
   rules: on             # compatibility rules below; off = ignore them
   cooldown: 3           # recently played scenes/looks are penalised for ~3 picks. 0 = off
   hue_memory: 40        # a new random primary stays 40 deg away from recent ones. 0 = off
   matrix_2d: 30         # % chance the pixel tree swaps in a matching 2D look. 0 = never
   animate: on           # off = no animate ticks anywhere
-  # max_busyness: 60    # optional ceiling on look busyness, whatever wildness says
+  # max_busyness: 60    # optional ceiling on scene and look busyness, whatever wildness says
 
 ## Compatibility rules, used when a zone picks from a menu (an explicitly named
 ## look is never filtered).

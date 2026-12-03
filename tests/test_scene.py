@@ -109,3 +109,21 @@ def test_unknown_scene(cfg):
 def test_pick_scene_respects_weights(cfg):
     keys = {pick_scene(cfg, "xmas", random.Random(i)) for i in range(50)}
     assert keys <= set(cfg.scenes("xmas"))
+
+
+def test_scene_wildness_gates_scene_picks():
+    import textwrap
+    from wled_director.config import Config
+    from wled_director.scene import pick_scene, scene_wildness
+    from wled_director.tags import load_string
+    from .conftest import MINI
+    text = MINI.replace("      basic:\n", "      calm:\n        zones: { eaves: { look: plain } }\n"
+                        "      frantic:\n        wildness: 90\n        zones: { eaves: { look: busy } }\n"
+                        "      basic:\n")
+    cfg = Config(load_string(textwrap.dedent(text)), "t")
+    assert scene_wildness(cfg, "xmas", "calm") == 0
+    assert scene_wildness(cfg, "xmas", "frantic") == 90          # manual rating wins
+    picks = {pick_scene(cfg, "xmas", random.Random(i), wildness=10) for i in range(60)}
+    assert "frantic" not in picks and "calm" in picks
+    picks = {pick_scene(cfg, "xmas", random.Random(i), wildness=100) for i in range(60)}
+    assert "frantic" in picks                                     # 100 = un-gated

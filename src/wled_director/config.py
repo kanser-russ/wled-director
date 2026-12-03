@@ -30,7 +30,7 @@ ENTRY_META = {
 # Director-only keys on a scene.
 SCENE_META = {
     "name", "description", "weight", "duration", "scheme", "zones", "animate", "global",
-    "knobs", "fixed", "rules",
+    "knobs", "fixed", "rules", "wildness",
 }
 NODE_KINDS = ("string", "strip", "matrix")
 

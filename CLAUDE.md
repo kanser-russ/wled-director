@@ -59,7 +59,7 @@ Phases:
 | `resolve.py` | `Context`, `PickMemory` (slots, dependents, reroll), `resolve()` |
 | `colors.py` | names/hex to RGB, hue maths, hue specs for schemes and `!hue` |
 | `picker.py` | weighted choice, Cooldown |
-| `scene.py` | `Scene`: zone order, look choice (rules, wildness cap, companions, follow, matrix_2d), layers, animate ticks |
+| `scene.py` | `Scene`: zone order, look choice (rules, wildness cap, companions, follow, matrix_2d), `scene_wildness`, `pick_scene` (wildness gate), layers, animate ticks |
 | `payload.py` | target states -> per-node WLED JSON (ids per node catalog, fallbacks, geometry, parts, spans) and flood JSON (through the flood's LUT) |
 | `flood_lut.py` | flood colour LUT: normalise, blend nearby pairs, add/replace/delete pairs, `config/flood_lut.yaml` load/save |
 | `studio.py` | Studio mode driven from HA (studio/* topics): hold the scene, per-zone look picks, mirror a reference node via its /ws websocket, captures |
@@ -79,8 +79,14 @@ checks the real `config/`). Run `wled-director check` after any config change.
 
 - Layer order: defaults > copy > look > on_strip/on_matrix > scene global > zones.yaml wled > zone entry wled > animate.
 - `!rand` main form is nominal~band; `[min, max]` still accepted.
-- Wildness: opt-in per key, spread + lean, lean follows wildness, HA decides,
-  director has no clock logic, plain bands until a value arrives.
+- Wildness and Drift are two live dials (Russ 2026-12-03), HA decides both, the
+  director has no clock logic. Wildness = busyness only: gates scene picks
+  (scene `wildness:` rating, else busiest zone's average look busyness) and menu
+  look picks (well above the dial skipped, just above half weight; 100 = un-gated).
+  Drift = how far opted-in (`wild_keys`) `!rand` bands wander: spread band x 0..1
+  plus lean; 0 = nominal, 100 = whole band. Drift unset (blank `default_drift`,
+  no HA value) follows wildness, so the old single-dial behaviour carries on.
+  No value at all = plain bands, nothing gated.
 - Pick memory: one PickMemory per scene passed via ctx, RAM only.
 - Fallback chain for missing effects: look > node > show type defaults > Solid in scene colours.
 - No WLED UDP sync; send all at once with a shared `tb` (0) at scene start.
@@ -97,11 +103,11 @@ checks the real `config/`). Run `wled-director check` after any config change.
   `default_entity_id` (not the deprecated `object_id`), origin + sw_version.
   Controls reuse the old input topics: Show type select (options re-announced
   when the show types change), Wildness 0-100 and Duration scale % numbers
-  (retained, state from `status/wildness` / `status/duration_scale`), buttons
+  (retained, state from `status/wildness` / `status/duration_scale`), Drift 0-100 number (`status/drift`), buttons
   Next scene / Animate now / Reload config (never retained), Director online
   binary sensor. The old read-only Wildness sensor is removed. Russ deleted his
   hand-written YAML sensors (same unique_ids as discovery's show_type/show_name).
-  `settings.default_wildness` (blank = none) is used until HA sends a value.
+  `settings.default_wildness` / `default_drift` (blank = none / follows wildness) are used until HA sends a value.
 - Nested groups (looks, menus, lists, colors): dotted full names, short names
   resolve own group > up > top, show type `group:` for scenes, max 3 deep,
   errors on unknown names. Groups: `christmas.angel`, `christmas.tree`, `halloween`.
@@ -141,7 +147,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - Scenes with `vary: target` give each tree its own speeds as well as its own hue.
 - Uplights default (zones.yaml, from the mock-up) lights them 50% of the time
   in scenes that don't mention them; the old engine left them off.
-- `wildness` 50 is not "neutral": with no value received, bands play unskewed.
+- Wildness/drift 50 is not "neutral": with no value received, bands play unskewed and nothing is gated. Scene wildness derived from looks uses the busiest zone (guess, Russ to confirm).
 - Old flat names (`angel_*`, `hw_*`, `star_default`) were renamed into the groups with
   no aliases. `halloween.candle_flicker` now uses `halloween.orange` (240,150,0)
   instead of the top-level orange (255,170,0).

@@ -104,7 +104,7 @@ After a `git pull`, run `.venv/bin/pip install -r requirements.txt` then
 
 Inputs under `wled_director/`: `show_type`, `pick_show` (a scene key as payload
 forces that scene), `animate`, `duration_scale` (100 = normal; the old
-`show_duration` still works), `wildness` (0..100), `pull_config`.
+`show_duration` still works), `wildness` (0..100, busyness), `drift` (0..100, random wander), `pull_config`.
 
 Outputs (retained) under `wled_director/status/`: `show_type`, `show_name`,
 `show` (JSON: `scene_name`, `description`, colours, looks and `ends_at`; the Scene sensor's attributes), `scene_ends_at`,

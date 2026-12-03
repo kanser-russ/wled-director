@@ -123,6 +123,7 @@ class Context:
     memory: PickMemory
     scheme: Mapping | None = None
     wildness: float | None = None
+    drift: float | None = None
     fixed: bool = False
     knob_layers: tuple = ()  # most specific first
     rolls: dict = field(default_factory=dict)

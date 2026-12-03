@@ -92,6 +92,11 @@ async def test_director_scene_cycle_and_mqtt_status(router, tmp_path, monkeypatc
     assert "floods/f1" in published
     d.handle("wildness", "35")
     assert d.wildness == 35 and published["status/wildness"] == 35
+    assert d.effective_drift() == 35                       # follows wildness until set
+    d.handle("drift", "10")
+    assert d.drift == 10 and d.effective_drift() == 10 and published["status/drift"] == 10
+    d.handle("drift", "")
+    assert d.drift is None and d.effective_drift() == 35
     d.handle("pick_show", "anim")
     await d.step()
     assert d.scene.key == "anim" and d.next_animate is not None
@@ -147,6 +152,8 @@ def test_discovery_entities():
     assert sel["state_topic"] == "wled_director/status/show_type"
     w = cfg("number", "wildness")
     assert w["command_topic"] == "wled_director/wildness" and (w["min"], w["max"]) == (0, 100)
+    dr = cfg("number", "drift")
+    assert dr["command_topic"] == "wled_director/drift" and (dr["min"], dr["max"]) == (0, 100)
     d = cfg("number", "duration_scale")
     assert d["command_topic"] == "wled_director/duration_scale"
     for key in ("pick_show", "animate", "pull_config"):

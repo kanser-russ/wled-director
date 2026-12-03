@@ -122,17 +122,26 @@ HSV maths for now (OKLCH later if needed, no YAML change).
 ## Randomness, wildness, knobs
 
 - `freedom` (static, per show type/scene/zone) scales every band; 0 = exact nominals.
-- `wildness` 0..100: ONE live MQTT dial, decided by Home Assistant (time,
-  sensors). The director has **no clock/schedule/mood logic**; it only applies
-  the last value it got (retained), publishes it back, and uses plain bands
-  if it never got one. Lean follows wildness (separate lean topic maybe later).
-- Wildness only touches opted-in keys: tag `wild:` > look `wild_keys` >
-  knobs `wild_keys` (default `[sx]`). On opted keys: spread (band x 0.25..1)
-  plus lean (centre -by/2..+by/2). `wild: spread` for hue-like keys, inverse
-  for time keys (transition, every).
+- Two live MQTT dials, both 0..100 and decided by Home Assistant (time,
+  sensors). The director has **no clock/schedule/mood logic**; it applies the
+  last value it got (retained) and publishes it back.
+  - `wildness` = how busy. Gates scene picks and menu look picks: well above
+    the dial (> +10) is skipped, just above gets half weight. 100 = un-gated.
+    A scene's rating is its `wildness:` key, else the busiest zone's
+    weight-averaged look busyness (scene looks, then the show type's default
+    looks); colour-only scenes rate 0. Explicitly named looks are never filtered.
+  - `drift` = how far random values wander. Only opted-in keys: tag `wild:` >
+    look `wild_keys` > knobs `wild_keys` (default `[sx]`). Spread = band x
+    drift/100 (0 = nominal, 100 = whole band) plus lean (centre -by/2..+by/2);
+    `wild: spread` for hue-like keys, inverse for time keys. Drift unset
+    (blank `default_drift`, no value from HA) follows wildness.
+  - Migration from the single dial: nothing to change; Drift follows Wildness
+    until you set it. Note the old floor is gone (band x 0.25 at wildness 0 is
+    now exactly nominal at drift 0), and wildness now also gates scenes, so set
+    it to 100 for no gating.
 - Looks carry `busyness` 0..100 (or a band) and `motion` family (static,
   twinkle, flicker, flow, wave, chase, burst); menu picks skip looks above the
-  wildness cap; rules: `max_busy_zones`, `own_palette_max`, `avoid` motion pairs.
+  wildness cap (so do scene picks); rules: `max_busy_zones`, `own_palette_max`, `avoid` motion pairs.
 - Knobs (most specific wins: global > show type > scene > zone): freedom,
   wild_keys, rules, cooldown, hue_memory, matrix_2d, animate. Each has an off.
 - `fixed: true` scene = plays exactly as written (no bands, no animate),
@@ -156,23 +165,23 @@ HSV maths for now (OKLCH later if needed, no YAML change).
 ## MQTT (base topic wled_director)
 
 Inputs: `show_type`, `pick_show`, `animate`, `duration_scale` (old
-`show_duration` still read), `wildness`, `pull_config`; later
+`show_duration` still read), `wildness`, `drift`, `pull_config`; later
 `ban_current` ("didn't like that") and `keep_current` (save as fixed scene).
 Outputs (retained): `status/show_type`, `status/show_name` (the scene
 key, as the old engine), `status/show` (JSON, the Scene sensor's attributes: id,
 scene_name, description, show_type, show_type_name, colours, looks, ends_at;
 HA drops an attribute called `name`, hence `scene_name`), `status/scene_ends_at` and `status/next_animate_at` (ISO 8601
-with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`,
+with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`, `status/drift`,
 `status/show_types`, `status/duration_scale` (%), `status/online` (last will).
 
 Home Assistant discovery (`mqtt.discovery`, on by default): one "WLED
 Director" device. Sensors: Show type, Scene (attributes from `status/show`),
 Scene ends, Next animate, Director online. Controls on the same input topics
-an HA automation would use: Show type select, Wildness slider 0-100, Duration
+an HA automation would use: Show type select, Wildness and Drift sliders 0-100, Duration
 scale % (both retained so the director gets them back at startup), and
 buttons Next scene, Animate now, Reload config (not retained). Plus the flood
 calibration entities. unique_ids are `wled_director_<key>` and never change.
-`settings.default_wildness` (blank = none) applies until HA sends a value.
+`settings.default_wildness` (blank = none) and `default_drift` (blank = follow wildness) apply until HA sends a value.
 
 ## Hardware (Russ's house)
 

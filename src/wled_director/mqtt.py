@@ -1,7 +1,7 @@
 """MQTT for the 2.0 director: paho's network thread feeds an asyncio queue.
 
 Inputs (base topic, default wled_director/):
-  show_type, pick_show, animate, duration_scale (OLD show_duration), wildness, pull_config,
+  show_type, pick_show, animate, duration_scale (OLD show_duration), wildness, drift, pull_config,
   calibrate/# (flood calibration, calibrate.py), studio/# (Studio mode, studio.py) and each flood's .../state (ESPHome)
 Outputs (retained) under status/. See config/_config.yaml for the list.
 """
@@ -19,7 +19,7 @@ from . import __version__
 ORIGIN = {"name": "wled-director", "sw_version": __version__,
           "support_url": "https://github.com/kanser-russ/wled-director"}
 
-INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "pull_config")
+INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "drift", "pull_config")
 
 
 class DirectorMqtt:
@@ -153,6 +153,11 @@ class DirectorMqtt:
         self.discover("number", "wildness", {
             "name": "Wildness", "icon": "mdi:weather-windy", "min": 0, "max": 100, "step": 1,
             "mode": "slider", "command_topic": f"{b}/wildness", "state_topic": f"{b}/status/wildness",
+            "value_template": "{{ value if value else 'None' }}", "retain": True, "qos": 1,
+        })
+        self.discover("number", "drift", {
+            "name": "Drift", "icon": "mdi:shuffle-variant", "min": 0, "max": 100, "step": 1,
+            "mode": "slider", "command_topic": f"{b}/drift", "state_topic": f"{b}/status/drift",
             "value_template": "{{ value if value else 'None' }}", "retain": True, "qos": 1,
         })
         self.discover("number", "duration_scale", {

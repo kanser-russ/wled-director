@@ -102,16 +102,16 @@ def test_freedom_zero_plays_nominal():
     assert {roll_band(parse_band("80~40"), c) for _ in range(20)} == {80}
 
 
-@pytest.mark.parametrize("wild,lo,hi", [(0, 50, 70), (100, 60, 140)])
-def test_wildness_spread_and_lean_on_opted_key(wild, lo, hi):
-    c = ctx(path=("seg", 0, "sx"), wildness=wild)  # sx is in knobs.wild_keys
+@pytest.mark.parametrize("wild,lo,hi", [(0, 80, 80), (100, 60, 140)])
+def test_drift_spread_and_lean_on_opted_key(wild, lo, hi):
+    c = ctx(path=("seg", 0, "sx"), drift=wild)  # sx is in knobs.wild_keys
     vals = [roll_band(parse_band("80~40"), c) for _ in range(400)]
     assert lo <= min(vals) and max(vals) <= hi
-    assert max(vals) - min(vals) > (hi - lo) * 0.6
+    assert max(vals) - min(vals) >= (hi - lo) * 0.6
 
 
-def test_wildness_ignores_keys_not_opted_in():
-    c = ctx(path=("seg", 0, "ix"), wildness=0)
+def test_drift_ignores_keys_not_opted_in():
+    c = ctx(path=("seg", 0, "ix"), drift=0)
     vals = [roll_band(parse_band("80~40"), c) for _ in range(400)]
     assert min(vals) < 50 and max(vals) > 110
 

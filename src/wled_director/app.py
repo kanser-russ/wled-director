@@ -46,6 +46,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     d.add_argument("-s", "--scene", help="scene key (default: a weighted random pick)")
     d.add_argument("--seed", type=int, help="random seed, to repeat a run exactly")
     d.add_argument("-w", "--wildness", type=float, help="pretend Home Assistant sent this wildness (0..100)")
+    d.add_argument("--drift", type=float, help="pretend Home Assistant sent this drift (0..100); default follows wildness")
     d.add_argument("--ticks", type=int, default=1, help="animate ticks to show after the scene start (default 1)")
     d.add_argument("--json", action="store_true", help="print the raw JSON payloads")
     d.add_argument("--fetch", action="store_true",
@@ -98,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
         from .dryrun import dry_run
 
         only = [x.strip() for x in args.only.split(",")] if args.only else None
-        return dry_run("config", args.show_type, args.scene, args.seed, args.wildness,
+        return dry_run("config", args.show_type, args.scene, args.seed, args.wildness, args.drift,
                        args.ticks, args.json, args.fetch, only)
     if args.command == "check":
         from .dryrun import check

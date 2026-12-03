@@ -179,19 +179,19 @@ class Rand(Tag):
 
 
 def roll_band(band: Band, ctx, wild: str | None = None, key: str | None = None) -> float | int:
-    """Roll a band with freedom (static knob) and wildness (live dial)."""
+    """Roll a band with freedom (static knob) and drift (live dial)."""
     key = key if key is not None else ctx.key
     freedom = 0.0 if ctx.fixed else float(ctx.knob("freedom", 1.0))
     by = band.by * freedom
     centre = band.nominal
     mode = ctx.wild_mode_for(wild, key)
-    w = ctx.wildness
-    if mode not in (None, "off") and w is not None and by > 0:
-        f = max(0.0, min(1.0, w / 100.0))
+    d = ctx.drift
+    if mode not in (None, "off") and d is not None and by > 0:
+        f = max(0.0, min(1.0, d / 100.0))
+        by = by * f                       # drift 0 = nominal, 100 = the whole band
         lean = 0.0 if mode == "spread" else (f - 0.5) * by
         if mode == "inverse":
             lean = -lean
-        by = by * (0.25 + 0.75 * f)
         centre = centre + lean
     v = ctx.rng.uniform(centre - by, centre + by) if by > 0 else centre
     if isinstance(key, str) and key in HUE_KEYS:

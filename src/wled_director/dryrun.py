@@ -13,7 +13,7 @@ from .catalog import Catalog
 from .colors import to_hex
 from .config import Config, load_config
 from .payload import PayloadBuilder
-from .scene import Scene, pick_scene
+from .scene import Scene, pick_scene, scene_wildness
 from .tags import ConfigError
 
 
@@ -79,7 +79,7 @@ async def _fetch(config: Config) -> dict[str, Catalog]:
 
 
 def dry_run(config_dir: str, show_type: str | None, scene_key: str | None, seed: int | None,
-            wildness: float | None, ticks: int, as_json: bool, fetch: bool, only: list[str] | None) -> int:
+            wildness: float | None, drift: float | None, ticks: int, as_json: bool, fetch: bool, only: list[str] | None) -> int:
     try:
         config = load_config(config_dir)
     except ConfigError as e:
@@ -91,11 +91,12 @@ def dry_run(config_dir: str, show_type: str | None, scene_key: str | None, seed:
         return 2
     seed = seed if seed is not None else random.SystemRandom().getrandbits(32)
     rng = random.Random(seed)
-    scene_key = scene_key or pick_scene(config, show_type, rng)
+    scene_key = scene_key or pick_scene(config, show_type, rng, wildness=wildness)
     catalogs = asyncio.run(_fetch(config)) if fetch else {}
     warn = Collect()
     try:
-        scene = Scene(config, show_type, scene_key, rng=rng, wildness=wildness, warn=warn)
+        scene = Scene(config, show_type, scene_key, rng=rng, wildness=wildness,
+                      drift=drift if drift is not None else wildness, warn=warn)
     except ConfigError as e:
         print(f"{show_type}.{scene_key}: {e}", file=sys.stderr)
         return 1
@@ -118,7 +119,9 @@ def dry_run(config_dir: str, show_type: str | None, scene_key: str | None, seed:
 
     if not as_json:
         print(f"show type {show_type}, scene {scene_key} ({scene.name}), seed {seed}"
-              + (f", wildness {wildness:g}" if wildness is not None else ", wildness not set"))
+              + (f", wildness {wildness:g}" if wildness is not None else ", wildness not set")
+              + (f", drift {drift:g}" if drift is not None else ", drift follows wildness"))
+        print(f"  scene wildness rating {scene_wildness(config, show_type, scene_key):g}")
         if scene.description:
             print(f"  {scene.description}")
         print(f"  duration {scene.duration:g} s, animate "
@@ -184,6 +187,10 @@ def check(config_dir: str, seeds: int = 5) -> int:
     built = 0
     for st in config.show_types:
         for key in config.scenes(st):
+            try:
+                scene_wildness(config, st, key)
+            except ConfigError as e:
+                problems.append(str(e))
             for seed in range(seeds):
                 warn = Collect()
                 try:

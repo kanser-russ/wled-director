@@ -99,6 +99,7 @@ class Scene:
         key: str,
         rng: random.Random | None = None,
         wildness: float | None = None,
+        drift: Any = "follow",
         avoid_hues: tuple = (),
         look_cooldown: Cooldown | None = None,
         warn: Callable[[str], None] | None = None,
@@ -119,6 +120,8 @@ class Scene:
         self.seed = rng.getrandbits(32) if rng is not None else random.SystemRandom().getrandbits(32)
         self.rng = random.Random(self.seed)
         self.wildness = wildness
+        # drift not given = it follows wildness (the old single-dial behaviour)
+        self.drift = wildness if drift == "follow" else drift
         self.warnings: list[str] = []
         self._warn_cb = warn
         self.look_cooldown = look_cooldown
@@ -151,6 +154,7 @@ class Scene:
             memory=self.memory,
             scheme=self.scheme,
             wildness=wildness,
+            drift=self.drift,
             fixed=self.fixed,
             knob_layers=self.knob_layers,
             rolls=self.rolls,
@@ -249,23 +253,7 @@ class Scene:
         return []
 
     def _look_options(self, look: Any) -> list[tuple[str, float]]:
-        """Flatten a look/menu/inline map to [(look, weight)]."""
-        if isinstance(look, str):
-            if look in self.config.menus:
-                return self._look_options(self.config.menus[look])
-            if look not in self.config.looks:
-                raise ConfigError(f"unknown look or menu {look!r}")
-            return [(look, 1.0)]
-        out: list[tuple[str, float]] = []
-        pairs = weights_of(look)
-        total = sum(w for _, w in pairs) or 1.0
-        for k, w in pairs:
-            if w <= 0:
-                continue
-            sub = self._look_options(k)
-            sub_total = sum(sw for _, sw in sub) or 1.0
-            out.extend((name, w / total * sw / sub_total) for name, sw in sub)
-        return out
+        return look_options(self.config, look)
 
     def _choose_look(self, zone: str, look: Any, rules_on: bool) -> str | None:
         options = [(n, w) for n, w in self._look_options(look) if w > 0]
@@ -629,8 +617,62 @@ def _thaw_merge(v: Any) -> Any:
     return thaw(v)
 
 
+def look_options(config: Config, look: Any) -> list[tuple[str, float]]:
+    """Flatten a look/menu/inline map to [(look, weight)]."""
+    if isinstance(look, str):
+        if look in config.menus:
+            return look_options(config, config.menus[look])
+        if look not in config.looks:
+            raise ConfigError(f"unknown look or menu {look!r}")
+        return [(look, 1.0)]
+    out: list[tuple[str, float]] = []
+    pairs = weights_of(look)
+    total = sum(w for _, w in pairs) or 1.0
+    for k, w in pairs:
+        if w <= 0:
+            continue
+        sub = look_options(config, k)
+        sub_total = sum(sw for _, sw in sub) or 1.0
+        out.extend((name, w / total * sw / sub_total) for name, sw in sub)
+    return out
+
+
+def scene_wildness(config: Config, show_type: str, key: str) -> float:
+    """How busy a scene is, 0..100: its own `wildness:` rating, else the busiest
+    zone's weighted-average look busyness (scene looks, then the show type's
+    default looks). Colour-only scenes rate 0."""
+    origin_type, _ = config.origin(show_type, key)
+    spec = config.scenes(show_type).get(key) or {}
+    manual = spec.get("wildness")
+    if manual is not None:
+        try:
+            return float(manual)
+        except (TypeError, ValueError):
+            raise ConfigError(f"{show_type}.{key}: wildness {manual!r} isn't a number 0..100")
+    defaults = ((config.show_type(origin_type).get("defaults") or {}).get("zones")) or {}
+    zones = dict(defaults)
+    for zone, entry in (spec.get("zones") or {}).items():
+        merged = dict(zones.get(zone) or {})
+        if isinstance(entry, Mapping):
+            merged.update(entry)
+        zones[zone] = merged
+    best = 0.0
+    for entry in zones.values():
+        look = entry.get("look") if isinstance(entry, Mapping) else None
+        if look is None:
+            continue
+        try:
+            opts = [(n, w) for n, w in look_options(config, look) if w > 0]
+        except ConfigError:
+            continue
+        total = sum(w for _, w in opts)
+        if total > 0:
+            best = max(best, sum(w * busyness_of(config.looks.get(n)) for n, w in opts) / total)
+    return best
+
+
 def pick_scene(config: Config, show_type: str, rng: random.Random, cooldown: Cooldown | None = None,
-               banned: set | None = None) -> str | None:
+               banned: set | None = None, wildness: float | None = None) -> str | None:
     scenes = config.scenes(show_type)
     options = {}
     for k, s in scenes.items():
@@ -642,5 +684,20 @@ def pick_scene(config: Config, show_type: str, rng: random.Random, cooldown: Coo
         if banned and k in banned:
             continue
         options[k] = w
-    factor = cooldown.factor if cooldown else None
+    cap = None if wildness is None else float(wildness)
+    max_busy = config.knobs.get("max_busyness")
+    if max_busy is not None:
+        cap = float(max_busy) if cap is None else min(cap, float(max_busy))
+    rated = {k: scene_wildness(config, show_type, k) for k in options} if cap is not None else {}
+
+    def factor(k):
+        f = 1.0
+        if cap is not None:
+            b = rated[k]
+            if b > cap + 10:
+                return 0.0
+            if b > cap:
+                f *= 0.5
+        return f * (cooldown.factor(k) if cooldown else 1.0)
+
     return weighted_choice(rng, options, factor=factor)

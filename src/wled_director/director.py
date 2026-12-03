@@ -63,6 +63,7 @@ class Director:
         self.next_animate: datetime | None = None
         self.force_scene: str | None = None
         self.wildness: float | None = self._default_wildness()
+        self.drift: float | None = self._default_drift()  # None = follows wildness
         self.duration_scale = 1.0
         self.announced_types: list[str] | None = None  # show types in the HA select
         self.off_sent = False
@@ -101,6 +102,21 @@ class Director:
         self.config = cfg
         self.nodes.set_config(cfg)
         return True
+
+    def _default_drift(self) -> float | None:
+        """settings.default_drift: used until HA sends one. Blank = follow wildness
+        (the old single-dial behaviour)."""
+        v = self.config.setting("default_drift")
+        if v is None or v == "":
+            return None
+        try:
+            return max(0.0, min(100.0, float(v)))
+        except (TypeError, ValueError):
+            self.log.error(f"default_drift {v!r} isn't a number 0..100; ignoring it")
+            return None
+
+    def effective_drift(self) -> float | None:
+        return self.drift if self.drift is not None else self.wildness
 
     def _default_wildness(self) -> float | None:
         """settings.default_wildness: used until HA sends one. Blank = none (plain bands)."""
@@ -173,6 +189,17 @@ class Director:
                     return
             self.log.info(f"wildness {self.wildness}")
             self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
+        elif topic == "drift":
+            if payload == "":
+                self.drift = self._default_drift()
+            else:
+                try:
+                    self.drift = max(0.0, min(100.0, float(payload)))
+                except ValueError:
+                    self.log.error(f"drift {payload!r} isn't a number 0..100")
+                    return
+            self.log.info(f"drift {self.drift} (in use: {self.effective_drift()})")
+            self.pub("status/drift", "" if self.drift is None else round(self.drift, 1))
         elif topic == "pull_config":
             self.reload()
             self.publish_show_types()
@@ -192,6 +219,7 @@ class Director:
             self.announce_calibration()
             self.announce_studio()
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
+        self.pub("status/drift", "" if self.drift is None else round(self.drift, 1))
         self.pub("status/duration_scale", round(self.duration_scale * 100, 1))
         self.publish_scene()
         self.cal.publish()
@@ -248,13 +276,14 @@ class Director:
             if key and key not in self.config.scenes(self.show_type):
                 self.log.error(f"pick_show: no scene {key!r} in {self.show_type}")
                 key = None
-            key = key or pick_scene(self.config, self.show_type, self.rng, self.scene_cooldown)
+            key = key or pick_scene(self.config, self.show_type, self.rng, self.scene_cooldown,
+                                     wildness=self.wildness)
             if key is None:
                 self.log.error(f"show type {self.show_type} has no scenes with weight > 0")
                 return None
             try:
                 scene = Scene(self.config, self.show_type, key, rng=self.rng, wildness=self.wildness,
-                              avoid_hues=tuple(self.recent_hues), look_cooldown=self.look_cooldown,
+                              drift=self.effective_drift(), avoid_hues=tuple(self.recent_hues), look_cooldown=self.look_cooldown,
                               warn=lambda m: self.warn(m, m))
             except ConfigError as e:
                 self.log.error(f"{self.show_type}.{key}: {e}")
@@ -320,9 +349,10 @@ class Director:
         s = self.scene
         if s is None:
             return
-        if s.wildness != self.wildness:
+        if s.wildness != self.wildness or s.drift != self.effective_drift():
             s.wildness = self.wildness
-            s.ctx = s.ctx.at(wildness=self.wildness)
+            s.drift = self.effective_drift()
+            s.ctx = s.ctx.at(wildness=self.wildness, drift=s.drift)
         s.tick()
         self.schedule_animate(datetime.now())
         await self.send(scene_start=False)
