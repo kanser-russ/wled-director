@@ -270,7 +270,8 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   The reference node is left alone entirely while Studio is on (no scene
   sends, no retries), so it can be edited in its own UI.
 - Reference look select + Next reference look button (Russ 2026-12-03, so
-  nothing needs typing on the phone): load a look onto the reference node
+  nothing needs typing on the phone): cycle the captured looks in
+  studio.yaml only, loading each onto the reference node
   (fitted to it, in the held scene's colours; 2D-only looks skipped unless
   the reference is a matrix) to tweak in WLED, and fill Name with the look's
   name, which the Name text box can still change before a capture.

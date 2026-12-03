@@ -12,7 +12,7 @@ Assistant by discovery (mqtt.py announce_studio):
   wled_director/studio/set             ON / OFF     switch "Studio"
   wled_director/studio/reference       node name    select "Studio reference WLED"
   wled_director/studio/name            text         text "Studio name"
-  wled_director/studio/ref_look        look name    select "Studio reference look" (load a look onto the reference)
+  wled_director/studio/ref_look        look name    select "Studio reference look" (load a capture onto the reference)
   wled_director/studio/next_ref_look   any          button "Next reference look"
   wled_director/studio/capture_look    any          button "Capture look"
   wled_director/studio/capture_colors  any          button "Capture colors"
@@ -197,11 +197,13 @@ class Studio:
             self.pick_look(self.zone, payload)
         elif sub == "next_look" and self.zone:
             self.next_look(self.zone)
-        elif sub == "ref_look" and payload in self.d.config.looks:
+        elif sub == "ref_look" and payload in self.ref_looks():
             todo.append(self.load_ref_look(payload))
         elif sub == "next_ref_look":
             names = self.ref_looks()
-            if names:
+            if not names:
+                self.message = "No captured looks in studio.yaml yet"
+            else:
                 cur = self.ref_look_name
                 todo.append(self.load_ref_look(names[(names.index(cur) + 1) % len(names) if cur in names else 0]))
         elif sub == "flood_light" and self.zone:
@@ -368,11 +370,12 @@ class Studio:
 
     # ---- reference look ------------------------------------------------------------
     def ref_looks(self) -> list[str]:
-        """Looks the reference can show (2D-only looks only on a matrix node)."""
+        """Studio captures (studio.yaml) the reference can show (2D-only looks
+        only on a matrix node)."""
         node = self.d.config.nodes.get(self.reference or "")
         flat = node is None or node.kind != "matrix"
-        return [n for n in self.looks()
-                if not (flat and tuple(self.d.config.looks[n].get("dims") or ()) == ("2d",))]
+        return [n for n in self.looks() if n.startswith("studio.")
+                and not (flat and tuple(self.d.config.looks[n].get("dims") or ()) == ("2d",))]
 
     async def load_ref_look(self, name: str) -> None:
         """Send a look to the reference node (fitted to it, scene colours) so it

@@ -226,7 +226,7 @@ class DirectorMqtt:
         self.discover("text", "studio_name", {"name": "Studio name", "icon": "mdi:rename", "max": 60,
                                               "command_topic": cmd("name"), "state_topic": state("name")})
         self.discover("select", "studio_ref_look", {"name": "Studio reference look", "icon": "mdi:palette-outline",
-                                                    "options": [x for x in looks if x not in ("Scene", "Off", "Mirror")]
+                                                    "options": [x for x in looks if x.startswith("studio.")]
                                                     or ["none"], "command_topic": cmd("ref_look"),
                                                     "state_topic": state("ref_look")})
         self.discover("select", "studio_zone", {"name": "Studio zone", "icon": "mdi:texture-box",
