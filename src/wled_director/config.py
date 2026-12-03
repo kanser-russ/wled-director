@@ -152,6 +152,7 @@ class Config:
         self.lut_path = os.path.join(path, str(lut_cfg.get("file", "flood_lut.yaml")))
         self.lut_pairs, self.lut_selected = load_lut_file(self.lut_path)
         self.lut_migrated = self._migrate_luts(float(lut_cfg.get("replace_within", DEFAULT_REPLACE_WITHIN) or 0))
+        self._build_scene_lists()
         self.zones: dict[str, Zone] = {}
         for name, z in (t.get("zones") or {}).items():
             targets = z.get("targets") or ()
@@ -160,6 +161,52 @@ class Config:
             self.zones[name] = Zone(
                 name, tuple(targets), z.get("follows"), z.get("default"), z.get("wled"), z.get("vary")
             )
+
+    def _build_scene_lists(self) -> None:
+        """Each show type's playable scenes: its own, plus `include:` scenes of
+        other show types under dotted keys (halloween.candle). An included scene
+        keeps its own show type's defaults, scheme and knobs (origin).
+          include:
+            halloween.candle: 100     # one scene, % of its own weight (100 = as is)
+            halloween.*: 20           # every Halloween scene at 20% of its weight (or just halloween:)
+        Includes aren't transitive. `studio` (saved Studio scenes) may be
+        included and is skipped quietly while it has no scenes."""
+        self._scenes: dict[str, Mapping] = {}
+        self.scene_origin: dict[tuple[str, str], tuple[str, str]] = {}
+        own = {k: (st.get("scenes") or FrozenDict()) if isinstance(st, Mapping) else FrozenDict()
+               for k, st in self.show_types.items()}
+        for key, st in self.show_types.items():
+            scenes = dict(own[key])
+            inc = st.get("include") if isinstance(st, Mapping) else None
+            if inc is not None and not isinstance(inc, Mapping):
+                raise ConfigError(f"show type {key}: include: must be a map of show_type or show_type.scene to a % weight")
+            for ref, pct in (inc or {}).items():
+                ref = str(ref)
+                src, _, scene = ref.partition(".")
+                if scene == "*":
+                    scene = ""  # halloween.* = every Halloween scene
+                if src == key:
+                    raise ConfigError(f"show type {key}: include: {ref} is its own scene")
+                if src not in own:
+                    if src == "studio":
+                        continue
+                    raise ConfigError(f"show type {key}: include: no show type {src!r}")
+                if scene and scene not in own[src]:
+                    raise ConfigError(f"show type {key}: include: {src} has no scene {scene!r}")
+                if pct is None:
+                    pct = 100
+                if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+                    raise ConfigError(f"show type {key}: include: {ref}: weight must be a % number, not {pct!r}")
+                for sk in ([scene] if scene else list(own[src])):
+                    spec = own[src][sk] or FrozenDict()
+                    w = spec.get("weight", 50)
+                    try:
+                        w = float(w) * float(pct) / 100.0
+                    except (TypeError, ValueError):
+                        w = 50.0 * float(pct) / 100.0
+                    scenes[f"{src}.{sk}"] = FrozenDict({**spec, "weight": w})
+                    self.scene_origin[(key, f"{src}.{sk}")] = (src, sk)
+            self._scenes[key] = FrozenDict(scenes)
 
     def _add_studio(self, tree: Mapping, data: Mapping, st_cfg: Mapping) -> Mapping:
         """Studio looks -> look group 'studio', schemes -> studio.<key>,
@@ -274,7 +321,12 @@ class Config:
         return st
 
     def scenes(self, show_type: str) -> Mapping:
-        return self.show_type(show_type).get("scenes") or FrozenDict()
+        self.show_type(show_type)  # unknown -> ConfigError
+        return self._scenes.get(show_type) or FrozenDict()
+
+    def origin(self, show_type: str, key: str) -> tuple[str, str]:
+        """(show type, scene key) a scene really comes from (includes)."""
+        return self.scene_origin.get((show_type, key), (show_type, key))
 
     def setting(self, name: str, default: Any = None) -> Any:
         return self.settings.get(name, default)

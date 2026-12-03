@@ -36,7 +36,11 @@ reference's main segment to that zone. Several zones can mirror at once.
 Mirror off keeps the zone at the last mirrored state (frozen), so one zone
 can be built, then the next zone built against it.
 Clear all: mirrors off, picks dropped, every zone back to the baseline.
-Studio off (or settings.studio.timeout): a fresh scene starts.
+Studio off (or settings.studio.timeout minutes with no Studio control
+touched and no change on the reference): a fresh scene of whatever the show
+type is by then starts (disabled = lights off). Show type changes from HA
+while Studio is on are kept and apply when it ends. With the show type
+disabled, Studio starts from a blank baseline (every zone off).
 """
 from __future__ import annotations
 
@@ -86,7 +90,7 @@ class Studio:
         self.d = director
         self.active = False
         self.baseline = None  # the Scene held when Studio started
-        self.started = 0.0
+        self.last_active = 0.0  # last Studio control or reference change (inactivity timeout)
         # selections (survive leaving Studio, not restarts)
         self.reference: str | None = None
         self.zone: str | None = None
@@ -170,6 +174,7 @@ class Studio:
         sub = topic.split("/", 1)[1] if "/" in topic else ""
         todo: list = []
         self.selections()
+        self.last_active = time.monotonic()
         if sub == "set":
             on = payload.strip().upper() in ("ON", "1", "TRUE")
             if on and not self.active:
@@ -227,25 +232,49 @@ class Studio:
         if self.d.cal.active:
             await self.d.cal.leave("Studio started")
         self.selections()
-        if self.d.scene is None:
-            self.message = "No scene is playing (show type disabled?): pick a show type first"
-            self.d.log.error(f"studio: {self.message}")
-            self.publish()
-            return
         if self.reference is None:
             self.message = "Needs at least one enabled WLED node as the reference"
             self.d.log.error(f"studio: {self.message}")
             self.publish()
             return
         self.active = True
-        self.started = time.monotonic()
-        self.baseline = self.d.scene
+        self.last_active = time.monotonic()
+        self.baseline = self.d.scene or self._blank_scene()
+        if self.baseline is None:
+            self.active = False
+            self.message = "No show type has a scene to start from"
+            self.d.log.error(f"studio: {self.message}")
+            self.publish()
+            return
         self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
         self.d.nodes.skip.add(self.reference)
         self.message = f"Holding {self.baseline.name}"
         self.d.log.info(f"studio ON: holding {self.baseline.show_type_key}.{self.baseline.key}, "
                         f"reference {self.reference}; scene timers paused")
         self.publish()
+
+    def _blank_scene(self):
+        """Neutral baseline when no scene is playing (show type disabled):
+        every zone off, colour picks from the default show type's scheme."""
+        from .scene import Scene
+
+        types = list(self.d.config.show_types)
+        for st in (self.d.show_type, self.d.config.setting("default_show_type"), *types):
+            if st in self.d.config.show_types and self.d.config.scenes(st):
+                break
+        else:
+            return None
+        try:
+            scene = Scene(self.d.config, st, next(iter(self.d.config.scenes(st))), rng=self.d.rng)
+        except Exception as e:  # noqa: BLE001
+            self.d.log.error(f"studio: couldn't build a blank baseline: {e}")
+            return None
+        scene.targets = []
+        scene.zone_states = {}
+        scene.plans = {z: ZonePlan(z, "off", note="blank") for z in scene.order}
+        scene.key, scene.name = "blank", "Blank (show type was off)"
+        self.dirty = True  # take the nodes now (they were off)
+        return scene
 
     async def leave(self, why: str) -> None:
         if not self.active:
@@ -256,14 +285,14 @@ class Studio:
         self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
         self.baseline = None
         self.message = f"Off ({why})"
-        self.d.log.info(f"studio OFF ({why}); starting a fresh scene")
+        self.d.log.info(f"studio OFF ({why}); show type {self.d.show_type} resumes")
         self.d.resume_after_calibration()
         self.publish()
 
     async def tick(self) -> None:
         minutes = self.cfg.get("timeout", 120)
-        if minutes not in (None, False, "off", 0) and time.monotonic() - self.started > float(minutes) * 60:
-            await self.leave(f"timeout after {minutes} min")
+        if minutes not in (None, False, "off", 0) and time.monotonic() - self.last_active > float(minutes) * 60:
+            await self.leave(f"nothing touched for {minutes} min")
 
     async def flush(self) -> None:
         """Once per loop pass: one send for everything that changed."""
@@ -719,6 +748,7 @@ class Studio:
 
     def ref_changed(self, state: dict) -> None:
         self.ref_state = state
+        self.last_active = time.monotonic()  # editing in WLED counts as using Studio
         if self.active and self.mirrors:
             self._schedule_push()
 

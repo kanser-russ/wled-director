@@ -141,6 +141,10 @@ class Director:
             self.log.info(f"show type -> {payload}")
             self.show_type = payload
             self.scene_ends = datetime.now()  # change now
+            if self.studio.active:
+                self.studio.message = f"Show type {payload} starts when Studio ends"
+                self.log.info(f"show type {payload} waits until Studio ends")
+                self.studio.publish()
         elif topic == "pick_show":
             # Any payload works like before (HA buttons send PRESS, ON, ...);
             # a scene key of the current show type forces that scene.
@@ -223,7 +227,8 @@ class Director:
             "name": s.name,
             "description": s.description,
             "show_type": s.show_type_key,
-            "show_type_name": s.show_type.get("name") or s.show_type_key,
+            "show_type_name": (self.config.show_types.get(s.show_type_key) or {}).get("name") or s.show_type_key,
+            "from_show_type": s.origin_type,
             "colors": s.roles(),
             "looks": s.looks(),
             "seed": s.seed,

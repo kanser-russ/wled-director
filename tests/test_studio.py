@@ -205,14 +205,6 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
     assert not d.studio.active and "angel" not in d.nodes.skip and d.scene_ends != ends
 
 
-async def test_studio_needs_a_scene(tmp_path):
-    (tmp_path / "_config.yaml").write_text(MINI)
-    d = Director(str(tmp_path), dry_run=True)
-    d.handle("show_type", "disabled")
-    await d.studio.enter()
-    assert not d.studio.active and "show type" in d.studio.message
-
-
 async def test_reference_link_redirects(tmp_path):
     import asyncio
     (tmp_path / "_config.yaml").write_text(MINI.replace("settings: {", "settings: { studio: { link_port: 18089, reference: mat },"))
@@ -224,3 +216,58 @@ async def test_reference_link_redirects(tmp_path):
     w.close()
     d.studio._link_server.close()
     assert got.startswith("HTTP/1.1 302") and "Location: http://mat.local/" in got
+
+
+# ---- scenes from other show types ----------------------------------------------
+INCLUDE = MINI.replace("""show_types:
+  xmas:
+""", """show_types:
+  spooky:
+    defaults: { scheme: trad, zones: { up: { col: red, bri: 50 } } }
+    scenes:
+      boo: { weight: 40, zones: { eaves: { look: plain } } }
+      eek: { zones: { eaves: { look: busy } } }
+  xmas:
+    include: { spooky.boo: 50, studio: 100 }
+""")
+
+
+def test_include_scenes_from_other_show_types():
+    import pytest
+    from wled_director.tags import ConfigError
+
+    cfg = make_config(INCLUDE)
+    scenes = cfg.scenes("xmas")
+    assert "spooky.boo" in scenes and "spooky.eek" not in scenes and "basic" in scenes
+    assert scenes["spooky.boo"]["weight"] == 20
+    s = Scene(cfg, "xmas", "spooky.boo")
+    assert s.origin_type == "spooky" and s.show_type_key == "xmas"
+    up = [ts for ts in s.targets if ts.zone == "up"][0]
+    assert up.state["bri"] == 50                      # spooky's own defaults
+    whole = make_config(INCLUDE.replace("spooky.boo: 50", "spooky.*: 100"))
+    assert {"spooky.boo", "spooky.eek"} <= set(whole.scenes("xmas"))
+    with pytest.raises(ConfigError):
+        make_config(INCLUDE.replace("spooky.boo", "spooky.nope"))
+
+
+async def test_studio_and_show_type_changes(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path), dry_run=True)
+    d.handle("show_type", "disabled")
+    await d.step()
+    assert d.scene is None and d.off_sent
+    d.queue.put_nowait(("studio/set", "ON"))
+    await d.step()
+    assert d.studio.active and d.studio.baseline.key == "blank" and not d.studio.baseline.targets
+    d.queue.put_nowait(("studio/zone", "eaves"))
+    d.queue.put_nowait(("studio/look", "twinkle"))
+    await d.step()
+    assert d.studio.view().targets and d.scene is None       # Studio drives, the show stays paused
+    d.handle("show_type", "xmas")
+    await d.step()
+    assert d.studio.active and d.scene is None and "when Studio ends" in d.studio.message
+    d.studio.last_active -= 3 * 3600                        # inactivity timeout (120 min)
+    await d.step()
+    assert not d.studio.active
+    await d.step()
+    assert d.scene is not None and d.scene.show_type_key == "xmas"

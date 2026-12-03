@@ -105,10 +105,13 @@ class Scene:
     ):
         self.config = config
         self.show_type_key = show_type
-        self.show_type: Mapping = config.show_type(show_type)
         scenes = config.scenes(show_type)
         if key not in scenes:
             raise ConfigError(f"show type {show_type!r} has no scene {key!r}")
+        # an included scene (halloween.candle in xmas) keeps its own show
+        # type's defaults, scheme and knobs
+        self.origin_type, self.origin_key = config.origin(show_type, key)
+        self.show_type: Mapping = config.show_type(self.origin_type)
         self.key = key
         self.spec: Mapping = scenes[key] or FrozenDict()
         self.name = str(self.spec.get("name") or key)

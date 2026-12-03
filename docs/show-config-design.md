@@ -252,6 +252,22 @@ group's pairs, file path, last save error).
 - Off (or `settings.calibration.timeout`, 30 min, off): holds released, a
   fresh scene starts.
 
+## Scenes from other show types (added 2026-12-03)
+
+A show type can play scenes of another show type in its own rotation:
+
+    include:
+      halloween.phased_hw_trio_sngl_red: 100   # one scene, % of its own weight
+      halloween.*: 20                          # every Halloween scene at 20%
+      studio: 100                              # scenes saved in Studio mode
+
+Included scenes play under their dotted key (status/show_name
+`halloween.phased_hw_trio_sngl_red`, `from_show_type` attribute) and keep
+their own show type's defaults, scheme, knobs and fallback, so they look the
+same as at Halloween. Not transitive; unknown names are config errors except
+`studio`, which is skipped while it has no scenes. Pick show by key works
+with the dotted key.
+
 ## Studio mode (added 2026-12-03, Russ approved the plan)
 
 Purpose: find looks that go together ("trees on White Glitter, which eaves
@@ -264,7 +280,12 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   republishes the zone-dependent rows (Mirror, Look, Flood color, Zone kind)
   when the Zone select changes.
 - Studio switch: the current scene becomes the baseline and the scene and
-  animate timers pause. Off (or `timeout`, 120 min) starts a fresh scene.
+  animate timers pause. With the show type disabled it starts from a blank
+  baseline (every zone off; Clear all returns there) and takes the nodes;
+  HA still owns relays and power. Show type changes from HA while Studio is
+  on are kept and apply when it ends (no race with HA's schedule). Off, or
+  `timeout` (120 min with no Studio control touched and no change on the
+  reference), starts whatever the show type is by then (disabled = off).
   Studio and flood calibration are exclusive (starting one ends the other).
 - Reference WLED select + Reference URL sensor. Open reference (Russ: no
   per-node rows, must stay dynamic): the director serves a tiny redirect on

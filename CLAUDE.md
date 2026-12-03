@@ -119,6 +119,11 @@ checks the real `config/`). Run `wled-director check` after any config change.
   scheduler paused while on, reference node left alone, mirroring via WLED's
   `/ws` push (no polling, no UDP sync), captures in git-ignored
   `config/studio.yaml` with marker blocks. See "Studio mode" in the design doc.
+- Scenes from other show types (Russ 2026-12-03): a show type's `include:`
+  maps `halloween.scene` / `halloween.*` / `halloween` to a % of the scene's
+  own weight; included scenes play under dotted keys and keep their own show
+  type's defaults/scheme/knobs (`Config.origin()`, `Scene.origin_type`);
+  not transitive; `studio` may be included (skipped while empty).
 - 2D: a 2D effect (per the node's `/json/fxdata`) on a 1D segment plays the
   fallback chain; dims tags are checked against matrix nodes' fxdata once.
 
@@ -153,7 +158,10 @@ checks the real `config/`). Run `wled-director check` after any config change.
   Mirror takes the reference's Primary by default (Flood color slot select);
   mirrors don't copy the reference's master brightness (`mirror_bri`);
   Studio sends use transition 0.5 s; the reference defaults to porch;
-  Studio needs a running scene (not show type disabled); saved scenes are
+  with the show type disabled Studio starts from a blank baseline (all zones
+  off) and takes the nodes (HA still owns relays/power); show type changes
+  while Studio is on wait until it ends; Studio ends after 120 min with no
+  control touched and no reference change (`timeout`); saved scenes are
   `fixed: true` and store the first target's colours for `vary: target` zones.
 - Websocket mirroring needs the `websockets` package: after pulling, run
   `.venv/bin/pip install -e .` once.
