@@ -20,8 +20,12 @@ How a colour is corrected (`FloodLut.apply`):
 Zero pairs = no correction at all.
 
 Pairs live in config/flood_lut.yaml (git-ignored; written by calibration,
-fine to hand-edit while the director is stopped):
+fine to hand-edit while the director is stopped). Each write goes to a temp
+file that is fsynced and renamed over the old one; the previous version is
+kept as flood_lut.yaml.bak. `_selected` remembers the calibration choices
+across restarts (keys starting with _ are not tables):
 
+    _selected: { flood: rgb-1, node: porch, color: red }
     rgb-1:
       - { pixel: [255, 0, 0], flood: [255, 18, 0], name: red, at: "2026-12-03T19:02:11" }
 """
@@ -29,6 +33,7 @@ from __future__ import annotations
 
 import math
 import os
+import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -164,6 +169,8 @@ def parse_luts(data: Any, where: str = "flood_lut.yaml") -> dict[str, tuple[Pair
         raise ConfigError(f"{where}: top level must be a map of LUT name -> list of pairs")
     out: dict[str, tuple[Pair, ...]] = {}
     for lut, pairs in data.items():
+        if str(lut).startswith("_"):
+            continue  # _selected etc.: not a table
         items = []
         for i, item in enumerate(pairs or []):
             w = f"{where}: {lut}[{i}]"
@@ -175,20 +182,32 @@ def parse_luts(data: Any, where: str = "flood_lut.yaml") -> dict[str, tuple[Pair
     return out
 
 
-def load_luts(path: str) -> dict[str, tuple[Pair, ...]]:
+def load_lut_file(path: str) -> tuple[dict[str, tuple[Pair, ...]], dict[str, str]]:
+    """(tables, saved calibration selections). A missing file is empty."""
     if not os.path.exists(path):
-        return {}
+        return {}, {}
     try:
         with open(path, encoding="utf-8") as fh:
             data = yaml.safe_load(fh)
-    except yaml.YAMLError as e:
+    except (OSError, yaml.YAMLError) as e:
         raise ConfigError(f"{path}: {e}") from e
-    return parse_luts(data, os.path.basename(path))
+    sel = data.get("_selected") if isinstance(data, Mapping) else None
+    selected = {str(k): str(v) for k, v in sel.items() if v is not None} if isinstance(sel, Mapping) else {}
+    return parse_luts(data, os.path.basename(path)), selected
 
 
-def save_luts(path: str, luts: Mapping[str, Sequence[Pair]]) -> None:
-    """Write every LUT (atomically: temp file then rename)."""
+def load_luts(path: str) -> dict[str, tuple[Pair, ...]]:
+    return load_lut_file(path)[0]
+
+
+def save_luts(path: str, luts: Mapping[str, Sequence[Pair]], selected: Mapping[str, Any] | None = None) -> None:
+    """Write every LUT: temp file, fsync, keep the old one as .bak, rename.
+    Raises OSError if the folder isn't writable."""
     lines = [HEADER]
+    sel = {k: v for k, v in (selected or {}).items() if v}
+    if sel:
+        lines.append("_selected: " + yaml.safe_dump(dict(sel), default_flow_style=True, sort_keys=False,
+                                                    width=1000).strip() + "\n")
     for name in sorted(luts):
         pairs = luts[name]
         lines.append(f"{name}:" + ("\n" if pairs else " []\n"))
@@ -198,4 +217,19 @@ def save_luts(path: str, luts: Mapping[str, Sequence[Pair]]) -> None:
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write("".join(lines))
+        fh.flush()
+        os.fsync(fh.fileno())
+    if os.path.exists(path):
+        try:
+            shutil.copy2(path, path + ".bak")
+        except OSError:
+            pass  # a backup is nice to have, never a reason not to save
     os.replace(tmp, path)
+    try:  # make the rename itself survive a power cut
+        dfd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass

@@ -28,6 +28,7 @@ second, so only the latest colour goes out, then flood_retry resends it.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -87,6 +88,7 @@ class Calibrator:
         self.node: str | None = None
         self.color: str | None = None
         self.last_capture: dict | None = None
+        self.save_error: str | None = None
         # latest .../state reported by each flood (ESPHome): name -> (time, rgb, bri)
         self.reported: dict[str, tuple[float, list[int], int]] = {}
         # sends wait for flush(), once per loop pass: a burst of picker moves
@@ -135,11 +137,11 @@ class Calibrator:
         return out
 
     def _pick(self, current: str | None, options: list[str], setting: str) -> str | None:
-        if current in options:
-            return current
-        want = self.cfg.get(setting)
-        if want in options:
-            return want
+        """Current choice, else the one saved in flood_lut.yaml (_selected),
+        else settings.calibration, else the first option."""
+        for want in (current, self.d.config.lut_selected.get(setting), self.cfg.get(setting)):
+            if want in options:
+                return want
         return options[0] if options else None
 
     def selections(self) -> tuple[str | None, str | None, str]:
@@ -230,6 +232,8 @@ class Calibrator:
             todo.append(self.capture())
         elif sub == "delete" and self.state:
             self.delete_nearest()
+        if sub in ("flood", "node", "color", "next", "next_pair") or (sub == "pixel_light" and self.state):
+            self._remember()
         self.publish()
         return todo
 
@@ -414,14 +418,35 @@ class Calibrator:
         self._predict()
         self.flood_dirty = True
 
-    def _save(self, luts: dict) -> None:
-        path = self.d.config.lut_path
+    def _selected(self) -> dict:
+        flood, node, color = self.selections()
+        return {"flood": flood, "node": node, "color": color}
+
+    def _remember(self) -> None:
+        """Save the selections (only when they changed) so a restart keeps them."""
+        if self._selected() != {k: self.d.config.lut_selected.get(k) for k in ("flood", "node", "color")}:
+            self._save(dict(self.d.config.lut_pairs), quiet=True)
+
+    def _save(self, luts: dict, quiet: bool = False) -> bool:
+        path = os.path.abspath(self.d.config.lut_path)
         if self.d.dry_run:
             self.d.log.info(f"[dry-run] not writing {path}")
-            return
-        save_luts(path, luts)
-        self.d.reload()
+            return False
+        try:
+            save_luts(path, luts, self._selected())
+        except OSError as e:
+            self.d.log.error(f"calibration: couldn't write {path}: {e!r}; nothing was saved")
+            self.save_error = f"{path}: {e}"
+            self.publish()
+            return False
+        self.save_error = None
+        if not quiet:
+            n = sum(len(v) for v in luts.values())
+            self.d.log.info(f"calibration: saved {n} pair(s) to {path}")
+        if not self.d.reload():
+            self.d.log.error(f"calibration: {path} was written but the config didn't reload")
         self.publish()
+        return True
 
     # ---- status --------------------------------------------------------------------------
     def publish(self) -> None:
@@ -440,9 +465,14 @@ class Calibrator:
             pub("status/calibrate_flood_light", {"state": "OFF"})
         lut_name = self.d.config.floods[flood].lut if flood in self.d.config.floods else None
         pairs = self.d.config.lut_pairs.get(lut_name, ()) if lut_name else ()
-        pub("status/flood_lut", len(pairs))
+        tables = {k: len(v) for k, v in self.d.config.lut_pairs.items()}
+        # state = pairs in every table, so switching the selected flood never looks like a loss
+        pub("status/flood_lut", sum(tables.values()))
         pub("status/flood_lut_info", {
+            "tables": tables,
             "flood": flood, "lut": lut_name or "off", "pairs": len(pairs),
+            "file": os.path.abspath(self.d.config.lut_path),
+            "save_error": self.save_error,
             "last_capture": self.last_capture,
             "list": [p.as_yaml() for p in pairs],
         })

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import random
 import time
 from collections import deque
@@ -69,6 +70,12 @@ class Director:
         self.flood_resend: dict = {}  # what the flood_retry resends next
         self.flood_held: dict = {}    # calibration: payloads that win over the scene
         self.cal = Calibrator(self)
+        lut_file = os.path.abspath(self.config.lut_path)
+        if self.config.lut_pairs:
+            tables = ", ".join(f"{k} {len(v)}" for k, v in self.config.lut_pairs.items())
+            self.log.info(f"flood LUT pairs from {lut_file}: {tables}")
+        else:
+            self.log.info(f"no flood LUT pairs yet ({lut_file})")
         self._reset_memory()
 
     def _reset_memory(self) -> None:

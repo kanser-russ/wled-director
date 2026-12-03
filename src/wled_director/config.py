@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .flood_lut import DEFAULT_REACH, FloodLut, load_luts
+from .flood_lut import DEFAULT_REACH, FloodLut, load_lut_file
 from .frozen import FrozenDict, freeze
 from .names import apply_groups
 from .tags import ConfigError, load_file
@@ -131,7 +131,7 @@ class Config:
         reach = lut_cfg.get("reach", DEFAULT_REACH)
         self.lut_reach: float | None = None if reach in (None, False, "off", 0) else float(reach)
         self.lut_path = os.path.join(path, str(lut_cfg.get("file", "flood_lut.yaml")))
-        self.lut_pairs = load_luts(self.lut_path)
+        self.lut_pairs, self.lut_selected = load_lut_file(self.lut_path)
         self.zones: dict[str, Zone] = {}
         for name, z in (t.get("zones") or {}).items():
             targets = z.get("targets") or ()

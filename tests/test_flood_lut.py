@@ -162,3 +162,14 @@ async def test_calibration_flow(router, tmp_path):  # noqa: F811
     # the scene's red flood now goes through the LUT
     assert d.config.flood_lut("f1") is not None
     await d.nodes.close()
+
+
+def test_save_keeps_selected_and_backup(tmp_path):
+    from wled_director.flood_lut import load_lut_file
+    path = str(tmp_path / "flood_lut.yaml")
+    save_luts(path, {"f1": (Pair((255, 0, 0), (255, 20, 0)),)}, {"flood": "f1", "node": "a", "color": None})
+    save_luts(path, {"f1": ()}, {"flood": "f1"})
+    luts, sel = load_lut_file(path)
+    assert sel == {"flood": "f1"} and luts == {"f1": ()}
+    old, _ = load_lut_file(path + ".bak")
+    assert len(old["f1"]) == 1
