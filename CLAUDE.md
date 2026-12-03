@@ -160,6 +160,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
 
 ## Working style Russ likes
 
+- Scene and show type `name:` in Title Case, no commas: separate parts with
+  " - " (e.g. `Red - Green - Blue`, `Ripples - White on RGB`).
 - Plain explanations, mark guesses clearly and ask him to confirm.
 - Every new automatic behaviour gets a knob with an "off".
 - Keep WLED's own JSON structure in YAML so it stays familiar.

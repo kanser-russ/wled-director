@@ -1,5 +1,5 @@
 ## shows/warm_white.yaml  -  OLD show type warm_white (in the old _config.yaml)
-name: Warm white
+name: Warm White
 description: Steady warm white.
 
 defaults:
@@ -10,7 +10,7 @@ defaults:
 
 scenes:
   solid_white:
-    name: Warm white
+    name: Warm White
     description: Everything solid warm white at reduced brightness.
     duration: 1200
     zones:
