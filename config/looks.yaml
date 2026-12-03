@@ -30,6 +30,7 @@
 
 # ---------- calm / static -------------------------------------------
 solid:                            # OLD preset solid (col warm_white); shows set the colour
+  description: One solid color, the scene's primary.
   busyness: 0
   motion: static
   dims: [1d, 2d]
@@ -37,30 +38,35 @@ solid:                            # OLD preset solid (col warm_white); shows set
     - { fx: Solid, pal: "* Colors Only", col: [!pick primary, black, black] }
 
 solid_white:                      # OLD preset: solid_white
+  description: Solid white.
   busyness: 0
   motion: static
   seg:
     - { fx: Solid, pal: "* Colors Only", col: [white, black, black] }
 
 solid_warm_white:                 # OLD preset: solid_warm_white
+  description: Solid warm white.
   busyness: 0
   motion: static
   seg:
     - { fx: Solid, pal: "* Colors Only", col: [warm_white, black, black] }
 
 solid_white_temps:                # NEW: one look for both, picks a white temperature
+  description: Solid white in a randomly picked temperature, warm to cool.
   busyness: 0
   motion: static
   seg:
     - { fx: Solid, pal: "* Colors Only", col: [!pick white_temps, black, black] }
 
 solid_accent:                     # NEW: solid red, green, blue... from the scheme
+  description: Solid in the scene's accent color, like red, green or blue.
   busyness: 0
   motion: static
   seg:
     - { fx: Solid, pal: 0, col: [!pick accent, black, black] }
 
 solid_glitter:                    # OLD preset: solid_glitter
+  description: Solid color with white glitter - color from the bright RGBW set, random glitter amount.
   busyness: 20
   motion: twinkle
   seg:
@@ -70,6 +76,7 @@ solid_glitter:                    # OLD preset: solid_glitter
       ix: !rand 145~105             # OLD: $rand_int<ix>(40,250)
 
 colorful:                         # OLD preset: colorful (still, generic for show colours)
+  description: Still blend of white and warm white.
   busyness: 5
   motion: static
   seg:
@@ -78,6 +85,7 @@ colorful:                         # OLD preset: colorful (still, generic for sho
     seg: [{ spc: 1 }]
 
 colorful_moving:                  # OLD preset: colorful_moving
+  description: White and warm white bands slowly moving along the strip, random speed.
   busyness: 35
   motion: chase
   seg:
@@ -86,6 +94,7 @@ colorful_moving:                  # OLD preset: colorful_moving
     seg: [{ spc: 1 }]
 
 twinklefox_whites:                # OLD preset: twinklefox_whites
+  description: Cool and warm white twinkling like fairy lights, random speed and density.
   busyness: 30~15                 # 15 at the slowest sx, 45 at the fastest
   motion: twinkle
   wild_keys: [sx, ix]             # ix is density on this effect, so let wildness move it
@@ -97,12 +106,14 @@ twinklefox_whites:                # OLD preset: twinklefox_whites
       ix: !rand 152~102           # OLD: $rand_int<ix1>(50,255)
 
 warm_white_blends:                # OLD preset: warm_white_blends
+  description: Slow, gentle blend between warm white and white.
   busyness: 15
   motion: flow
   seg:
     - { fx: Blends, pal: "* Colors 1&2", col: [warm_white, white, black] }
 
 xmas_blends:                      # OLD preset: xmas_blends
+  description: Red and green blending slowly into each other, random speed.
   busyness: 25
   motion: flow
   seg:
@@ -113,12 +124,14 @@ xmas_blends:                      # OLD preset: xmas_blends
       ix: !rand 112~88            # OLD: $rand_int<ix>(25,200)
 
 fade:                             # OLD preset: fade
+  description: Green and red fading back and forth, random speed.
   busyness: 20
   motion: wave
   seg:
     - { fx: Fade, pal: "* Color 1", col: [green, red, black], sx: !rand 125~75 }   # OLD: (50,200)
 
 fairy_twinkle:                    # OLD preset: fairy_twinkle (generic for show colours)
+  description: Soft white and warm white fairy-light twinkle, random speed and density.
   busyness: 25
   motion: twinkle
   seg:
@@ -128,6 +141,7 @@ fairy_twinkle:                    # OLD preset: fairy_twinkle (generic for show 
     seg: [{ spc: 1 }]
 
 color_twinkles:                   # OLD preset: color_twinkles
+  description: White and warm white twinkles fading in and out, random speed and density.
   busyness: 30
   motion: twinkle
   seg:
@@ -135,6 +149,7 @@ color_twinkles:                   # OLD preset: color_twinkles
         sx: !rand 105~105, ix: !rand 138~118 }     # OLD: (0,210) / (20,255)
 
 hue_cane_twinkles:                # OLD preset: hue_cane_twinkles
+  description: Twinkles of one random color with white, candy cane style.
   busyness: 30
   motion: twinkle
   transition: 20
@@ -143,6 +158,7 @@ hue_cane_twinkles:                # OLD preset: hue_cane_twinkles
         ix: !rand 138~118, sx: !rand 105~105 }
 
 twinkle_soft:                     # NEW
+  description: Soft twinkle in the scene's primary and neutral colors.
   busyness: 25
   motion: twinkle
   seg:
@@ -153,12 +169,14 @@ twinkle_soft:                     # NEW
       ix: !rand 120~60
 
 noise2:                           # OLD preset: noise2
+  description: Slow drifting noise in the scene's colors.
   busyness: 20
   motion: flow
   seg:
     - { fx: Noise 2, pal: "* Colors Only", sx: !rand 125~25, rev: true }   # OLD: (100,150)
 
 noise_flow:                       # NEW: noise2 in scheme colours, also fine on the pixel tree
+  description: Slow drifting noise in primary and neutral - works on the pixel tree too.
   busyness: 20
   motion: flow
   dims: [1d, 2d]
@@ -166,6 +184,7 @@ noise_flow:                       # NEW: noise2 in scheme colours, also fine on 
     - { fx: Noise 2, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
 
 candle:                           # OLD preset: candle
+  description: Flickering candle flames in warm fire colors, random speed.
   busyness: 20
   motion: flicker
   own_palette: true
@@ -176,6 +195,7 @@ candle:                           # OLD preset: candle
 
 # ---------- medium ---------------------------------------------------
 dissolve:                         # OLD preset: dissolve
+  description: Green and red dissolving into each other, random speckle.
   busyness: 45
   motion: twinkle
   seg:
@@ -183,6 +203,7 @@ dissolve:                         # OLD preset: dissolve
         sx: !rand 142~112, ix: !rand 152~102 }     # OLD: (30,255) / (50,255)
 
 oscillate:                        # OLD preset: oscillate
+  description: Green and red bands swinging back and forth, random speed.
   busyness: 50
   motion: wave
   seg:
@@ -190,6 +211,7 @@ oscillate:                        # OLD preset: oscillate
         sx: !rand 200~25, ix: !rand 100~75 }       # OLD: (175,225) / (25,175)
 
 flow:                             # OLD preset: flow
+  description: Flowing bands in a randomly picked colorful palette, random speed.
   busyness: 50
   motion: flow
   own_palette: true
@@ -197,12 +219,14 @@ flow:                             # OLD preset: flow
     - { fx: Flow, pal: !pick colorful_pals, sx: !rand 120~90, ix: !rand 130~100 }  # OLD: (30,210) / (30,230)
 
 flow_multi:                       # OLD preset: flow_multi
+  description: Flowing bands in the scene's colors, random speed.
   busyness: 50
   motion: flow
   seg:
     - { fx: Flow, pal: "* Colors Only", sx: !rand 120~90, ix: !rand 130~100 }
 
 dynamic_smooth:                   # OLD preset: dynamic_smooth
+  description: Smoothly shifting colors from a colorful palette - quick and busy.
   busyness: 55
   motion: twinkle
   own_palette: true
@@ -210,6 +234,7 @@ dynamic_smooth:                   # OLD preset: dynamic_smooth
     - { fx: Dynamic Smooth, pal: !pick colorful_pals, sx: !rand 238~18, ix: !rand 202~52 }
 
 hue_ripple:                       # OLD preset: hue_ripple
+  description: White ripples over a random hue, random speed and spread.
   busyness: 50
   motion: burst
   seg:
@@ -220,6 +245,7 @@ hue_ripple:                       # OLD preset: hue_ripple
       ix: !rand 178~78            # OLD: $rand_int<ix>(100,255)
 
 ripple:                           # OLD preset: ripple
+  description: Colorful ripples spreading from random points, palette picked from the colorful set.
   busyness: 50
   motion: burst
   own_palette: true
@@ -228,6 +254,7 @@ ripple:                           # OLD preset: ripple
         sx: !rand 52~38, ix: !rand 152~102 }       # OLD: (15,90) / (50,255)
 
 ripple_rnd_white:                 # OLD preset: ripple_rnd_white
+  description: Ripples cycling through random colors over a dim white background.
   busyness: 45
   motion: burst
   own_palette: true
@@ -238,6 +265,7 @@ ripple_rnd_white:                 # OLD preset: ripple_rnd_white
     seg: [{ mi: true }]
 
 chunchun:                         # OLD preset: chunchun
+  description: Little streams of colored dots flying along the strip, random speed.
   busyness: 50
   motion: chase
   seg:
@@ -246,6 +274,7 @@ chunchun:                         # OLD preset: chunchun
     seg: [{ spc: 1 }]
 
 chase2:                           # OLD preset: chase2
+  description: Two-color chase, random speed and spacing.
   busyness: 55
   motion: chase
   seg:
@@ -255,6 +284,7 @@ chase2:                           # OLD preset: chase2
     seg: [{ spc: 1 }]
 
 chase3:                           # OLD preset: chase3
+  description: Three-color chase, random speed and spacing.
   busyness: 55
   motion: chase
   seg:
@@ -264,12 +294,14 @@ chase3:                           # OLD preset: chase3
     seg: [{ spc: 1 }]
 
 candy_cane_chase:                 # NEW: exact, no randomness at all
+  description: Red and white candy cane stripes chasing along - fixed speed, no randomness.
   busyness: 45
   motion: chase
   seg:
     - { fx: Chase 2, pal: "* Colors 1&2", col: [red, white, black], sx: 96, ix: 128 }
 
 rainbow:                          # OLD preset: rainbow
+  description: Rainbow washing along the strip, random speed.
   busyness: 50
   motion: flow
   own_palette: true
@@ -279,6 +311,7 @@ rainbow:                          # OLD preset: rainbow
     seg: [{ mi: true }]
 
 rainbow_runner:                   # OLD preset: rainbow_runner
+  description: Stripes of rainbow colors running along the strip, random speed.
   busyness: 55
   motion: chase
   own_palette: true
@@ -288,6 +321,7 @@ rainbow_runner:                   # OLD preset: rainbow_runner
     seg: [{ mi: true }]
 
 sinelon_rainbow:                  # OLD preset: sinelon_rainbow (sx and ix shared one roll, <fx1>)
+  description: A rainbow dot sweeping back and forth with a fading trail, random speed.
   busyness: 55
   motion: chase
   own_palette: true
@@ -296,6 +330,7 @@ sinelon_rainbow:                  # OLD preset: sinelon_rainbow (sx and ix share
         sx: !rand { range: [60, 220], as: sinelon } }
 
 noise3_rainbow:                   # OLD preset: noise3_rainbow
+  description: Slowly drifting rainbow noise.
   busyness: 40
   motion: flow
   own_palette: true
@@ -306,6 +341,7 @@ noise3_rainbow:                   # OLD preset: noise3_rainbow
 
 # ---------- busy -----------------------------------------------------
 rolling_balls:                    # OLD preset: rolling_balls
+  description: Colored balls bouncing along the strip, colors from the RGBW set, random speed.
   busyness: 70
   motion: chase
   seg:
@@ -319,6 +355,7 @@ rolling_balls:                    # OLD preset: rolling_balls
     seg: [{ spc: 1 }]
 
 scanner_dual:                     # OLD preset: scanner_dual
+  description: Two dots scanning in opposite directions, colors from a colorful palette.
   busyness: 75
   motion: chase
   own_palette: true
@@ -326,12 +363,14 @@ scanner_dual:                     # OLD preset: scanner_dual
     - { fx: Scanner Dual, pal: !pick colorful_pals, sx: !rand 85~35, ix: !rand 75~25 }
 
 scanner_dual_multi:               # OLD preset: scanner_dual_multi
+  description: Two dots scanning in opposite directions, default palette.
   busyness: 75
   motion: chase
   seg:
     - { fx: Scanner Dual, pal: 0, sx: !rand 85~35, ix: !rand 75~25 }
 
 fireworks_starburst:              # OLD preset: fireworks_starburst (black background)
+  description: Starbursts of color exploding on a dark background, random speed.
   busyness: 80
   motion: burst
   seg:
@@ -339,6 +378,7 @@ fireworks_starburst:              # OLD preset: fireworks_starburst (black backg
         sx: !rand 158~98, ix: !rand 128~127 }      # OLD: (60,255) / 0..255
 
 fireworks_starburst_dim:          # OLD preset: fireworks_starburst_dim (dim background)
+  description: Starbursts of color exploding over a dim white background.
   busyness: 80
   motion: burst
   seg:
@@ -346,6 +386,7 @@ fireworks_starburst_dim:          # OLD preset: fireworks_starburst_dim (dim bac
         sx: !rand 158~98, ix: !rand 128~127 }
 
 fireworks_1d:                     # OLD preset: fireworks_1d
+  description: Fireworks bursting along the strip, colors from the fireworks palettes.
   busyness: 75
   motion: burst
   own_palette: true
@@ -360,6 +401,7 @@ christmas:
   tree:                           # the pixel tree (2D) and its star
     # 2D candidates from the design doc; untested on the tree.
     rainbow_spiral:
+      description: Rainbow DNA spiral winding up the pixel tree (2D).
       busyness: 60
       motion: flow
       dims: [2d]
@@ -371,6 +413,7 @@ christmas:
         star: { warm_sparkle: 40, rainbow_star: 30, solid_accent: 30 }
 
     polar_lights:
+      description: Slow polar lights curtains in primary and secondary (2D).
       busyness: 25
       motion: flow
       dims: [2d]
@@ -378,6 +421,7 @@ christmas:
         - { fx: Polar Lights, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
 
     drift_2d:
+      description: Slowly drifting swirl in primary and neutral (2D).
       busyness: 25
       motion: flow
       dims: [2d]
@@ -385,6 +429,7 @@ christmas:
         - { fx: Drift, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
 
     soap_2d:
+      description: Soap-bubble color swirls in primary and secondary (2D).
       busyness: 30
       motion: flow
       dims: [2d]
@@ -392,6 +437,7 @@ christmas:
         - { fx: Soap, pal: "* Colors 1&2", col: [!pick primary, !pick secondary, black], sx: !rand 60~30 }
 
     sindots_2d:
+      description: Sine-wave dots twinkling in primary and neutral (2D).
       busyness: 30
       motion: twinkle
       dims: [2d]
@@ -399,12 +445,14 @@ christmas:
         - { fx: Sindots, pal: "* Colors 1&2", col: [!pick primary, !pick neutral, black], sx: !rand 60~30 }
 
     warm_sparkle:
+      description: Warm white sparkles - a gentle glitter, good for the star.
       busyness: 20
       motion: twinkle
       seg:
         - { fx: Sparkle, pal: 0, col: [warm_white, black, black], sx: !rand 60~20 }
 
     rainbow_star:
+      description: Rainbow washing over the star.
       busyness: 40
       motion: flow
       own_palette: true
@@ -418,54 +466,63 @@ christmas:
     # 10 = hands, 11-14 = wings, with ledmap 0. The old presets below are copied
     # exactly as WLED "i" arrays ([start, stop, colour] / [index, colour]).
     pastels_1:                  # OLD preset: angel_pastels_1
+      description: Soft pastels - pale blue skirt, pink hands and wings, cream top.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, D0D0FF, 10, 13, FFD0D0, 14, FFF0D0, 15, FFF0D0] }
 
     pastels_2:
+      description: Soft pastels - pink skirt, pale blue hands and wings, cream top.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, FFD0D0, 10, 13, D0D0FF, 14, FFF0D0, 15, FFF0D0] }
 
     warm_white:
+      description: All warm white.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 13, FFF0E0, 14, FFF0D0, 15, FFF0D0] }
 
     pure_white:
+      description: All pure white.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 13, FFFFFF, 14, FFF0E0, 15, FFF0E0] }
 
     rgb_1:
+      description: Green skirt, blue wings, red top.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, 00FF00, 10, 13, 0000FF, 14, FF0000, 15, FF0000] }
 
     rgb_2:
+      description: Red skirt, blue wings, green top.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, FF0000, 10, 13, 0000FF, 14, 00FF00, 15, 00FF00] }
 
     rgw_1:
+      description: Red skirt, green wings, white top.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, FF0000, 10, 13, 00FF00, 14, FFF0F0, 15, FFF0F0] }
 
     rgw_2:
+      description: Green skirt, red wings, white top.
       zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, 00FF00, 10, 13, FF0000, 14, FFF0F0, 15, FFF0F0] }
 
     two_tone:                   # NEW: one look for the six above, colours from the scheme
+      description: Skirt in the scene's primary, wings in its accent, warm white head and hands.
       zones: [angel]
       busyness: 0
       motion: static
@@ -478,6 +535,7 @@ christmas:
         hands: warm_white
 
     match_trees:                # OLD: angel_match_skirt (copy: tree-in on the skirt)
+      description: Skirt copies whatever the trees are playing, warm white top.
       zones: [angel]
       busyness: 0~20
       motion: static
@@ -489,6 +547,7 @@ christmas:
         - { n: Top, fx: Solid, pal: 0, col: [warm_white, black, black] }
 
     match_wings:                # OLD: angel_match_wings (copy: tree-in on the wings)
+      description: Wings copy whatever the trees are playing, warm white skirt and top.
       zones: [angel]
       busyness: 0~20
       motion: static
@@ -500,6 +559,7 @@ christmas:
         - { n: Top,   fx: Solid, pal: 0, col: [warm_white, black, black] }
 
     wings_effect:               # NEW: any effect on the wings
+      description: Twinkling wings in primary and white, neutral skirt, warm white top.
       zones: [angel]
       busyness: 30
       motion: twinkle
@@ -514,12 +574,14 @@ christmas:
 # Inside this group a colour like orange means halloween.orange (colors.yaml).
 halloween:
   phase:                         # OLD preset: hw_phase (Halloween)
+    description: Slow plasma in the scene's primary color.
     busyness: 25
     motion: flow
     seg:
       - { fx: Plasma, pal: "* Colors Only", col: [!pick primary, black, black], sx: 45, ix: 55 }
 
   candle_flicker:                   # NEW: replaces the four Halloween pumpkin blocks
+    description: Flickering orange candle glow, for the pumpkins.
     busyness: 20
     motion: flicker
     seg:
@@ -528,6 +590,7 @@ halloween:
 
 # ---------- plain colours (single-scene show types) ------------------
 solid_uv:
+  description: Solid UV (blacklight).
   busyness: 0
   motion: static
   seg:
