@@ -71,6 +71,8 @@ class Director:
         self.flood_held: dict = {}    # calibration: payloads that win over the scene
         self.cal = Calibrator(self)
         lut_file = os.path.abspath(self.config.lut_path)
+        for note in self.config.lut_migrated:
+            self.log.info(f"flood LUT: {note} (written on the next save)")
         if self.config.lut_pairs:
             tables = ", ".join(f"{k} {len(v)}" for k, v in self.config.lut_pairs.items())
             self.log.info(f"flood LUT pairs from {lut_file}: {tables}")
@@ -175,9 +177,7 @@ class Director:
         self.announced_types = None
         self.publish_show_types()
         if self.config.mqtt.get("discovery", True):
-            if (self.config.setting("calibration") or {}).get("discovery", True):
-                self.mqtt.announce_calibration(self.cal.floods(), self.cal.nodes(),
-                                               list(self.cal.colors()) + ["custom"])
+            self.announce_calibration()
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
         self.pub("status/duration_scale", round(self.duration_scale * 100, 1))
         self.publish_scene()
@@ -353,9 +353,26 @@ class Director:
             self.log.info(f"[dry-run] calibration flood {name} <- {json.dumps(payload)}")
             return
         self._publish_floods({name: payload})
+        self.flood_resend = dict(self.flood_held)  # resend every held flood
 
     def release_flood(self, name: str | None) -> None:
         self.flood_held.pop(name, None)
+
+    def restore_flood(self, name: str | None) -> None:
+        """Release a held flood and put its scene state back now."""
+        self.release_flood(name)
+        p = self.last_floods.get(name)
+        if p is not None and not self.dry_run:
+            self._publish_floods({name: p})
+            self.flood_resend = {**self.flood_held, name: p}
+
+    def announce_calibration(self) -> None:
+        if (self.mqtt is None or not self.config.mqtt.get("discovery", True)
+                or not (self.config.setting("calibration") or {}).get("discovery", True)):
+            return
+        self.cal.selections()
+        self.mqtt.announce_calibration(list(self.cal.groups()), self.cal.floods(), self.cal.nodes(),
+                                       list(self.cal.colors()) + ["custom"])
 
     async def resend_node(self, name: str | None) -> None:
         if name and not self.dry_run:

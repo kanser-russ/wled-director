@@ -213,17 +213,28 @@ maths (`flood_lut.py`):
 - Zero pairs = no correction (old `correct:` behaviour). With pairs the LUT
   replaces `correct: r/g/b/hue`; `correct: bri` still applies.
 - Pairs live in `config/flood_lut.yaml`, git-ignored (Russ: other people's
-  floods differ), written only by the director. A flood's `lut:` in
-  nodes.yaml names its table (default its own name; same-model floods can
-  share; `lut: off`). A capture within `replace_within` (24) of a pair, or
-  with the same colour name, replaces it.
+  floods differ), written by the director (fsync + rename, previous version
+  kept as `.bak`; `_selected` remembers the calibration selects). A capture
+  within `replace_within` (24) of a pair, or with the same colour name,
+  replaces it.
+- LUT groups (Russ, 2026-12-03): a flood's `lut:` in nodes.yaml names its
+  group = its table. Same-make floods share one group (the four BLE floods);
+  the Hue bulb (via HA, very different colour) has its own. Default: the
+  flood's own name; `lut: off`. Pairs saved under a flood's own name before
+  it joined a group are merged into the group at load (pairs within
+  `replace_within` of a group pair skipped) and the old table is dropped on
+  the next save.
 
 Calibration mode (`calibrate.py`) runs entirely through the director's own
 MQTT topics announced by discovery, so HA needs no helpers or automations:
-switch "Calibrate floods", selects "Calibration reference flood" / "Calibration reference WLED" / test colour,
+switch "Calibrate floods", selects "Calibration LUT group" (re-announces the
+flood select with only that group's floods) / "Calibration reference flood" /
+"Calibration reference WLED" / test colour,
 button "Next test colour", lights "Calibration pixel" (reference node,
 Solid) and "Calibration flood light" (raw flood, no LUT), buttons "Capture
-LUT pair" and "Delete nearest LUT pair", sensor "Flood LUT pairs".
+LUT pair" and "Delete nearest LUT pair", sensor "Flood LUT pairs" (total
+over every group; attributes: per-group counts, members, the selected
+group's pairs, file path, last save error).
 
 - On: scene and animate timers pause (other nodes keep their current
   effect), the reference node is held Solid in the test colour (scene sends

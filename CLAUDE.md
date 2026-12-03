@@ -109,6 +109,10 @@ checks the real `config/`). Run `wled-director check` after any config change.
   and written only by calibration mode. Calibration is all director-owned HA
   entities via discovery (no HA automations). The flood ESP32 subscribes to
   MQTT directly; ESPHome reports `.../state`. See "Flood colour matching" in the design doc.
+- LUT groups (Dec 2026): nodes.yaml floods `lut: <group>`; members share one
+  table; HA select "Calibration LUT group" filters the flood select. Old
+  per-flood tables merge into the group at load. Calibration selects are
+  remembered in flood_lut.yaml `_selected`.
 
 ## Choices made while building 2.0 (marked for Russ to confirm)
 
@@ -131,7 +135,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   parts-based angel looks are weight 0 in `menus.yaml`; the old exact "i" presets are used.
 - Flood LUT blending: normalised RGB, inverse squared distance, `reach` 120
   pull to no correction, `replace_within` 24; each flood has its own table by
-  default (rgb-1/rgb-2 could share with `lut:`). Defaults are guesses to tune.
+  default unless `lut:` puts it in a LUT group. Defaults are guesses to tune.
 - Calibration defaults (flood rgb-1 vs node porch, 30 min timeout, pixel bri 128)
   are guesses; test colours default to every distinct named colour.
 - With a LUT, a dim scene colour's level moves into flood brightness (ESPHome

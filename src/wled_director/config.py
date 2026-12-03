@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .flood_lut import DEFAULT_REACH, FloodLut, load_lut_file
+from .flood_lut import DEFAULT_REACH, DEFAULT_REPLACE_WITHIN, FloodLut, distance, load_lut_file
 from .frozen import FrozenDict, freeze
 from .names import apply_groups
 from .tags import ConfigError, load_file
@@ -132,6 +132,7 @@ class Config:
         self.lut_reach: float | None = None if reach in (None, False, "off", 0) else float(reach)
         self.lut_path = os.path.join(path, str(lut_cfg.get("file", "flood_lut.yaml")))
         self.lut_pairs, self.lut_selected = load_lut_file(self.lut_path)
+        self.lut_migrated = self._migrate_luts(float(lut_cfg.get("replace_within", DEFAULT_REPLACE_WITHIN) or 0))
         self.zones: dict[str, Zone] = {}
         for name, z in (t.get("zones") or {}).items():
             targets = z.get("targets") or ()
@@ -140,6 +141,34 @@ class Config:
             self.zones[name] = Zone(
                 name, tuple(targets), z.get("follows"), z.get("default"), z.get("wled"), z.get("vary")
             )
+
+    def _migrate_luts(self, within: float) -> list[str]:
+        """A flood that moved into a LUT group (lut: other name) brings the
+        pairs saved under its own name along: they join the group's table,
+        skipping any within replace_within of a pair the group already has.
+        In memory only; the next save writes the group and drops the old table."""
+        notes = []
+        for name, f in self.floods.items():
+            if not f.lut or f.lut == name or name not in self.lut_pairs or name in self.lut_groups():
+                continue
+            group = list(self.lut_pairs.get(f.lut, ()))
+            old = self.lut_pairs.pop(name)
+            added = 0
+            for p in old:
+                if all(distance(p.pixel, q.pixel) > max(within, 0.5) for q in group):
+                    group.append(p)
+                    added += 1
+            self.lut_pairs[f.lut] = tuple(group)
+            notes.append(f"{name}: {added} of {len(old)} pair(s) moved into LUT group {f.lut}")
+        return notes
+
+    def lut_groups(self) -> dict[str, list[str]]:
+        """LUT group (table) name -> the enabled floods that use it."""
+        out: dict[str, list[str]] = {}
+        for name, f in self.floods.items():
+            if f.lut and not f.disabled:
+                out.setdefault(f.lut, []).append(name)
+        return out
 
     @staticmethod
     def _node(name: str, n: Mapping) -> Node:

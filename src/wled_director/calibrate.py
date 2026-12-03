@@ -5,7 +5,8 @@ Everything goes through the director's own MQTT topics, announced to Home
 Assistant by discovery (mqtt.py announce_calibration):
 
   wled_director/calibrate/set          ON / OFF       switch "Calibrate floods"
-  wled_director/calibrate/flood        flood name     select "Calibration reference flood"
+  wled_director/calibrate/lut          group name     select "Calibration LUT group" (floods sharing one table)
+  wled_director/calibrate/flood        flood name     select "Calibration reference flood" (members of the group)
   wled_director/calibrate/node         node name      select "Calibration reference WLED"
   wled_director/calibrate/color        colour name    select "Test colour" (or "custom")
   wled_director/calibrate/next         any            button "Next test colour"
@@ -84,6 +85,7 @@ class Calibrator:
         self.d = director
         self.state: CalState | None = None
         # selections survive leaving calibration (not restarts)
+        self.group: str | None = None  # LUT group
         self.flood: str | None = None
         self.node: str | None = None
         self.color: str | None = None
@@ -112,8 +114,15 @@ class Calibrator:
     def cfg(self):
         return self.d.config.setting("calibration") or {}
 
+    def groups(self) -> dict[str, list[str]]:
+        """LUT group -> its enabled floods (nodes.yaml floods `lut:`)."""
+        return self.d.config.lut_groups()
+
     def floods(self) -> list[str]:
-        return [n for n, f in self.d.config.floods.items() if not f.disabled]
+        """The floods of the selected LUT group (what the flood select offers)."""
+        groups = self.groups()
+        self.group = self._pick(self.group, list(groups), "lut")
+        return list(groups.get(self.group, ()))
 
     def nodes(self) -> list[str]:
         return [n.name for n in self.d.config.enabled_nodes()]
@@ -145,7 +154,7 @@ class Calibrator:
         return options[0] if options else None
 
     def selections(self) -> tuple[str | None, str | None, str]:
-        self.flood = self._pick(self.flood, self.floods(), "flood")
+        self.flood = self._pick(self.flood, self.floods(), "flood")  # floods() picks the group
         self.node = self._pick(self.node, self.nodes(), "node")
         cols = list(self.colors())
         if self.color != CUSTOM:
@@ -167,11 +176,22 @@ class Calibrator:
                 todo.append(self.enter())
             elif not on and self.active:
                 todo.append(self.leave("switched off"))
+        elif sub == "lut" and payload in self.groups():
+            old_group, old = self.group, self.flood
+            self.group = payload
+            if old_group != payload:
+                self.selections()  # flood -> a member of the new group
+                self.d.announce_calibration()  # the flood select now lists this group's floods
+                if self.state and old != self.flood:
+                    self.d.restore_flood(old)
+                    self.state.flood = self.flood
+                    self._predict()
+                    self.flood_dirty = True
         elif sub == "flood" and payload in self.floods():
             old = self.flood
             self.flood = payload
             if self.state and old != payload:
-                self.d.release_flood(old)
+                self.d.restore_flood(old)
                 self.state.flood = payload
                 self._predict()
                 self.flood_dirty = True
@@ -232,7 +252,7 @@ class Calibrator:
             todo.append(self.capture())
         elif sub == "delete" and self.state:
             self.delete_nearest()
-        if sub in ("flood", "node", "color", "next", "next_pair") or (sub == "pixel_light" and self.state):
+        if sub in ("lut", "flood", "node", "color", "next", "next_pair") or (sub == "pixel_light" and self.state):
             self._remember()
         self.publish()
         return todo
@@ -420,11 +440,11 @@ class Calibrator:
 
     def _selected(self) -> dict:
         flood, node, color = self.selections()
-        return {"flood": flood, "node": node, "color": color}
+        return {"lut": self.group, "flood": flood, "node": node, "color": color}
 
     def _remember(self) -> None:
         """Save the selections (only when they changed) so a restart keeps them."""
-        if self._selected() != {k: self.d.config.lut_selected.get(k) for k in ("flood", "node", "color")}:
+        if self._selected() != {k: self.d.config.lut_selected.get(k) for k in ("lut", "flood", "node", "color")}:
             self._save(dict(self.d.config.lut_pairs), quiet=True)
 
     def _save(self, luts: dict, quiet: bool = False) -> bool:
@@ -454,6 +474,7 @@ class Calibrator:
         st = self.state
         pub = self.d.pub
         pub("status/calibrate", "ON" if st else "OFF")
+        pub("status/calibrate_lut", self.group or "")
         pub("status/calibrate_flood", flood or "")
         pub("status/calibrate_node", node or "")
         pub("status/calibrate_color", color or CUSTOM)
@@ -470,6 +491,7 @@ class Calibrator:
         pub("status/flood_lut", sum(tables.values()))
         pub("status/flood_lut_info", {
             "tables": tables,
+            "groups": self.groups(),
             "flood": flood, "lut": lut_name or "off", "pairs": len(pairs),
             "file": os.path.abspath(self.d.config.lut_path),
             "save_error": self.save_error,

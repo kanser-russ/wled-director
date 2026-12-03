@@ -117,7 +117,8 @@ async def test_calibration_flow(router, tmp_path):  # noqa: F811
 
     d.mqtt = FakeMqtt()
     d.publish_all()
-    assert "f1" in published["cal_announced"][0] and "custom" in published["cal_announced"][2]
+    assert published["cal_announced"][0] == ["f1"] and published["cal_announced"][1] == ["f1"]
+    assert "custom" in published["cal_announced"][3]
     await d.step()                                   # a scene is running
     ends = d.scene_ends
     d.queue.put_nowait(("calibrate/node", "a"))
@@ -173,3 +174,59 @@ def test_save_keeps_selected_and_backup(tmp_path):
     assert sel == {"flood": "f1"} and luts == {"f1": ()}
     old, _ = load_lut_file(path + ".bak")
     assert len(old["f1"]) == 1
+
+
+GROUPS = MINI.replace(
+    "    f1: { topic: floods/f1, correct: { bri: 128 } }",
+    "    f1: { topic: floods/f1, lut: ble }\n"
+    "    f2: { topic: floods/f2, lut: ble }\n"
+    "    bulb: { topic: lamps/bulb/command, lut: hue_bulb }")
+
+
+def test_lut_groups_and_migration(tmp_path):
+    from wled_director.config import load_config
+    (tmp_path / "_config.yaml").write_text(GROUPS)
+    (tmp_path / "flood_lut.yaml").write_text(
+        "ble:\n  - {pixel: [255, 0, 0], flood: [255, 30, 0]}\n"
+        "f2:\n  - {pixel: [255, 5, 0], flood: [255, 50, 0]}\n"      # near ble's red: skipped
+        "  - {pixel: [0, 0, 255], flood: [0, 10, 255]}\n")           # new: joins ble
+    cfg = load_config(str(tmp_path))
+    assert cfg.lut_groups() == {"ble": ["f1", "f2"], "hue_bulb": ["bulb"]}
+    assert "f2" not in cfg.lut_pairs and len(cfg.lut_pairs["ble"]) == 2
+    assert cfg.lut_migrated and "1 of 2" in cfg.lut_migrated[0]
+    assert cfg.flood_lut("f1").lookup([0, 0, 255]) == (0, 10, 255)    # shared table
+    assert cfg.flood_lut("bulb") is None
+
+
+async def test_group_select_filters_floods(router, tmp_path):  # noqa: F811
+    for h in HOSTS.values():
+        mock_node(router, h)
+    (tmp_path / "_config.yaml").write_text(GROUPS)
+    d = Director(str(tmp_path))
+    published = {}
+
+    class FakeMqtt:
+        def publish(self, topic, data, retain=True, absolute=False):
+            published.setdefault(topic, []).append(data)
+
+        def announce(self, *a):
+            pass
+
+        def announce_calibration(self, *a):
+            published.setdefault("cal_announced", []).append(a)
+
+    d.mqtt = FakeMqtt()
+    d.publish_all()
+    assert published["cal_announced"][-1][0] == ["ble", "hue_bulb"]
+    assert published["cal_announced"][-1][1] == ["f1", "f2"]
+    d.queue.put_nowait(("calibrate/lut", "hue_bulb"))
+    await d.step()
+    assert published["cal_announced"][-1][1] == ["bulb"]
+    assert published["status/calibrate_flood"][-1] == "bulb"
+    assert published["status/calibrate_lut"][-1] == "hue_bulb"
+    from wled_director.flood_lut import load_lut_file
+    assert load_lut_file(str(tmp_path / "flood_lut.yaml"))[1]["lut"] == "hue_bulb"   # remembered
+    d.queue.put_nowait(("calibrate/flood", "f1"))            # not in the group: ignored
+    await d.step()
+    assert published["status/calibrate_flood"][-1] == "bulb"
+    await d.nodes.close()

@@ -167,7 +167,7 @@ class DirectorMqtt:
             self.discover("button", key, {"name": name, "icon": icon, "command_topic": f"{b}/{key}",
                                           "retain": False, "qos": 1})
 
-    def announce_calibration(self, floods: list[str], nodes: list[str], colors: list[str]) -> None:
+    def announce_calibration(self, groups: list[str], floods: list[str], nodes: list[str], colors: list[str]) -> None:
         """Home Assistant discovery for flood calibration mode (calibrate.py).
         Config-category entities on the WLED Director device."""
         b = self.base
@@ -177,8 +177,12 @@ class DirectorMqtt:
 
         ent("switch", "calibrate", {"name": "Calibrate floods", "icon": "mdi:tune-variant",
                                     "command_topic": f"{b}/calibrate/set", "state_topic": f"{b}/status/calibrate"})
+        ent("select", "calibrate_lut", {"name": "Calibration LUT group", "icon": "mdi:table-cog",
+                                        "options": groups or ["none"], "command_topic": f"{b}/calibrate/lut",
+                                        "state_topic": f"{b}/status/calibrate_lut"})
+        # options = the selected group's floods; re-announced when the group changes
         ent("select", "calibrate_flood", {"name": "Calibration reference flood", "icon": "mdi:spotlight-beam",
-                                          "options": floods, "command_topic": f"{b}/calibrate/flood",
+                                          "options": floods or ["none"], "command_topic": f"{b}/calibrate/flood",
                                           "state_topic": f"{b}/status/calibrate_flood"})
         ent("select", "calibrate_node", {"name": "Calibration reference WLED", "icon": "mdi:led-strip-variant",
                                          "options": nodes, "command_topic": f"{b}/calibrate/node",

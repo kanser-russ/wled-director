@@ -66,11 +66,13 @@ settings:
     replace_within: 24     # a capture this close to an existing pair replaces it. 0 = only exact
 
   ## Flood calibration mode: Home Assistant entities on the WLED Director
-  ## device (switch "Calibrate floods", selects, two lights, Capture button).
+  ## device (switch "Calibrate floods", selects for LUT group / flood / WLED /
+  ## test colour, two lights, Capture button).
   ## While on, scene timers pause and the reference node is held Solid.
   calibration:
     discovery: true        # announce the calibration entities (needs mqtt.discovery)
-    flood: rgb-1           # starting choices; change them from HA
+    lut: ble_floods        # starting choices (HA's selects win and are remembered in
+    flood: rgb-1           #   flood_lut.yaml); the flood select lists the group's floods
     node: porch
     timeout: 30            # minutes, then calibration ends by itself. off = never
     pixel_bri: 128         # starting brightness for the reference node
