@@ -59,7 +59,7 @@ scenes:
   # the eaves got the blank preset), trees solid $rand_hue<col>, uplights
   # $rand_hue<col>, animate 50 re-rolled the hue.
   white_eves_hue_trees_floods:
-    name: White Eaves - Coloured Trees
+    name: White Eaves - Colored Trees
     description: Whites on the eaves; trees and uplights share one hue that changes every 50 s.
     weight: 50
     duration: 150
@@ -97,7 +97,7 @@ scenes:
       uplights: { col: white, bri: 50, chance: 50 }
 
   ripple_w_hue:
-    name: Ripples - White on Colour
+    name: Ripples - White on Color
     description: White ripples over one colour that changes every 10 to 60 s, eaves and trees together.
     weight: 25
     zones:
@@ -124,7 +124,7 @@ scenes:
       reroll: [rgbw_dim]          # new colour everywhere at once
 
   ripple_hue_w:
-    name: Ripples - Colour on White
+    name: Ripples - Color on White
     description: Ripples in one colour over dim white, changing every 10 to 60 s; uplights dim white.
     weight: 25
     zones:
@@ -138,7 +138,7 @@ scenes:
       reroll: [c1]
 
   ripple_all_hue_w:               # OLD group "all" (angel too)
-    name: Ripples Everywhere - Colour on White
+    name: Ripples Everywhere - Color on White
     description: Like the colour-on-white ripples, with the angel joining in.
     weight: 25
     zones:
@@ -152,7 +152,7 @@ scenes:
       reroll: [c1]
 
   ripple_all_hue_rand_cycle:
-    name: Random Colour Ripples Everywhere
+    name: Random Color Ripples Everywhere
     description: Ripples in random colours over white on the eaves, trees and angel.
     weight: 25
     zones:
@@ -251,7 +251,7 @@ scenes:
 
   # OLD: col [ $rand_hue, warm_white, $rand_hue ] (same key, so the same hue twice)
   matched_hue_cane_dup:
-    name: Candy Cane - One Colour
+    name: Candy Cane - One Color
     description: One colour with warm white, eaves and trees together, a new colour every 30 s.
     weight: 50
     scheme: one_hue
@@ -266,7 +266,7 @@ scenes:
 
   # OLD: $rand_hue<c1> and <c2>: two independent hues
   matched_hue_cane_dub:
-    name: Candy Cane - Two Colours
+    name: Candy Cane - Two Colors
     description: Two colours with warm white, eaves and trees together, new colours every 30 s.
     weight: 50
     scheme: two_hues
@@ -297,7 +297,7 @@ scenes:
       reroll: [eaves_hue, trees_hue]
 
   zoned_hue_cane_dub:
-    name: Two-Colour Candy Cane - Eaves and Trees Apart
+    name: Two-Color Candy Cane - Eaves and Trees Apart
     description: The same effect on eaves and trees, each with its own two colours and warm white.
     weight: 40
     zones:
@@ -314,7 +314,7 @@ scenes:
   # OLD: tree-in, tree-out and each trees-small segment had their own hue.
   # NEW: vary: target gives every tree (and segment) its own roll of !hue random.
   multi_hue_cane_dup:
-    name: Candy Cane - A Colour per Tree
+    name: Candy Cane - A Color per Tree
     description: Eaves in one colour with warm white; every tree its own colour, changing every 30 s.
     weight: 30
     zones:
@@ -332,7 +332,7 @@ scenes:
         trees: { seg: [{ col: [!hue random] }] }   # a fresh hue per tree on each tick
 
   multi_hue_cane_dub:
-    name: Two-Colour Candy Cane - A Pair per Tree
+    name: Two-Color Candy Cane - A Pair per Tree
     description: Eaves in two colours with warm white; every tree its own pair.
     weight: 30
     zones:
@@ -350,7 +350,7 @@ scenes:
         trees: { seg: [{ col: [!hue random, warm_white, !hue random] }] }
 
   hue_single:
-    name: One Colour
+    name: One Color
     description: A slow effect in one colour, a new colour each minute.
     weight: 50
     duration: 300
@@ -365,7 +365,7 @@ scenes:
       reroll: [primary]
 
   rgw_single:
-    name: Red - Green or White
+    name: Red, Green or White
     description: A slow effect in red, green or white, changing each minute; the angel in matching tones.
     weight: 30
     duration: 150
@@ -381,7 +381,7 @@ scenes:
 
   # OLD: $rand_list<c1>(!rgb), <c2>, <c3>: three different colours
   rgb:
-    name: Red - Green - Blue
+    name: Red, Green, Blue
     description: A three-colour effect in red, green and blue.
     weight: 40
     duration: 150
@@ -396,7 +396,7 @@ scenes:
       angel: { look: { angel.still: 50, angel.still_rgb: 50 } }
 
   rand_xmas:
-    name: Christmas Colours
+    name: Christmas Colors
     description: Three of red, green, blue and yellow in a multi-colour effect, changing every 30 s.
     weight: 60
     duration: 150
@@ -428,7 +428,7 @@ scenes:
         wled: { seg: [{ col: [warm_white, red, green] }] }
 
   red_green_white:
-    name: Red - White - Green
+    name: Red, White, Green
     description: A multi-colour effect in red, white and green.
     weight: 60
     duration: 90
@@ -440,7 +440,7 @@ scenes:
       angel: { look: { angel.still: 50, angel.still_rgw: 50 } }
 
   red_green_yellow:
-    name: Red - Yellow - Green
+    name: Red, Yellow, Green
     description: A multi-colour effect in red, yellow and green.
     weight: 60
     duration: 90
@@ -472,7 +472,7 @@ scenes:
       angel: { copy: eaves }
 
   solid_colorful:
-    name: Colourful
+    name: Colorful
     description: Still multi-colour C9 bulbs.
     weight: 70
     duration: 300
@@ -483,7 +483,7 @@ scenes:
       trees: { copy: eaves }
 
   solid_xmas:
-    name: Still Christmas Colours
+    name: Still Christmas Colors
     description: Still red, warm white and green.
     weight: 70
     duration: 300
@@ -495,7 +495,7 @@ scenes:
       angel: { look: { angel.still: 50, angel.still_rgw: 50 } }
 
   solid_rgb:
-    name: Still Red - Green - Blue
+    name: Still Red, Green, Blue
     description: Still red, green and blue, like old-fashioned bulbs.
     weight: 50
     duration: 300
@@ -515,7 +515,7 @@ scenes:
       trees: { copy: eaves }
 
   hue_eves_crazy_trees:
-    name: Colour Eaves - Crazy Trees
+    name: Color Eaves - Crazy Trees
     description: Eaves in one colour with warm white; a busy effect on the trees.
     weight: 30
     zones:
@@ -529,7 +529,7 @@ scenes:
 
   # OLD: tree-in, tree-out and trees-small shared one preset (<trees> key), each its own hue.
   crazy_eves_hue_trees:
-    name: Crazy Eaves - Colour Trees
+    name: Crazy Eaves - Color Trees
     description: A busy effect on the eaves; every tree its own colour with warm white.
     weight: 30
     zones:

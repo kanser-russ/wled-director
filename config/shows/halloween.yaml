@@ -35,7 +35,7 @@ defaults:
 scenes:
 
   phased_hw_trio_sngl_red:
-    name: Plasma - Halloween Colour and Red
+    name: Plasma - Halloween Color and Red
     description: Eaves in purple, green or orange plasma, red plasma on the trees.
     weight: 50
     duration: 300
@@ -46,7 +46,7 @@ scenes:
       porch_floods: { col: red, bri: 128, chance: 25 }
 
   phased_hw_trio_sngl_tri:
-    name: Plasma - Three Halloween Colours
+    name: Plasma - Three Halloween Colors
     description: Eaves, trees and porch floods each in a different Halloween colour.
     weight: 30
     duration: 300
@@ -72,7 +72,7 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 128, chance: 25 }
 
   phased_hw_trio_dual_red:
-    name: Two-Colour Plasma - Red Trees
+    name: Two-Color Plasma - Red Trees
     description: Two Halloween colours on the eaves, red plasma on the trees.
     weight: 30
     duration: 300
@@ -85,7 +85,7 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 33 }
 
   phased_hw_trio_dual_match_comp:
-    name: Two-Colour Plasma Everywhere
+    name: Two-Color Plasma Everywhere
     description: The same two Halloween colours on eaves and trees; floods in the third.
     weight: 30
     duration: 300
@@ -100,7 +100,7 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 128, chance: 40 }
 
   phased_hw_trio_dual_comp:
-    name: Two-Colour Plasma - Mixed
+    name: Two-Color Plasma - Mixed
     description: Eaves and trees share one Halloween colour and differ in the other.
     weight: 30
     duration: 300
@@ -117,7 +117,7 @@ scenes:
   # OLD group "all" included the angel host; the angel is dark at Halloween
   # (defaults above), so these light eaves + trees.
   colorful_hw_dual_all:
-    name: Halloween Bulbs - Two Colours
+    name: Halloween Bulbs - Two Colors
     description: Still bulbs in two Halloween colours on eaves and trees.
     weight: 50
     duration: 300
@@ -143,7 +143,7 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 200, chance: 10 }
 
   colorful_hw_trio_all:
-    name: Halloween Bulbs - Three Colours
+    name: Halloween Bulbs - Three Colors
     description: Still bulbs in purple, green and orange.
     weight: 50
     duration: 300
@@ -158,7 +158,7 @@ scenes:
       porch_floods: { col: red, bri: 200, chance: 10 }
 
   solid_hw_all:
-    name: Solid Halloween Colour
+    name: Solid Halloween Color
     description: Eaves and trees in one Halloween colour, floods in another.
     weight: 30
     duration: 300
@@ -168,7 +168,7 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 2 }, bri: 255, chance: 90 }
 
   solid_hw_split_trio:            # OLD weight was "test" (always picked); now a normal 50
-    name: Solid - Three Halloween Colours
+    name: Solid - Three Halloween Colors
     description: Eaves, trees and floods each solid in a different Halloween colour.
     weight: 50
     duration: 300
@@ -178,7 +178,7 @@ scenes:
       porch_floods: { col: !pick { from: trio, nth: 3 }, bri: 225, chance: 100 }
 
   solid_hw_split_dual:
-    name: Solid - Two Halloween Colours
+    name: Solid - Two Halloween Colors
     description: Eaves in one Halloween colour; trees and floods in another.
     weight: 50
     duration: 300
