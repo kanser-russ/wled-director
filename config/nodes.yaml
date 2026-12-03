@@ -127,8 +127,9 @@ spans:
 ## (255 = unchanged), hue shifts by degrees.
 ## lut: the flood's LUT group = which colour table in config/flood_lut.yaml it
 ##   uses. Floods of the same make share one group (calibrate any of them, all
-##   use the pairs). Default: its own name. lut: off = none. Pairs saved under a
-##   flood's own name before it joined a group are merged into the group.
+##   use the pairs). No lut: key (or lut: off) = no LUT, just correct: below;
+##   it isn't offered for calibration. Pairs saved under a flood's own name
+##   before it joined a group are merged into the group.
 ##   Tables are filled by calibration mode in Home Assistant (see _config.yaml
 ##   settings.calibration). Once a flood's table has pairs it replaces correct:
 ##   r/g/b/hue for that flood (correct: bri still applies). No pairs = as before.

@@ -60,7 +60,7 @@ class Flood:
     topic: str
     correct: Mapping = field(default_factory=FrozenDict)
     disabled: bool = False
-    lut: str | None = None  # name of its table in flood_lut.yaml (default: its own name)
+    lut: str | None = None  # its LUT group = table in flood_lut.yaml; None = no LUT
 
     @property
     def state_topic(self) -> str:
@@ -121,7 +121,7 @@ class Config:
         }
         self.floods: dict[str, Flood] = {}
         for name, f in (nodes_cfg.get("floods") or {}).items():
-            lut = f.get("lut", name)
+            lut = f.get("lut")  # no key = no LUT (plain correct:)
             self.floods[name] = Flood(
                 name, str(f["topic"]), f.get("correct") or FrozenDict(), bool(f.get("disabled", False)),
                 None if lut in (None, False, "off") else str(lut),

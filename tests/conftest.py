@@ -31,7 +31,7 @@ nodes:
     spare: { host: http://spare.local, disabled: true }
   spans: { run: [a, b] }
   floods:
-    f1: { topic: floods/f1, correct: { bri: 128 } }
+    f1: { topic: floods/f1, lut: f1, correct: { bri: 128 } }
 zones:
   eaves: { targets: [run] }
   trees: { targets: [duo.T1, duo.T2, spare] }

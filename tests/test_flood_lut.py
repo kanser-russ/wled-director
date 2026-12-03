@@ -177,7 +177,7 @@ def test_save_keeps_selected_and_backup(tmp_path):
 
 
 GROUPS = MINI.replace(
-    "    f1: { topic: floods/f1, correct: { bri: 128 } }",
+    "    f1: { topic: floods/f1, lut: f1, correct: { bri: 128 } }",
     "    f1: { topic: floods/f1, lut: ble }\n"
     "    f2: { topic: floods/f2, lut: ble }\n"
     "    bulb: { topic: lamps/bulb/command, lut: hue_bulb }")
@@ -230,3 +230,12 @@ async def test_group_select_filters_floods(router, tmp_path):  # noqa: F811
     await d.step()
     assert published["status/calibrate_flood"][-1] == "bulb"
     await d.nodes.close()
+
+
+def test_no_lut_key_means_no_lut(tmp_path):
+    from wled_director.config import load_config
+    (tmp_path / "_config.yaml").write_text(MINI.replace("lut: f1, ", ""))
+    (tmp_path / "flood_lut.yaml").write_text("f1:\n  - {pixel: [255, 0, 0], flood: [255, 30, 0]}\n")
+    cfg = load_config(str(tmp_path))
+    assert cfg.floods["f1"].lut is None and cfg.flood_lut("f1") is None
+    assert cfg.lut_groups() == {}

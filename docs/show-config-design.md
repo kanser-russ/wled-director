@@ -219,8 +219,8 @@ maths (`flood_lut.py`):
   replaces it.
 - LUT groups (Russ, 2026-12-03): a flood's `lut:` in nodes.yaml names its
   group = its table. Same-make floods share one group (the four BLE floods, `melpro_floods`);
-  the Hue bulb (via HA, very different colour) has its own (`hue_bulbs`). Default: the
-  flood's own name; `lut: off`. Pairs saved under a flood's own name before
+  the Hue bulb (via HA, very different colour) has its own (`hue_bulbs`). No `lut:` key (or
+  `lut: off`) = no LUT and not offered for calibration (Russ). Pairs saved under a flood's own name before
   it joined a group are merged into the group at load (pairs within
   `replace_within` of a group pair skipped) and the old table is dropped on
   the next save.
