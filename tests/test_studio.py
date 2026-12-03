@@ -166,6 +166,15 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
     await d.step()
     assert d.studio.picks["eaves"].kind == "state" and "eaves" not in d.studio.mirrors
 
+    # Next reference look: loads onto the reference, fills Name
+    d.queue.put_nowait(("studio/ref_look", "twinkle"))
+    await d.step()
+    assert posts_to(router, "angel.local")[-1]["seg"][0]["fx"] == TWINKLEFOX
+    assert d.studio.name == "Twinkle" and published["status/studio_ref_look"] == "twinkle"
+    d.queue.put_nowait(("studio/next_ref_look", "PRESS"))
+    await d.step()
+    assert d.studio.ref_look_name != "twinkle" and published["status/studio_name"] == d.studio.name
+
     # Captures
     d.queue.put_nowait(("studio/name", "Red Twinkle"))
     d.queue.put_nowait(("studio/capture_look", "PRESS"))

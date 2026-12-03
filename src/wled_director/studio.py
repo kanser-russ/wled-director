@@ -12,6 +12,8 @@ Assistant by discovery (mqtt.py announce_studio):
   wled_director/studio/set             ON / OFF     switch "Studio"
   wled_director/studio/reference       node name    select "Studio reference WLED"
   wled_director/studio/name            text         text "Studio name"
+  wled_director/studio/ref_look        look name    select "Studio reference look" (load a look onto the reference)
+  wled_director/studio/next_ref_look   any          button "Next reference look"
   wled_director/studio/capture_look    any          button "Capture look"
   wled_director/studio/capture_colors  any          button "Capture colors"
   wled_director/studio/zone            zone name    select "Studio zone"
@@ -89,6 +91,7 @@ class Studio:
         self.reference: str | None = None
         self.zone: str | None = None
         self.name = ""
+        self.ref_look_name: str | None = None  # last look loaded onto the reference
         self.slot = SLOTS[0]
         # per Studio session
         self.mirrors: list[str] = []
@@ -184,7 +187,7 @@ class Studio:
             if self.active and any(self.zone_kind(z) == FLOOD for z in self.mirrors):
                 self.dirty = True
         elif not self.active:
-            if sub in ("mirror", "look", "next_look", "flood_light", "clear", "capture_look",
+            if sub in ("mirror", "look", "next_look", "ref_look", "next_ref_look", "flood_light", "clear", "capture_look",
                        "capture_colors", "save_scene"):
                 self.message = "Turn Studio on first"
         elif sub == "mirror" and self.zone:
@@ -194,6 +197,13 @@ class Studio:
             self.pick_look(self.zone, payload)
         elif sub == "next_look" and self.zone:
             self.next_look(self.zone)
+        elif sub == "ref_look" and payload in self.d.config.looks:
+            todo.append(self.load_ref_look(payload))
+        elif sub == "next_ref_look":
+            names = self.ref_looks()
+            if names:
+                cur = self.ref_look_name
+                todo.append(self.load_ref_look(names[(names.index(cur) + 1) % len(names) if cur in names else 0]))
         elif sub == "flood_light" and self.zone:
             self.flood_light(self.zone, payload)
         elif sub == "clear":
@@ -355,6 +365,42 @@ class Studio:
         self._manual(zone)
         self.picks[zone] = Pick("flood", state={"col": list(rgb[:3]), "bri": int(bri)}, label="colour")
         self._touch(zone)
+
+    # ---- reference look ------------------------------------------------------------
+    def ref_looks(self) -> list[str]:
+        """Looks the reference can show (2D-only looks only on a matrix node)."""
+        node = self.d.config.nodes.get(self.reference or "")
+        flat = node is None or node.kind != "matrix"
+        return [n for n in self.looks()
+                if not (flat and tuple(self.d.config.looks[n].get("dims") or ()) == ("2d",))]
+
+    async def load_ref_look(self, name: str) -> None:
+        """Send a look to the reference node (fitted to it, scene colours) so it
+        can be tweaked in WLED, and fill in Name from it for the next capture."""
+        scene, look = self.baseline, self.d.config.looks.get(name)
+        if scene is None or look is None or self.reference is None:
+            return
+        t = self.d.config.target(self.reference)
+        kind = scene._target_kind(t)
+        per_kind = "on_matrix" if kind == "matrix" else ("on_strip" if kind == "strip" else None)
+        body = FrozenDict({k: v for k, v in look.items() if k not in LOOK_META})
+        post = tuple(x for x in (body, look.get(per_kind) if per_kind else None) if x)
+        plan = ZonePlan("_reference", "scene", FrozenDict(), name, look, scope="_reference")
+        ts = TargetState("_reference", t, kind, plan, (self.d.config.default_state,), post)
+        scene._resolve_target(ts, first=False)
+        if not self.d.dry_run:
+            await self.d.nodes.ensure_catalogs()
+        payload = self.d.payload_builder().node_payload(self.d.config.nodes[self.reference], View([ts]),
+                                                       scene_start=False)
+        payload["on"] = True
+        self.ref_look_name = name
+        self.name = str(look.get("name") or name.rsplit(".", 1)[-1].replace("_", " ").title())
+        self.message = f"{self.reference} shows {name}"
+        if self.d.dry_run:
+            self.d.log.info(f"[dry-run] studio reference {self.reference} <- {json.dumps(payload)}")
+        else:
+            await self.d.nodes.post(self.reference, payload)
+        self.publish()
 
     async def clear(self) -> None:
         await self._stop_ws()
@@ -860,6 +906,7 @@ class Studio:
         node = self.d.config.nodes.get(self.reference or "")
         pub("status/studio_reference_url", node.host if node else "")
         pub("status/studio_name", self.name)
+        pub("status/studio_ref_look", self.ref_look_name or "")
         pub("status/studio_zone", zone or "")
         pub("status/studio_zone_kind", kind)
         pub("status/studio_mirror", "ON" if zone in self.mirrors else "OFF")

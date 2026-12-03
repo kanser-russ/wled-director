@@ -225,6 +225,10 @@ class DirectorMqtt:
                                                          "state_topic": state("reference_url")})
         self.discover("text", "studio_name", {"name": "Studio name", "icon": "mdi:rename", "max": 60,
                                               "command_topic": cmd("name"), "state_topic": state("name")})
+        self.discover("select", "studio_ref_look", {"name": "Studio reference look", "icon": "mdi:palette-outline",
+                                                    "options": [x for x in looks if x not in ("Scene", "Off", "Mirror")]
+                                                    or ["none"], "command_topic": cmd("ref_look"),
+                                                    "state_topic": state("ref_look")})
         self.discover("select", "studio_zone", {"name": "Studio zone", "icon": "mdi:texture-box",
                                                 "options": zones or ["none"], "command_topic": cmd("zone"),
                                                 "state_topic": state("zone")})
@@ -248,6 +252,7 @@ class DirectorMqtt:
         self.discover("sensor", "studio_status", {"name": "Studio status", "icon": "mdi:information-outline",
                                                   "state_topic": state("status")})
         for key, name, icon in (("next_look", "Next look", "mdi:skip-next"),
+                                ("next_ref_look", "Next reference look", "mdi:skip-next-outline"),
                                 ("capture_look", "Capture look", "mdi:camera"),
                                 ("capture_colors", "Capture colors", "mdi:eyedropper"),
                                 ("clear", "Clear all", "mdi:restore"),

@@ -269,6 +269,11 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
 - Reference WLED select + Reference URL sensor (for a Markdown-card link).
   The reference node is left alone entirely while Studio is on (no scene
   sends, no retries), so it can be edited in its own UI.
+- Reference look select + Next reference look button (Russ 2026-12-03, so
+  nothing needs typing on the phone): load a look onto the reference node
+  (fitted to it, in the held scene's colours; 2D-only looks skipped unless
+  the reference is a matrix) to tweak in WLED, and fill Name with the look's
+  name, which the Name text box can still change before a capture.
 - Zone select lists every zone; Zone kind sensor says `pixel` or `flood`
   (all targets floods). Look select (Scene / Off / Mirror / every look,
   studio captures included) and Next look (skips 2D-only looks on zones
