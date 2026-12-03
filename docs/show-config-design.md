@@ -252,6 +252,16 @@ group's pairs, file path, last save error).
 - Off (or `settings.calibration.timeout`, 30 min, off): holds released, a
   fresh scene starts.
 
+## Look zones (added 2026-12-03, Russ)
+
+A look may carry `zones: [angel]`: only those zones play it. Menus skip it
+for other zones (if a menu has nothing else, it plays anyway with a
+warning), a scene naming it for another zone plays it with a warning,
+matrix_2d never swaps it in elsewhere, and Studio's Look select and Next
+look only offer it for those zones (the select is re-announced when the
+Zone select changes). Unknown zone names are config errors. Every
+`christmas.angel.*` look has `zones: [angel]`.
+
 ## Scenes from other show types (added 2026-12-03)
 
 A show type can play scenes of another show type in its own rotation:

@@ -12,6 +12,8 @@
 ##   on_strip / on_matrix   extra layer merged only on that kind of node
 ##   fallback   look to play on a node whose WLED lacks this effect
 ##   layout / parts         angel layouts and named LED groups (nodes.yaml)
+##   zones      only these zones may play it ([angel]); menus skip it elsewhere,
+##              Studio doesn't offer it elsewhere, naming it elsewhere warns
 ##
 ## Groups: a map of items is a group, so names can nest (at most 3 deep):
 ##   christmas: { angel: { still: ... } }   is   christmas.angel.still
@@ -410,50 +412,61 @@ christmas:
         - { fx: Rainbow, pal: 0 }
 
   angel:
+    # Every angel look has zones: [angel], so Studio only offers them for the
+    # angel and menus never hand them to another zone.
     # Angel LEDs (from the old presets.yaml comment): 0-8,15 = skirt, 9 = head,
     # 10 = hands, 11-14 = wings, with ledmap 0. The old presets below are copied
     # exactly as WLED "i" arrays ([start, stop, colour] / [index, colour]).
     pastels_1:                  # OLD preset: angel_pastels_1
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, D0D0FF, 10, 13, FFD0D0, 14, FFF0D0, 15, FFF0D0] }
 
     pastels_2:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, FFD0D0, 10, 13, D0D0FF, 14, FFF0D0, 15, FFF0D0] }
 
     warm_white:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 13, FFF0E0, 14, FFF0D0, 15, FFF0D0] }
 
     pure_white:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 13, FFFFFF, 14, FFF0E0, 15, FFF0E0] }
 
     rgb_1:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, 00FF00, 10, 13, 0000FF, 14, FF0000, 15, FF0000] }
 
     rgb_2:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, FF0000, 10, 13, 0000FF, 14, 00FF00, 15, 00FF00] }
 
     rgw_1:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, FF0000, 10, 13, 00FF00, 14, FFF0F0, 15, FFF0F0] }
 
     rgw_2:
+      zones: [angel]
       busyness: 0
       motion: static
       seg: { i: [0, 9, 00FF00, 10, 13, FF0000, 14, FFF0F0, 15, FFF0F0] }
 
     two_tone:                   # NEW: one look for the six above, colours from the scheme
+      zones: [angel]
       busyness: 0
       motion: static
       # "parts" are named LED groups from nodes.yaml (the part ranges there are
@@ -465,6 +478,7 @@ christmas:
         hands: warm_white
 
     match_trees:                # OLD: angel_match_skirt (copy: tree-in on the skirt)
+      zones: [angel]
       busyness: 0~20
       motion: static
       layout: skirt                   # segments, because the skirt runs an effect
@@ -475,6 +489,7 @@ christmas:
         - { n: Top, fx: Solid, pal: 0, col: [warm_white, black, black] }
 
     match_wings:                # OLD: angel_match_wings (copy: tree-in on the wings)
+      zones: [angel]
       busyness: 0~20
       motion: static
       layout: wings
@@ -485,6 +500,7 @@ christmas:
         - { n: Top,   fx: Solid, pal: 0, col: [warm_white, black, black] }
 
     wings_effect:               # NEW: any effect on the wings
+      zones: [angel]
       busyness: 30
       motion: twinkle
       layout: wings

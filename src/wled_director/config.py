@@ -20,7 +20,7 @@ from .tags import ConfigError, load_file
 # Director-only keys on a look; everything else is WLED JSON state.
 LOOK_META = {
     "busyness", "motion", "dims", "wild_keys", "companions", "on_strip", "on_matrix",
-    "own_palette", "fallback", "layout", "parts", "name", "description", "weight", "tags",
+    "own_palette", "fallback", "layout", "parts", "name", "description", "weight", "tags", "zones",
 }
 # Director-only keys on a zone entry (scene, show-type default or zones.yaml default).
 ENTRY_META = {
@@ -161,6 +161,19 @@ class Config:
             self.zones[name] = Zone(
                 name, tuple(targets), z.get("follows"), z.get("default"), z.get("wled"), z.get("vary")
             )
+        self._check_look_zones()
+
+    def _check_look_zones(self) -> None:
+        """A look's optional `zones:` list must name real zones."""
+        for name, lk in self.looks.items():
+            zs = lk.get("zones") if isinstance(lk, Mapping) else None
+            if zs is None:
+                continue
+            if isinstance(zs, str):
+                raise ConfigError(f"look {name}: zones: must be a list, e.g. [trees, eaves]")
+            bad = [z for z in zs if z not in self.zones]
+            if bad:
+                raise ConfigError(f"look {name}: zones: {bad} aren't zones in zones.yaml")
 
     def _build_scene_lists(self) -> None:
         """Each show type's playable scenes: its own, plus `include:` scenes of

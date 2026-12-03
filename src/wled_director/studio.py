@@ -134,8 +134,26 @@ class Studio:
     def looks(self) -> list[str]:
         return sorted(self.d.config.looks)
 
+    def zone_looks(self, zone: str | None) -> list[str]:
+        """Looks offered for a zone: a look's `zones:` list limits where it
+        shows up, and 2D-only looks need a matrix in the zone."""
+        if zone is None:
+            return self.looks()
+        flat = not self._matrix_zone(zone)
+        out = []
+        for n in self.looks():
+            lk = self.d.config.looks[n]
+            if flat and tuple(lk.get("dims") or ()) == ("2d",):
+                continue
+            zs = lk.get("zones")
+            if zs and zone not in zs:
+                continue
+            out.append(n)
+        return out
+
     def look_options(self) -> list[str]:
-        return [SCENE_OPT, OFF_OPT, MIRROR_OPT] + self.looks()
+        """The Look select (re-announced when the Zone select changes)."""
+        return [SCENE_OPT, OFF_OPT, MIRROR_OPT] + self.zone_looks(self.zone)
 
     def selections(self) -> None:
         nodes, zones = self.nodes(), self.zones()
@@ -157,14 +175,19 @@ class Studio:
 
     def _matrix_zone(self, zone: str) -> bool:
         """True when any of the zone's targets is a 2D matrix area."""
-        if self.baseline is None:
+        from types import SimpleNamespace
+
+        from .scene import Scene
+
+        if zone not in self.d.config.zones:
             return False
+        probe = SimpleNamespace(config=self.d.config)
         for tname in self.d.config.zones[zone].targets:
             try:
                 t = self.d.config.target(tname)
             except Exception:  # noqa: BLE001
                 continue
-            if t.kind != "flood" and self.baseline._target_kind(t) == "matrix":
+            if t.kind != "flood" and Scene._target_kind(probe, t) == "matrix":
                 return True
         return False
 
@@ -187,7 +210,9 @@ class Studio:
         elif sub == "name":
             self.name = payload.strip()
         elif sub == "zone" and payload in self.zones():
-            self.zone = payload
+            if payload != self.zone:
+                self.zone = payload
+                self.d.announce_studio()  # the Look select lists this zone's looks
         elif sub == "flood_slot" and payload in SLOTS:
             self.slot = payload
             if self.active and any(self.zone_kind(z) == FLOOD for z in self.mirrors):
@@ -371,9 +396,7 @@ class Studio:
         if self.zone_kind(zone) == FLOOD:
             self.message = "Floods take a colour, not a look"
             return
-        flat = not self._matrix_zone(zone)
-        names = [n for n in self.looks()
-                 if not (flat and tuple(self.d.config.looks[n].get("dims") or ()) == ("2d",))]
+        names = self.zone_looks(zone)
         if not names:
             return
         cur = self.current_look(zone)

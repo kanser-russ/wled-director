@@ -124,6 +124,9 @@ checks the real `config/`). Run `wled-director check` after any config change.
   own weight; included scenes play under dotted keys and keep their own show
   type's defaults/scheme/knobs (`Config.origin()`, `Scene.origin_type`);
   not transitive; `studio` may be included (skipped while empty).
+- Look `zones:` list (Russ 2026-12-03) limits where a look plays/shows up
+  (menus, matrix_2d, Studio lists); naming it elsewhere warns. All
+  christmas.angel looks are `zones: [angel]`.
 - 2D: a 2D effect (per the node's `/json/fxdata`) on a 1D segment plays the
   fallback chain; dims tags are checked against matrix nodes' fxdata once.
 

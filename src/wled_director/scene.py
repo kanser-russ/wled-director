@@ -271,8 +271,18 @@ class Scene:
         options = [(n, w) for n, w in self._look_options(look) if w > 0]
         if not options:
             return None
-        if len(options) == 1:
-            return options[0][0]
+        # a look's zones: list limits where it plays: menus skip it elsewhere,
+        # a look named outright plays anyway with a warning
+        fits = [(n, w) for n, w in options if self._look_fits(n, zone)]
+        if len(options) == 1 or not fits:
+            for n, _ in options:
+                if not self._look_fits(n, zone):
+                    self.warn(f"zone {zone}: look {n} is limited to zones "
+                              f"{list(self.config.looks[n].get('zones'))}")
+            if len(options) == 1:
+                return options[0][0]
+        else:
+            options = fits
         cap = None
         if self.wildness is not None:
             cap = float(self.wildness)
@@ -311,6 +321,10 @@ class Scene:
 
         return weighted_choice(self.rng, dict(options), factor=factor)
 
+    def _look_fits(self, name: str, zone: str) -> bool:
+        zs = (self.config.looks.get(name) or {}).get("zones")
+        return not zs or zone in zs
+
     def _matrix_swap(self, plan: ZonePlan) -> None:
         """matrix_2d: a chance the pixel tree swaps in a matching 2D look."""
         if plan.source not in ("follow", "type", "zone") or not plan.look_name:
@@ -328,7 +342,7 @@ class Scene:
         cands = {}
         for name, lk in self.config.looks.items():
             dims = tuple(lk.get("dims") or ())
-            if dims != ("2d",) or name == plan.look_name:
+            if dims != ("2d",) or name == plan.look_name or not self._look_fits(name, plan.zone):
                 continue
             if motion and lk.get("motion") not in (motion, None):
                 continue

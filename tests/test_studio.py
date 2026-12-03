@@ -271,3 +271,30 @@ async def test_studio_and_show_type_changes(tmp_path):
     assert not d.studio.active
     await d.step()
     assert d.scene is not None and d.scene.show_type_key == "xmas"
+
+
+def test_look_zones_limit():
+    import pytest
+    from wled_director.tags import ConfigError
+
+    text = MINI.replace("busy: { busyness: 90,", "busy: { zones: [angel], busyness: 90,")
+    cfg = make_config(text)
+    s = Scene(cfg, "xmas", "basic")
+    assert s._look_fits("busy", "angel") and not s._look_fits("busy", "eaves")
+    named = make_config(text.replace("eaves: { look: twinkle }\n          trees: { look: plain, wled",
+                                     "eaves: { look: busy }\n          trees: { look: plain, wled"))
+    s = Scene(named, "xmas", "basic")
+    assert s.plans["eaves"].look_name == "busy" and any("limited to zones" in w for w in s.warnings)
+    with pytest.raises(ConfigError):
+        make_config(MINI.replace("busy: { busyness: 90,", "busy: { zones: [nowhere], busyness: 90,"))
+
+
+def test_studio_look_list_follows_zone(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI.replace("busy: { busyness: 90,", "busy: { zones: [angel], busyness: 90,"))
+    d = Director(str(tmp_path), dry_run=True)
+    d.studio.zone = "eaves"
+    assert "busy" not in d.studio.look_options() and "spiral" not in d.studio.look_options()
+    d.studio.zone = "angel"
+    assert "busy" in d.studio.look_options()
+    d.studio.zone = "tree2d"
+    assert "spiral" in d.studio.look_options()
