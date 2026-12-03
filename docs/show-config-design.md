@@ -314,6 +314,10 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   studio captures included) and Next look (skips 2D-only looks on zones
   without a matrix) for pixel zones; Flood color light (through the LUT) for
   flood zones.
+- Look info sensor: the selected zone's current look (pick or scene) as
+  its `description:` if it has one, else a summary built from the config
+  (effect, palette, colours, speeds, motion, busyness); attributes carry the
+  look key, name, description, summary, dims and zones.
 - Mirror switch (the selected zone): the director listens to the
   reference's `/ws` websocket (WLED pushes every change; nothing is polled,
   no UDP sync) and sends the reference's main segment (`mirror_keys`: fx,

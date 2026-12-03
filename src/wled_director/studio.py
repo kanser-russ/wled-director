@@ -1012,6 +1012,31 @@ class Studio:
         pub("status/studio_mirror", "ON" if zone in self.mirrors else "OFF")
         pub("status/studio_look", self.current_look(zone) if (zone and self.active) else SCENE_OPT)
         pub("status/studio_flood_slot", self.slot)
+        # the selected zone's current look, described (Look info row)
+        lname = None
+        if zone and kind == PIXEL:
+            cur = self.current_look(zone) if self.active else SCENE_OPT
+            if cur in self.d.config.looks:
+                lname = cur
+            elif cur == SCENE_OPT and self.baseline is not None:
+                plan = self.baseline.plans.get(zone)
+                lname = plan.look_name if plan is not None and plan.active else None
+            info = cur if cur in (OFF_OPT, MIRROR_OPT) else None
+        else:
+            info = None
+        look = self.d.config.looks.get(lname) if lname else None
+        if look is not None:
+            text = str(look.get("description") or summarize_look(look))
+            pub("status/studio_look_info", text[:250])
+            pub("status/studio_look_attrs", {
+                "look": lname, "name": look.get("name") or lname.rsplit(".", 1)[-1].replace("_", " ").title(),
+                "description": look.get("description") or "", "summary": summarize_look(look),
+                "busyness": str(look.get("busyness", "")), "motion": look.get("motion"),
+                "dims": list(look.get("dims") or ()), "zones": list(look.get("zones") or ())})
+        else:
+            pub("status/studio_look_info", {OFF_OPT: "Off", MIRROR_OPT: f"Mirroring {self.reference}"}.get(
+                info or "", "Flood color" if kind == FLOOD else "No look"))
+            pub("status/studio_look_attrs", {})
         if self.active and zone and kind == FLOOD:
             rgb, bri = self.flood_color(zone)
             pub("status/studio_flood_light", light_state(rgb, bri))
@@ -1037,6 +1062,65 @@ class Studio:
             "file_error": self.d.config.studio_error,
             "captures": self.d.config.studio_counts,
         })
+
+
+def _v(v: Any) -> str:
+    """A config value for a summary: tags as their argument (pick primary, ~80)."""
+    if isinstance(v, Tag):
+        a = v.arg
+        name = type(v).__name__.lower()
+        if isinstance(a, str):
+            return a
+        if isinstance(a, Mapping):
+            if "zone" in a:
+                return f"copy of {a['zone']}"
+            if "from" in a:
+                return str(a["from"])
+        return "random" if name in ("rand", "chance") else name
+    if isinstance(v, (list, tuple)) and v and all(isinstance(c, int) for c in v):
+        return "#" + "".join(f"{int(c):02x}" for c in v[:3])
+    return str(v)
+
+
+def summarize_look(look: Mapping) -> str:
+    """One line describing a look from its config, for when it has no
+    description: "Twinklefox, Colors 1&2 palette, primary + white, speed ~80"."""
+    parts: list[str] = []
+    if look.get("parts"):
+        parts.append("Parts: " + ", ".join(f"{k} {_v(c)}" for k, c in look["parts"].items()))
+    segs = look.get("seg")
+    segs = [segs] if isinstance(segs, Mapping) else list(segs or ())
+    bits = []
+    for sg in segs[:3]:
+        if isinstance(sg, Tag):
+            into = sg.opt("into")
+            bits.append(f"{into + ': ' if into else ''}{_v(sg)}")
+            continue
+        if not isinstance(sg, Mapping):
+            continue
+        if "i" in sg:
+            bits.append("fixed LED colors")
+            continue
+        b = [str(_v(sg["fx"]))] if "fx" in sg else []
+        pal = sg.get("pal")
+        if pal not in (None, 0, "Default"):
+            b.append(f"{str(_v(pal)).lstrip('* ')} palette")
+        cols = [c for c in (sg.get("col") or ()) if c not in ("black",)]
+        if cols:
+            b.append(" + ".join(_v(c) for c in cols))
+        if "sx" in sg:
+            b.append(f"speed {_v(sg['sx'])}")
+        if "ix" in sg:
+            b.append(f"intensity {_v(sg['ix'])}")
+        if b:
+            bits.append((f"{sg['n']}: " if sg.get("n") else "") + ", ".join(b))
+    parts += bits
+    tags = [str(look[k]) for k in ("motion",) if look.get(k)]
+    if look.get("busyness") is not None:
+        tags.append(f"busyness {look['busyness']}")
+    if tags:
+        parts.append("(" + ", ".join(tags) + ")")
+    return "; ".join(parts) or "No details"
 
 
 def _resolved_tags(look: Any, state: dict) -> dict:

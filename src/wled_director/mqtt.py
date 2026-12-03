@@ -239,6 +239,9 @@ class DirectorMqtt:
         self.discover("select", "studio_look", {"name": "Studio look", "icon": "mdi:palette",
                                                 "options": looks, "command_topic": cmd("look"),
                                                 "state_topic": state("look")})
+        self.discover("sensor", "studio_look_info", {"name": "Studio look info", "icon": "mdi:text-box-outline",
+                                                     "state_topic": state("look_info"),
+                                                     "json_attributes_topic": state("look_attrs")})
         self.discover("light", "studio_flood", {"name": "Studio flood color", "schema": "json", "brightness": True,
                                                 "supported_color_modes": ["rgb"], "command_topic": cmd("flood_light"),
                                                 "state_topic": state("flood_light")})

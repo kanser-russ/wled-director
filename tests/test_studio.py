@@ -137,6 +137,8 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
     d.queue.put_nowait(("studio/look", "twinkle"))
     await d.step()
     assert published["status/studio_look"] == "twinkle" and published["status/studio_zone_kind"] == "pixel"
+    assert published["status/studio_look_info"].startswith("Twinklefox") and \
+        published["status/studio_look_attrs"]["look"] == "twinkle"
     assert posts_to(router, "duo.local")[-1]["seg"][0]["fx"] == TWINKLEFOX
     assert not [c for c in router.calls[before:] if c.request.url.host == "angel.local"
                 and c.request.method == "POST"]
