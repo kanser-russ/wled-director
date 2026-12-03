@@ -219,7 +219,7 @@ class DirectorMqtt:
         self.discover("switch", "studio", {"name": "Studio", "icon": "mdi:palette-swatch-variant",
                                            "command_topic": cmd("set"), "state_topic": state("")})
         self.discover("select", "studio_reference", {"name": "Studio reference WLED", "icon": "mdi:led-strip-variant",
-                                                     "options": nodes or ["none"], "command_topic": cmd("reference"),
+                                                     "options": ["Disabled"] + nodes, "command_topic": cmd("reference"),
                                                      "state_topic": state("reference")})
         self.discover("sensor", "studio_reference_url", {"name": "Studio reference URL", "icon": "mdi:web",
                                                          "state_topic": state("reference_url")})
@@ -234,8 +234,7 @@ class DirectorMqtt:
                                                 "state_topic": state("zone")})
         self.discover("sensor", "studio_zone_kind", {"name": "Studio zone kind", "icon": "mdi:shape",
                                                      "state_topic": state("zone_kind")})
-        self.discover("switch", "studio_mirror", {"name": "Mirror zone", "icon": "mdi:mirror",
-                                                  "command_topic": cmd("mirror"), "state_topic": state("mirror")})
+        self.discover("switch", "studio_mirror", None)  # retired: Mirror Reference is a Look option now
         self.discover("select", "studio_look", {"name": "Studio look", "icon": "mdi:palette",
                                                 "options": looks, "command_topic": cmd("look"),
                                                 "state_topic": state("look")})

@@ -90,12 +90,14 @@ settings:
     discovery: true        # announce the Studio entities (needs mqtt.discovery)
     file: studio.yaml      # captures, in this folder, git-ignored; loads as studio.<name>
     show_type: true        # saved scenes play as show type "studio". off = leave them out
-    reference: porch       # starting choices (HA's selects win while running)
+    # reference: porch    # start with this node as the reference; blank = Disabled (HA's select wins while running)
     # zone: trees
     flood_slot: primary    # which colour of the reference a mirrored flood takes
     timeout: 120           # minutes, then Studio ends by itself. off = never
     transition: 5          # transition (tenths of a second) for Studio sends. off = the look's own
     mirror_interval: 0.25  # seconds: at most one mirror send this often while dragging in WLED
+    bri:                   # master brightness Studio sends to nodes with no nodes.yaml bri:
+                           # (blank = leave WLED's own; every Studio send also turns the node on)
     mirror_bri: false      # true = mirrors copy the reference's master brightness too
     link_port: 8089        # http://<director host>:8089/ redirects to the reference's web UI,
                            # for one static "Open reference" link in HA. off = no link server

@@ -145,7 +145,7 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
 
     # Mirror the reference onto eaves (span a + b)
     d.queue.put_nowait(("studio/zone", "eaves"))
-    d.queue.put_nowait(("studio/mirror", "ON"))
+    d.queue.put_nowait(("studio/look", "Mirror Reference"))
     await d.step()
     d.studio.ref_changed(ref_state)
     await d.studio._push_task
@@ -156,7 +156,7 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
     # flood zone mirrors the reference's colour slot
     d.queue.put_nowait(("studio/zone", "up"))
     d.queue.put_nowait(("studio/flood_slot", "Secondary"))
-    d.queue.put_nowait(("studio/mirror", "ON"))
+    d.queue.put_nowait(("studio/look", "Mirror Reference"))
     await d.step()
     assert published["status/studio_zone_kind"] == "flood"
     flood = published["floods/f1"]
@@ -164,7 +164,7 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
 
     # mirror off keeps the zone frozen at the last state
     d.queue.put_nowait(("studio/zone", "eaves"))
-    d.queue.put_nowait(("studio/mirror", "OFF"))
+    d.queue.put_nowait(("studio/look", "Hold Mirror"))
     await d.step()
     assert d.studio.picks["eaves"].kind == "state" and "eaves" not in d.studio.mirrors
 
@@ -318,3 +318,58 @@ async def test_studio_override_reaches_copy_tags(tmp_path):
     angel = [ts for ts in d.studio.view().targets if ts.zone == "angel"][0]
     wings = [s for s in angel.state["seg"] if s.get("n") == "Wings"][0]
     assert wings["fx"] == "Rolling Balls"
+
+
+async def test_studio_disabled_options(router, tmp_path):  # noqa: F811
+    for h in HOSTS.values():
+        mock_node(router, h)
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    published = {}
+
+    class FakeMqtt:
+        def publish(self, topic, data, retain=True, absolute=False):
+            published[topic] = data
+
+        def announce(self, *a):
+            pass
+
+        def announce_calibration(self, *a):
+            pass
+
+        def announce_studio(self, *a):
+            published["announced"] = a
+
+    d.mqtt = FakeMqtt()
+    d.studio._start_ws = lambda: None
+    d.publish_all()
+    assert published["status/studio_reference"] == "Disabled"     # default: no reference
+    d.handle("show_type", "disabled")
+    await d.step()
+    d.queue.put_nowait(("studio/set", "ON"))
+    await d.step()
+    await d.step()
+    # blank canvas: every node on, solid black
+    post = posts_to(router, "duo.local")[-1]
+    assert post["on"] is True and all(s["col"][0] == [0, 0, 0] for s in post["seg"] if "start" in s)
+    assert not d.nodes.skip
+    d.queue.put_nowait(("studio/zone", "trees"))
+    d.queue.put_nowait(("studio/look", "Mirror Reference"))                    # no reference: refused
+    await d.step()
+    assert not d.studio.mirrors and "Reference" in published["status/studio_status"]
+    assert published["status/studio_look"] == "Disabled"
+    d.queue.put_nowait(("studio/look", "twinkle"))
+    await d.step()
+    assert posts_to(router, "duo.local")[-1]["seg"][0]["fx"] == TWINKLEFOX
+    d.queue.put_nowait(("studio/look", "Disabled"))
+    await d.step()
+    assert "trees" not in d.studio.picks and published["status/studio_look"] == "Disabled"
+    d.queue.put_nowait(("studio/zone", "up"))
+    await d.step()
+    assert published["announced"][2][:5] == ["Disabled", "Scene", "Off", "Mirror Reference", "Hold Mirror"] and "Color" in published["announced"][2]
+    d.queue.put_nowait(("studio/reference", "angel"))
+    await d.step()
+    assert "angel" in d.nodes.skip
+    d.queue.put_nowait(("studio/reference", "Disabled"))
+    await d.step()
+    assert not d.nodes.skip and d.studio.reference is None

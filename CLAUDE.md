@@ -156,11 +156,13 @@ checks the real `config/`). Run `wled-director check` after any config change.
   are guesses; test colours default to every distinct named colour.
 - With a LUT, a dim scene colour's level moves into flood brightness (ESPHome
   normalises colours, so dim RGB never dimmed the floods before).
-- Studio (Dec 2026, guesses): Mirror off freezes the zone at its last
+- Studio (Dec 2026, guesses): Hold Mirror freezes the zone at its last
   mirrored state (rather than going back to the scene); a flood zone's
   Mirror takes the reference's Primary by default (Flood color slot select);
   mirrors don't copy the reference's master brightness (`mirror_bri`);
-  Studio sends use transition 0.5 s; the reference defaults to porch;
+  Studio sends use transition 0.5 s; Reference WLED and every zone Look default to Disabled (Russ);
+  mirroring is the Look option Mirror Reference, Hold Mirror freezes it;
+  `settings.studio.bri` (blank = off) for nodes without nodes.yaml bri;
   with the show type disabled Studio starts from a blank baseline (all zones
   off) and takes the nodes (HA still owns relays/power); show type changes
   while Studio is on wait until it ends; Studio ends after 120 min with no

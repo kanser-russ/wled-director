@@ -297,7 +297,10 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   `timeout` (120 min with no Studio control touched and no change on the
   reference), starts whatever the show type is by then (disabled = off).
   Studio and flood calibration are exclusive (starting one ends the other).
-- Reference WLED select + Reference URL sensor. Open reference (Russ: no
+- Reference WLED select + Reference URL sensor. Its first option, Disabled,
+  is the default (`settings.studio.reference` unset): no node is held, so
+  every node's zones can be driven; Mirror Reference, captures and the
+  reference look need a node picked (Russ 2026-12-03). Open reference (Russ: no
   per-node rows, must stay dynamic): the director serves a tiny redirect on
   `settings.studio.link_port` (8089, off): any request gets a 302 to the
   current reference's web UI, so HA needs one static weblink row.
@@ -310,28 +313,37 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   the reference is a matrix) to tweak in WLED, and fill Name with the look's
   name, which the Name text box can still change before a capture.
 - Zone select lists every zone; Zone kind sensor says `pixel` or `flood`
-  (all targets floods). Look select (Scene / Off / Mirror / every look,
-  studio captures included) and Next look (skips 2D-only looks on zones
+  (all targets floods). Look select (Disabled / Scene / Off / Mirror
+  Reference / Hold Mirror / every look, studio captures included; flood
+  zones get Color instead of looks) and Next look (skips 2D-only looks on zones
   without a matrix) for pixel zones; Flood color light (through the LUT) for
   flood zones.
 - Look info sensor: the selected zone's current look (pick or scene) as
   its `description:` if it has one, else a summary built from the config
   (effect, palette, colours, speeds, motion, busyness); attributes carry the
   look key, name, description, summary, dims and zones.
-- Mirror switch (the selected zone): the director listens to the
+- Every zone starts Disabled: Studio doesn't touch it, so zones can't walk
+  on each other. Picking anything else takes the zone over deliberately
+  (Scene = the held scene's look, now driven by Studio); Disabled hands it
+  back; Clear all sets every zone back to Disabled. Every Studio send turns
+  the node on; brightness comes from nodes.yaml `bri:` where set, else
+  `settings.studio.bri` (blank = leave WLED's own). With the show type
+  disabled the blank baseline is pushed at once: every node except the
+  reference on, solid black; floods at 0.
+- Look "Mirror Reference" (Russ: no separate switch): the director listens to the
   reference's `/ws` websocket (WLED pushes every change; nothing is polled,
   no UDP sync) and sends the reference's main segment (`mirror_keys`: fx,
   pal, col, speeds, custom sliders and options, by name) to every mirrored
   zone through the normal per-node fitting. At most one send per
   `mirror_interval` (0.25 s). Several zones may mirror; where zones overlap
   the most recently changed one wins. Flood zones take one colour of the
-  reference (Flood color slot select, default Primary). Mirror off freezes
+  reference (Flood color slot select, default Primary). Look "Hold Mirror" freezes
   the zone at the last mirrored state, so zones can be built one after the
-  other. A manual pick on a mirrored zone turns its mirror off.
+  other. Any other pick on a mirrored zone ends its mirror.
 - Zones that copy an overridden zone follow it: `copy:` on the zone (aux
   copies eaves) and `!copy` inside the look (the angel's match_trees /
   match_wings take the trees' effect into a segment), live while mirroring.
-- Clear all: mirrors off, picks dropped, every zone back to the baseline;
+- Clear all: mirrors off, picks dropped, every zone back to Disabled (the baseline);
   Studio stays on.
 - Captures (Name text + buttons) go to `config/studio.yaml` (git-ignored,
   machine-owned, `studio_file.py`): Capture look (reference main segment ->

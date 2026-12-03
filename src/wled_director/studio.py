@@ -10,15 +10,15 @@ Everything goes through the director's own MQTT topics, announced to Home
 Assistant by discovery (mqtt.py announce_studio):
 
   wled_director/studio/set             ON / OFF     switch "Studio"
-  wled_director/studio/reference       node name    select "Studio reference WLED"
+  wled_director/studio/reference       node name    select "Studio reference WLED" (Disabled = no reference)
   wled_director/studio/name            text         text "Studio name"
   wled_director/studio/ref_look        look name    select "Studio reference look" (load a capture onto the reference)
   wled_director/studio/next_ref_look   any          button "Next reference look"
   wled_director/studio/capture_look    any          button "Capture look"
   wled_director/studio/capture_colors  any          button "Capture colors"
   wled_director/studio/zone            zone name    select "Studio zone"
-  wled_director/studio/mirror          ON / OFF     switch "Mirror zone" (the selected zone)
-  wled_director/studio/look            look name    select "Studio look" (Scene / Off / a look)
+  wled_director/studio/look            look name    select "Studio look" (Disabled / Scene / Off /
+                                                    Mirror Reference / Hold Mirror / Color / a look)
   wled_director/studio/next_look       any          button "Next look"
   wled_director/studio/flood_light     HA JSON      light "Studio flood color" (flood zones)
   wled_director/studio/flood_slot      slot         select "Studio flood color slot"
@@ -27,14 +27,16 @@ Assistant by discovery (mqtt.py announce_studio):
   wled_director/studio/delete          any          button "Delete named capture"
 
 Studio on: the scene and animate timers pause and the current scene becomes
-the baseline. Every zone shows the baseline until it gets a pick (a look,
-Off, a flood colour) or is mirrored. The reference node is left alone
+the baseline. Every zone starts Disabled: Studio doesn't touch it, so zones
+that overlap can't walk on each other. A zone is taken over deliberately,
+by picking its Look (a look, Scene, Off, Mirror Reference) or a flood
+colour, and handed back by picking Disabled (or Clear all). The reference node is left alone
 entirely (the director never sends to it) so it can be edited in WLED.
-Mirror on for a zone: the director listens to the reference's /ws
+Look "Mirror Reference" on a zone: the director listens to the reference's /ws
 websocket (WLED pushes every change, nothing is polled) and sends the
 reference's main segment to that zone. Several zones can mirror at once.
-Mirror off keeps the zone at the last mirrored state (frozen), so one zone
-can be built, then the next zone built against it.
+Look "Hold Mirror" keeps the zone at the last mirrored state (frozen), so
+one zone can be built, then the next zone built against it.
 Clear all: mirrors off, picks dropped, every zone back to the baseline.
 Studio off (or settings.studio.timeout minutes with no Studio control
 touched and no change on the reference): a fresh scene of whatever the show
@@ -64,7 +66,9 @@ if TYPE_CHECKING:
     from .director import Director
 
 PIXEL, FLOOD = "pixel", "flood"
-SCENE_OPT, OFF_OPT, MIRROR_OPT = "Scene", "Off", "Mirror"
+DISABLED_OPT = "Disabled"  # Look: Studio doesn't touch the zone / Reference WLED: no node held
+COLOR_OPT = "Color"        # Look of a flood zone given its own colour
+SCENE_OPT, OFF_OPT, MIRROR_OPT, HOLD_OPT = "Scene", "Off", "Mirror Reference", "Hold Mirror"
 SLOTS = ("Primary", "Secondary", "Tertiary")
 # reference segment keys a mirror (and Capture look) carries over by default
 MIRROR_KEYS = ("fx", "pal", "col", "sx", "ix", "c1", "c2", "c3", "o1", "o2", "o3", "si")
@@ -93,6 +97,8 @@ class Studio:
         self.last_active = 0.0  # last Studio control or reference change (inactivity timeout)
         # selections (survive leaving Studio, not restarts)
         self.reference: str | None = None
+        self.ref_off = False  # Reference WLED = None
+        self._ref_init = False
         self.zone: str | None = None
         self.name = ""
         self.ref_look_name: str | None = None  # last look loaded onto the reference
@@ -153,16 +159,26 @@ class Studio:
 
     def look_options(self) -> list[str]:
         """The Look select (re-announced when the Zone select changes)."""
-        return [SCENE_OPT, OFF_OPT, MIRROR_OPT] + self.zone_looks(self.zone)
+        base = [DISABLED_OPT, SCENE_OPT, OFF_OPT, MIRROR_OPT, HOLD_OPT]
+        if self.zone_kind(self.zone) == FLOOD:
+            return base + [COLOR_OPT]  # floods take a colour, not a look
+        return base + self.zone_looks(self.zone)
 
     def selections(self) -> None:
         nodes, zones = self.nodes(), self.zones()
-        for want in (self.reference, self.cfg.get("reference"), nodes[0] if nodes else None):
-            if want in nodes:
-                self.reference = want
-                break
-        else:
+        if not self._ref_init:
+            self._ref_init = True
+            # Disabled unless settings.studio.reference names a node
+            self.ref_off = self.cfg.get("reference") not in self.nodes()
+        if self.ref_off:
             self.reference = None
+        else:
+            for want in (self.reference, self.cfg.get("reference"), nodes[0] if nodes else None):
+                if want in nodes:
+                    self.reference = want
+                    break
+            else:
+                self.reference = None
         for want in (self.zone, self.cfg.get("zone"), zones[0] if zones else None):
             if want in zones:
                 self.zone = want
@@ -204,9 +220,10 @@ class Studio:
                 todo.append(self.enter())
             elif not on and self.active:
                 todo.append(self.leave("switched off"))
-        elif sub == "reference" and payload in self.nodes():
-            if payload != self.reference:
-                todo.append(self.set_reference(payload))
+        elif sub == "reference" and (payload in self.nodes() or payload == DISABLED_OPT):
+            target = None if payload == DISABLED_OPT else payload
+            if target != self.reference:
+                todo.append(self.set_reference(target))
         elif sub == "name":
             self.name = payload.strip()
         elif sub == "zone" and payload in self.zones():
@@ -218,12 +235,9 @@ class Studio:
             if self.active and any(self.zone_kind(z) == FLOOD for z in self.mirrors):
                 self.dirty = True
         elif not self.active:
-            if sub in ("mirror", "look", "next_look", "ref_look", "next_ref_look", "flood_light", "clear", "capture_look",
+            if sub in ("look", "next_look", "ref_look", "next_ref_look", "flood_light", "clear", "capture_look",
                        "capture_colors", "save_scene"):
                 self.message = "Turn Studio on first"
-        elif sub == "mirror" and self.zone:
-            on = payload.strip().upper() in ("ON", "1", "TRUE")
-            self.set_mirror(self.zone, on)
         elif sub == "look" and self.zone:
             self.pick_look(self.zone, payload)
         elif sub == "next_look" and self.zone:
@@ -231,9 +245,10 @@ class Studio:
         elif sub == "ref_look" and payload in self.ref_looks():
             todo.append(self.load_ref_look(payload))
         elif sub == "next_ref_look":
-            names = self.ref_looks()
+            names = self.ref_looks() if self._have_ref() else []
             if not names:
-                self.message = "No captured looks in studio.yaml yet"
+                if self.reference:
+                    self.message = "No captured looks in studio.yaml yet"
             else:
                 cur = self.ref_look_name
                 todo.append(self.load_ref_look(names[(names.index(cur) + 1) % len(names) if cur in names else 0]))
@@ -257,11 +272,6 @@ class Studio:
         if self.d.cal.active:
             await self.d.cal.leave("Studio started")
         self.selections()
-        if self.reference is None:
-            self.message = "Needs at least one enabled WLED node as the reference"
-            self.d.log.error(f"studio: {self.message}")
-            self.publish()
-            return
         self.active = True
         self.last_active = time.monotonic()
         self.baseline = self.d.scene or self._blank_scene()
@@ -272,10 +282,11 @@ class Studio:
             self.publish()
             return
         self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
-        self.d.nodes.skip.add(self.reference)
+        if self.reference:
+            self.d.nodes.skip.add(self.reference)
         self.message = f"Holding {self.baseline.name}"
         self.d.log.info(f"studio ON: holding {self.baseline.show_type_key}.{self.baseline.key}, "
-                        f"reference {self.reference}; scene timers paused")
+                        f"reference {self.reference or 'disabled'}; scene timers paused")
         self.publish()
 
     def _blank_scene(self):
@@ -325,21 +336,36 @@ class Studio:
             self.dirty = False
             await self.push()
 
-    async def set_reference(self, name: str) -> None:
+    async def set_reference(self, name: str | None) -> None:
         old = self.reference
+        self.ref_off = name is None
         self.reference = name
         if not self.active:
             return
-        self.d.nodes.skip.discard(old)
-        if old in self.d.nodes.status:
-            self.d.nodes.status[old].last_sent = None  # gets the Studio state back
-        self.d.nodes.skip.add(name)
+        if old:
+            self.d.nodes.skip.discard(old)
+            if old in self.d.nodes.status:
+                self.d.nodes.status[old].last_sent = None  # gets the Studio state back
         self.ref_state = None
+        if name is None:
+            for zone in list(self.mirrors):
+                self.set_mirror(zone, False)  # keep each zone's last mirrored state
+            await self._stop_ws()
+            self.message = "Reference disabled"
+            self.dirty = True
+            return
+        self.d.nodes.skip.add(name)
         if self._ws_task is not None:
             await self._stop_ws()
             self._start_ws()
         self.message = f"Reference {name}"
         self.dirty = True
+
+    def _have_ref(self) -> bool:
+        if self.reference:
+            return True
+        self.message = "Pick a Reference WLED first"
+        return False
 
     # ---- picks -------------------------------------------------------------------
     def _touch(self, zone: str) -> None:
@@ -374,16 +400,34 @@ class Studio:
                 asyncio.ensure_future(self._stop_ws())
 
     def pick_look(self, zone: str, look: str) -> None:
+        flood = self.zone_kind(zone) == FLOOD
         if look == MIRROR_OPT:
-            return  # shown while mirrored; picking it does nothing
-        if look == SCENE_OPT:
+            if zone not in self.mirrors and self._have_ref():
+                self.set_mirror(zone, True)
+            return
+        if look == HOLD_OPT:
+            if zone in self.mirrors:
+                self.set_mirror(zone, False)
+            elif not (self.picks.get(zone) and self.picks[zone].label == "frozen mirror"):
+                self.message = f"{zone} isn't mirroring: pick Mirror Reference first"
+            return
+        if look == DISABLED_OPT:
             self._manual(zone)
             self.picks.pop(zone, None)
+            if zone in self.recent:
+                self.recent.remove(zone)
+            self.message = f"{zone} is back to the scene (Studio isn't touching it)"
+            self.dirty = True
+            return
+        if look == SCENE_OPT or (look == COLOR_OPT and flood):
+            # take the zone over, playing the held scene's look
+            self._manual(zone)
+            self.picks[zone] = Pick("scene", label=SCENE_OPT)
         elif look == OFF_OPT:
             self._manual(zone)
             self.picks[zone] = Pick("off", label=OFF_OPT)
         elif look in self.d.config.looks:
-            if self.zone_kind(zone) == FLOOD:
+            if flood:
                 self.message = "Floods take a colour, not a look"
                 return
             self._manual(zone)
@@ -469,7 +513,9 @@ class Studio:
         """Send a look to the reference node (fitted to it, scene colours) so it
         can be tweaked in WLED, and fill in Name from it for the next capture."""
         scene, look = self.baseline, self.d.config.looks.get(name)
-        if scene is None or look is None or self.reference is None:
+        if not self._have_ref():
+            return
+        if scene is None or look is None:
             return
         t = self.d.config.target(self.reference)
         kind = scene._target_kind(t)
@@ -571,21 +617,23 @@ class Studio:
         return self.picks.get(zone)
 
     def current_look(self, zone: str) -> str:
-        """For the Look select: Mirror / Off / a look name / Scene."""
+        """For the Look select: Disabled / Scene / Off / Mirror / Color / a look name."""
         if zone in self.mirrors:
             return MIRROR_OPT
         p = self.picks.get(zone)
         if p is None:
-            return SCENE_OPT
+            return DISABLED_OPT
         if p.kind == "off":
             return OFF_OPT
         if p.kind == "look":
             return p.look
-        return MIRROR_OPT if p.kind == "state" else SCENE_OPT
+        if p.kind == "flood":
+            return HOLD_OPT if p.label == "frozen mirror" else COLOR_OPT
+        return HOLD_OPT if p.kind == "state" else SCENE_OPT
 
     def label(self, zone: str) -> str:
         o = self.override(zone)
-        if o is not None:
+        if o is not None and o.kind != "scene":
             return o.label
         if zone in self.mirrors:
             return "mirror (waiting for the reference)"
@@ -594,7 +642,8 @@ class Studio:
         plan = self.baseline.plans.get(zone)
         if plan is None or not plan.active:
             return "off (scene)"
-        return f"{plan.look_name or (('copy of ' + plan.copy) if plan.copy else 'custom')} (scene)"
+        what = plan.look_name or (('copy of ' + plan.copy) if plan.copy else 'custom')
+        return f"{what} (scene{'' if o is not None else ', disabled'})"
 
     def _ts_for(self, scene, zone: str, look_name: str | None, look: Any) -> list[TargetState]:
         plan = ZonePlan(zone, "scene", FrozenDict(), look_name, look, scope=zone)
@@ -625,6 +674,9 @@ class Studio:
         try:
             for zone in [z for z in scene.order if z in overrides] + [z for z in overrides if z not in scene.order]:
                 o = overrides[zone]
+                if o.kind == "scene":  # taken over, playing the held scene's own look
+                    new.extend(ts for ts in scene.targets if ts.zone == zone)
+                    continue
                 zone_states.pop(zone, None)
                 if o.kind == "off":
                     continue
@@ -724,10 +776,13 @@ class Studio:
             view = self.view()
             pb = self.d.payload_builder()
             tr = self.cfg.get("transition", 5)
+            sbri = self.cfg.get("bri")  # brightness for nodes without nodes.yaml bri (blank = leave WLED's)
 
             def build(name: str) -> dict:
                 p = pb.node_payload(self.d.config.nodes[name], view, scene_start=False)
                 p["on"] = True
+                if "bri" not in p and isinstance(sbri, int) and not isinstance(sbri, bool):
+                    p["bri"] = max(1, min(255, sbri))
                 if tr not in (None, False, "off"):
                     p["transition"] = int(tr)
                 return p
@@ -879,6 +934,8 @@ class Studio:
         return f"{what} {when}" + (f" (WLED {cat.version})" if cat.version else "")
 
     async def capture_look(self) -> None:
+        if not self._have_ref():
+            return
         key = self._key()
         if key is None:
             return
@@ -899,6 +956,8 @@ class Studio:
                    self._stamp(f"captured from {self.reference}") + "; add busyness/motion before moving it")
 
     async def capture_colors(self) -> None:
+        if not self._have_ref():
+            return
         key = self._key()
         if key is None:
             return
@@ -1002,28 +1061,24 @@ class Studio:
         zone = self.zone
         kind = self.zone_kind(zone)
         pub("status/studio", "ON" if self.active else "OFF")
-        pub("status/studio_reference", self.reference or "")
+        pub("status/studio_reference", self.reference or DISABLED_OPT)
         node = self.d.config.nodes.get(self.reference or "")
         pub("status/studio_reference_url", node.host if node else "")
         pub("status/studio_name", self.name)
         pub("status/studio_ref_look", self.ref_look_name or "")
         pub("status/studio_zone", zone or "")
         pub("status/studio_zone_kind", kind)
-        pub("status/studio_mirror", "ON" if zone in self.mirrors else "OFF")
-        pub("status/studio_look", self.current_look(zone) if (zone and self.active) else SCENE_OPT)
+        pub("status/studio_look", self.current_look(zone) if (zone and self.active) else DISABLED_OPT)
         pub("status/studio_flood_slot", self.slot)
         # the selected zone's current look, described (Look info row)
         lname = None
+        cur = self.current_look(zone) if (zone and self.active) else DISABLED_OPT
         if zone and kind == PIXEL:
-            cur = self.current_look(zone) if self.active else SCENE_OPT
             if cur in self.d.config.looks:
                 lname = cur
-            elif cur == SCENE_OPT and self.baseline is not None:
+            elif cur in (SCENE_OPT, DISABLED_OPT) and self.baseline is not None:
                 plan = self.baseline.plans.get(zone)
                 lname = plan.look_name if plan is not None and plan.active else None
-            info = cur if cur in (OFF_OPT, MIRROR_OPT) else None
-        else:
-            info = None
         look = self.d.config.looks.get(lname) if lname else None
         if look is not None:
             text = str(look.get("description") or summarize_look(look))
@@ -1034,8 +1089,11 @@ class Studio:
                 "busyness": str(look.get("busyness", "")), "motion": look.get("motion"),
                 "dims": list(look.get("dims") or ()), "zones": list(look.get("zones") or ())})
         else:
-            pub("status/studio_look_info", {OFF_OPT: "Off", MIRROR_OPT: f"Mirroring {self.reference}"}.get(
-                info or "", "Flood color" if kind == FLOOD else "No look"))
+            pub("status/studio_look_info", {
+                OFF_OPT: "Off", MIRROR_OPT: f"Mirroring {self.reference}",
+                HOLD_OPT: "Holding the last mirrored state", COLOR_OPT: "Flood color",
+                DISABLED_OPT: "Studio isn't touching this zone", SCENE_OPT: "The held scene's look",
+            }.get(cur, "No look"))
             pub("status/studio_look_attrs", {})
         if self.active and zone and kind == FLOOD:
             rgb, bri = self.flood_color(zone)
