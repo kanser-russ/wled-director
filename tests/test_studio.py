@@ -323,7 +323,7 @@ async def test_studio_override_reaches_copy_tags(tmp_path):
 async def test_studio_disabled_options(router, tmp_path):  # noqa: F811
     for h in HOSTS.values():
         mock_node(router, h)
-    (tmp_path / "_config.yaml").write_text(MINI)
+    (tmp_path / "_config.yaml").write_text(MINI.replace("  xmas:\n", "  xmas:\n    studio: { seg: [{ fx: Chase 3, col: [red, green, white] }] }\n", 1))
     d = Director(str(tmp_path))
     published = {}
 
@@ -373,24 +373,18 @@ async def test_studio_disabled_options(router, tmp_path):  # noqa: F811
     d.queue.put_nowait(("studio/reference", "Disabled"))
     await d.step()
     assert not d.nodes.skip and d.studio.reference is None
-    # Colors: a template look (no col) takes the zone's colours
+    # blank canvas: taking a zone over plays the show type's studio: base
     d.queue.put_nowait(("studio/zone", "trees"))
+    d.queue.put_nowait(("studio/look", "Scene"))
+    await d.step()
+    seg = posts_to(router, "duo.local")[-1]["seg"][0]
+    assert seg["fx"] == BUILTIN_EFFECTS.index("Chase 3") and seg["col"][2] == [255, 255, 255]
+    # and a template look (no col) is layered on top of it
     d.queue.put_nowait(("studio/look", "busy"))
     await d.step()
     seg = posts_to(router, "duo.local")[-1]["seg"][0]
-    assert published["status/studio_colors"] == "Scene" and seg["col"][0] != [0, 0, 0]
-    d.queue.put_nowait(("studio/colors", "trad"))
-    await d.step()
-    seg = posts_to(router, "duo.local")[-1]["seg"][0]
-    assert published["status/studio_colors"] == "trad"
-    assert seg["col"][0] in ([255, 0, 0], [0, 255, 0]) and seg["col"][1] in ([255, 0, 0], [0, 255, 0])
-    assert seg["col"][0] != seg["col"][1]
-    # a look's own colours win; its !pick primary follows the zone's scheme
+    assert seg["col"] == [[255, 0, 0], [0, 255, 0], [255, 255, 255]]
+    # a look's own colours win
     d.queue.put_nowait(("studio/look", "twinkle"))
     await d.step()
-    seg = posts_to(router, "duo.local")[-1]["seg"][0]
-    assert seg["col"][0] in ([255, 0, 0], [0, 255, 0]) and seg["col"][1] == [255, 245, 190]
-    assert "Scene" in published["announced"][3] and "trad" in published["announced"][3]
-    d.queue.put_nowait(("studio/clear", "PRESS"))
-    await d.step()
-    assert d.studio.colors == {}
+    assert posts_to(router, "duo.local")[-1]["seg"][0]["col"][1] == [255, 245, 190]

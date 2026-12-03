@@ -205,8 +205,7 @@ class DirectorMqtt:
                                     "json_attributes_topic": f"{b}/status/flood_lut_info",
                                     "entity_category": "diagnostic"})
 
-    def announce_studio(self, nodes: list[str], zones: list[str], looks: list[str],
-                        colors: list[str] | None = None) -> None:
+    def announce_studio(self, nodes: list[str], zones: list[str], looks: list[str]) -> None:
         """Home Assistant discovery for Studio mode (studio.py). Ordinary
         controls (no entity_category), in the order the Studio card uses them."""
         b = self.base
@@ -239,9 +238,7 @@ class DirectorMqtt:
         self.discover("select", "studio_look", {"name": "Studio look", "icon": "mdi:palette",
                                                 "options": looks, "command_topic": cmd("look"),
                                                 "state_topic": state("look")})
-        self.discover("select", "studio_colors", {"name": "Studio colors", "icon": "mdi:palette-swatch",
-                                                  "options": colors or ["Scene"], "command_topic": cmd("colors"),
-                                                  "state_topic": state("colors")})
+        self.discover("select", "studio_colors", None)  # retired (Russ: too clunky)
         self.discover("sensor", "studio_look_info", {"name": "Studio look info", "icon": "mdi:text-box-outline",
                                                      "state_topic": state("look_info"),
                                                      "json_attributes_topic": state("look_attrs")})

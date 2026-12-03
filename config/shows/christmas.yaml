@@ -48,6 +48,14 @@ defaults:
     feature: { col: white, bri: 40, chance: 50 }    # snowman flood (NEW)
     star:    { look: tree.star }
 
+## Studio's starting layer on the blank canvas (show type off): a zone taken
+## over in Studio plays this, and any look picked there is layered on top, so
+## template looks (no colours of their own) get these colours and speeds.
+## WLED JSON like a look. Remove it and taken-over zones start dark.
+studio:
+  seg:
+    - { fx: Chase 3, pal: "* Colors Only", col: [red, green, white], sx: 80, ix: 128 }
+
 
 ## Scenes from other show types join this rotation under dotted keys. They keep
 ## their own show type's defaults, scheme and knobs. The number is a % of the
