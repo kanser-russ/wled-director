@@ -163,6 +163,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   Studio sends use transition 0.5 s; Reference WLED and every zone Look default to Disabled (Russ);
   mirroring is the Look option Mirror Reference, Hold Mirror freezes it;
   `settings.studio.bri` (blank = off) for nodes without nodes.yaml bri;
+  per-zone Colors select (Scene / a scheme) fills template looks, layered under the look;
   with the show type disabled Studio starts from a blank baseline (all zones
   off) and takes the nodes (HA still owns relays/power); show type changes
   while Studio is on wait until it ends; Studio ends after 120 min with no

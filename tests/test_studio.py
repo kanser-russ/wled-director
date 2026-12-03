@@ -373,3 +373,24 @@ async def test_studio_disabled_options(router, tmp_path):  # noqa: F811
     d.queue.put_nowait(("studio/reference", "Disabled"))
     await d.step()
     assert not d.nodes.skip and d.studio.reference is None
+    # Colors: a template look (no col) takes the zone's colours
+    d.queue.put_nowait(("studio/zone", "trees"))
+    d.queue.put_nowait(("studio/look", "busy"))
+    await d.step()
+    seg = posts_to(router, "duo.local")[-1]["seg"][0]
+    assert published["status/studio_colors"] == "Scene" and seg["col"][0] != [0, 0, 0]
+    d.queue.put_nowait(("studio/colors", "trad"))
+    await d.step()
+    seg = posts_to(router, "duo.local")[-1]["seg"][0]
+    assert published["status/studio_colors"] == "trad"
+    assert seg["col"][0] in ([255, 0, 0], [0, 255, 0]) and seg["col"][1] in ([255, 0, 0], [0, 255, 0])
+    assert seg["col"][0] != seg["col"][1]
+    # a look's own colours win; its !pick primary follows the zone's scheme
+    d.queue.put_nowait(("studio/look", "twinkle"))
+    await d.step()
+    seg = posts_to(router, "duo.local")[-1]["seg"][0]
+    assert seg["col"][0] in ([255, 0, 0], [0, 255, 0]) and seg["col"][1] == [255, 245, 190]
+    assert "Scene" in published["announced"][3] and "trad" in published["announced"][3]
+    d.queue.put_nowait(("studio/clear", "PRESS"))
+    await d.step()
+    assert d.studio.colors == {}

@@ -20,6 +20,8 @@ Assistant by discovery (mqtt.py announce_studio):
   wled_director/studio/look            look name    select "Studio look" (Disabled / Scene / Off /
                                                     Mirror Reference / Hold Mirror / Color / a look)
   wled_director/studio/next_look       any          button "Next look"
+  wled_director/studio/colors          scheme name  select "Studio colors" (Scene / a scheme): colours for
+                                                    the zone's look (template looks have none of their own)
   wled_director/studio/flood_light     HA JSON      light "Studio flood color" (flood zones)
   wled_director/studio/flood_slot      slot         select "Studio flood color slot"
   wled_director/studio/clear           any          button "Clear all"
@@ -60,6 +62,7 @@ from .colors import to_rgb
 from .config import LOOK_META
 from .frozen import FrozenDict, freeze, thaw
 from .scene import TargetState, ZonePlan, _find_copy_zones
+from .tags import Pick as _Pick
 from .tags import Tag
 
 if TYPE_CHECKING:
@@ -68,6 +71,9 @@ if TYPE_CHECKING:
 PIXEL, FLOOD = "pixel", "flood"
 DISABLED_OPT = "Disabled"  # Look: Studio doesn't touch the zone / Reference WLED: no node held
 COLOR_OPT = "Color"        # Look of a flood zone given its own colour
+# under a look picked in Studio: template looks (no col of their own) get the
+# zone's Colors (the held scene's scheme, or the scheme picked)
+COLORS_LAYER = FrozenDict({"seg": (FrozenDict({"col": (_Pick("primary"), _Pick("secondary"), _Pick("accent"))}),)})
 SCENE_OPT, OFF_OPT, MIRROR_OPT, HOLD_OPT = "Scene", "Off", "Mirror Reference", "Hold Mirror"
 SLOTS = ("Primary", "Secondary", "Tertiary")
 # reference segment keys a mirror (and Capture look) carries over by default
@@ -107,6 +113,8 @@ class Studio:
         self.mirrors: list[str] = []
         self.picks: dict[str, Pick] = {}
         self.recent: list[str] = []  # zones, most recently changed first (wins on overlaps)
+        self.colors: dict[str, str] = {}  # zone -> scheme name (absent = Scene)
+        self._scheme_ctx: dict[str, Any] = {}  # scheme name -> Context (its own pick memory)
         self.ref_state: dict | None = None
         self.ref_connected = False
         self.message = ""
@@ -156,6 +164,10 @@ class Studio:
                 continue
             out.append(n)
         return out
+
+    def color_options(self) -> list[str]:
+        """The Colors select: Scene, then every scheme."""
+        return [SCENE_OPT] + sorted(self.d.config.schemes)
 
     def look_options(self) -> list[str]:
         """The Look select (re-announced when the Zone select changes)."""
@@ -230,6 +242,15 @@ class Studio:
             if payload != self.zone:
                 self.zone = payload
                 self.d.announce_studio()  # the Look select lists this zone's looks
+        elif sub == "colors" and self.zone and payload in self.color_options():
+            if payload == SCENE_OPT:
+                self.colors.pop(self.zone, None)
+            else:
+                self.colors[self.zone] = payload
+            self._scheme_ctx.pop(payload, None)  # picking a scheme again rolls it again
+            p = self.picks.get(self.zone)
+            if p is not None and p.kind == "look":
+                self.dirty = True
         elif sub == "flood_slot" and payload in SLOTS:
             self.slot = payload
             if self.active and any(self.zone_kind(z) == FLOOD for z in self.mirrors):
@@ -282,6 +303,7 @@ class Studio:
             self.publish()
             return
         self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
+        self.colors, self._scheme_ctx = {}, {}
         if self.reference:
             self.d.nodes.skip.add(self.reference)
         self.message = f"Holding {self.baseline.name}"
@@ -309,6 +331,10 @@ class Studio:
         scene.zone_states = {}
         scene.plans = {z: ZonePlan(z, "off", note="blank") for z in scene.order}
         scene.key, scene.name = "blank", "Blank (show type was off)"
+        # colours (Colors: Scene) come from the show type's default scheme,
+        # not from whichever scene the blank was built from
+        scene.scheme = None
+        scene.ctx = scene.ctx.at(scheme=None)
         self.dirty = True  # take the nodes now (they were off)
         return scene
 
@@ -319,6 +345,7 @@ class Studio:
         await self._stop_ws()
         self.d.nodes.skip.discard(self.reference)
         self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
+        self.colors, self._scheme_ctx = {}, {}
         self.baseline = None
         self.message = f"Off ({why})"
         self.d.log.info(f"studio OFF ({why}); show type {self.d.show_type} resumes")
@@ -542,6 +569,7 @@ class Studio:
     async def clear(self) -> None:
         await self._stop_ws()
         self.mirrors, self.picks, self.recent, self.warnings = [], {}, [], []
+        self.colors, self._scheme_ctx = {}, {}
         self.message = f"Back to {self.baseline.name}" if self.baseline else "Cleared"
         self.d.log.info("studio: cleared, every zone back to the held scene")
         self.dirty = True
@@ -645,7 +673,8 @@ class Studio:
         what = plan.look_name or (('copy of ' + plan.copy) if plan.copy else 'custom')
         return f"{what} (scene{'' if o is not None else ', disabled'})"
 
-    def _ts_for(self, scene, zone: str, look_name: str | None, look: Any) -> list[TargetState]:
+    def _ts_for(self, scene, zone: str, look_name: str | None, look: Any,
+                colors: bool = False) -> list[TargetState]:
         plan = ZonePlan(zone, "scene", FrozenDict(), look_name, look, scope=zone)
         out = []
         for tname in self.d.config.zones[zone].targets:
@@ -657,6 +686,8 @@ class Studio:
                 continue
             kind = scene._target_kind(t)
             pre, post = scene._layers(plan, kind)
+            if colors and kind != "flood":
+                pre = pre + (COLORS_LAYER,)  # under the look: a look's own col wins
             out.append(TargetState(zone, t, kind, plan, pre, post))
         return out
 
@@ -684,13 +715,19 @@ class Studio:
                     look = self.d.config.looks.get(o.look)
                     if look is None:
                         continue
-                    tss = self._ts_for(scene, zone, o.look, look)
+                    tss = self._ts_for(scene, zone, o.look, look, colors=True)
                 else:
                     tss = self._ts_for(scene, zone, None, freeze(o.state))
-                for i, ts in enumerate(tss):
-                    scene._resolve_target(ts, first=(i == 0))
-                    if i == 0:
-                        zone_states[zone] = ts.state
+                ctx = scene.ctx
+                if o.kind == "look" and zone in self.colors:
+                    scene.ctx = self._ctx_for(scene, self.colors[zone])
+                try:
+                    for i, ts in enumerate(tss):
+                        scene._resolve_target(ts, first=(i == 0))
+                        if i == 0:
+                            zone_states[zone] = ts.state
+                finally:
+                    scene.ctx = ctx
                 warnings += self._check_2d(zone, o, tss)
                 new.extend(tss)
             # baseline zones that copy an overridden zone follow it: copy: on
@@ -722,6 +759,16 @@ class Studio:
             self.warnings = warnings
             self._warn_changed = True
         return View(new + kept)
+
+    def _ctx_for(self, scene, name: str):
+        """The held scene's Context with another scheme (own picks, kept
+        until the scheme is picked again or Clear all)."""
+        from .resolve import PickMemory
+
+        if name not in self._scheme_ctx:
+            self._scheme_ctx[name] = scene.ctx.at(scheme=self.d.config.schemes.get(name),
+                                                  memory=PickMemory(), rolls={})
+        return self._scheme_ctx[name]
 
     def _check_2d(self, zone: str, o: Pick, tss: list[TargetState]) -> list[str]:
         """A 2D effect on a zone with 1D targets: they play their fallback."""
@@ -1069,6 +1116,7 @@ class Studio:
         pub("status/studio_zone", zone or "")
         pub("status/studio_zone_kind", kind)
         pub("status/studio_look", self.current_look(zone) if (zone and self.active) else DISABLED_OPT)
+        pub("status/studio_colors", self.colors.get(zone, SCENE_OPT) if zone else SCENE_OPT)
         pub("status/studio_flood_slot", self.slot)
         # the selected zone's current look, described (Look info row)
         lname = None

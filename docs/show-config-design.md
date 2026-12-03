@@ -318,6 +318,13 @@ or iPad in Home Assistant, with WLED's own UI (split screen) for the detail.
   zones get Color instead of looks) and Next look (skips 2D-only looks on zones
   without a matrix) for pixel zones; Flood color light (through the LUT) for
   flood zones.
+- Colors select (pixel zones, under Look; Russ 2026-12-03: template looks
+  have no colours of their own, so they showed black on the blank canvas):
+  Scene (default: the held scene's scheme; on the blank canvas the show
+  type's default scheme) or any scheme. A look picked in Studio gets the
+  zone's colours as primary, secondary, accent in a layer under the look,
+  so a look's own `col` still wins, and its `!pick primary` etc. follow the
+  chosen scheme. Picking a scheme rolls it afresh; Clear all resets to Scene.
 - Look info sensor: the selected zone's current look (pick or scene) as
   its `description:` if it has one, else a summary built from the config
   (effect, palette, colours, speeds, motion, busyness); attributes carry the

@@ -275,7 +275,8 @@ class Director:
         if self.announced_types is not None and self.show_types() != self.announced_types:
             self.publish_show_types()  # a show type was added/removed in the config
         if self.announced_studio is not None and self.announced_studio != (
-                self.studio.nodes(), self.studio.zones(), self.studio.look_options()):
+                self.studio.nodes(), self.studio.zones(), self.studio.look_options(),
+                self.studio.color_options()):
             self.announce_studio()  # looks/zones/nodes changed in the config
         now = datetime.now()
         if self.show_type == DISABLED:
@@ -398,7 +399,7 @@ class Director:
                 or (self.config.setting("studio") or {}).get("discovery", True) in (False, "off")):
             return
         self.studio.selections()
-        opts = (self.studio.nodes(), self.studio.zones(), self.studio.look_options())
+        opts = (self.studio.nodes(), self.studio.zones(), self.studio.look_options(), self.studio.color_options())
         self.mqtt.announce_studio(*opts)
         self.announced_studio = opts
         self.studio.publish()
