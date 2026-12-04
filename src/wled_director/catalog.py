@@ -21,6 +21,7 @@ class Catalog:
     fx_2d: set[str] = field(default_factory=set)
     segment_count: int | None = None
     matrix: tuple[int, int] | None = None
+    fx_1d: set[str] = field(default_factory=set)  # effects whose fxdata flags say they also run on 1D
 
     def __post_init__(self) -> None:
         self._fx = {n.lower(): i for i, n in enumerate(self.effects) if n and n != "RSVD"}
@@ -37,6 +38,15 @@ class Catalog:
         """True when the node marks this effect (id or name) as 2D."""
         fid = self.effect_id(fx)
         return fid is not None and fid < len(self.effects) and self.effects[fid] in self.fx_2d
+
+    def is_2d_only(self, fx: Any) -> bool:
+        """True when the effect needs a 2D matrix: flags have "2" but not "1"
+        (flags "12" run on both, like Ripple, and are fine on a 1D segment)."""
+        fid = self.effect_id(fx)
+        if fid is None or fid >= len(self.effects):
+            return False
+        name = self.effects[fid]
+        return name in self.fx_2d and name not in self.fx_1d
 
     def effect_name(self, fid: Any) -> Any:
         """id -> name (what a look stores); unknown ids stay ids."""
@@ -66,12 +76,17 @@ class Catalog:
     def from_json(cls, effects: list, palettes: list, info: dict | None = None,
                   fxdata: list | None = None, state: dict | None = None) -> "Catalog":
         fx_2d: set[str] = set()
+        fx_1d: set[str] = set()
         if fxdata:
             for name, data in zip(effects, fxdata):
-                # fxdata: "<params>;<colors>;<palette>;<flags>;<defaults>", flags contain "2" for 2D
+                # fxdata: "<params>;<colors>;<palette>;<flags>;<defaults>"; flags: "1" = runs on 1D,
+                # "2" = runs on 2D, "12" = both (v/f = audio volume/frequency)
                 parts = str(data).split(";")
-                if len(parts) > 3 and "2" in parts[3]:
+                flags = parts[3] if len(parts) > 3 else ""
+                if "2" in flags:
                     fx_2d.add(name)
+                if "1" in flags:
+                    fx_1d.add(name)
         matrix = None
         version = None
         if info:
@@ -80,7 +95,7 @@ class Catalog:
             if isinstance(m, dict) and m.get("w") and m.get("h"):
                 matrix = (int(m["w"]), int(m["h"]))
         seg_count = len(state.get("seg") or []) if isinstance(state, dict) else None
-        return cls(list(effects), list(palettes), "node", version, fx_2d, seg_count, matrix)
+        return cls(list(effects), list(palettes), "node", version, fx_2d, seg_count, matrix, fx_1d)
 
 
 BUILTIN_EFFECTS = [

@@ -994,7 +994,7 @@ class Studio:
             seg["col"] = [self._color_value(c) for c in seg["col"]]
         body: dict[str, Any] = {"name": self.name}
         fx = seg.get("fx")
-        if fx is not None and self._ref_catalog().is_2d(fx):
+        if fx is not None and self._ref_catalog().is_2d_only(fx):
             body["dims"] = ["2d"]
         body.update(look)
         self._save("look", key, body,

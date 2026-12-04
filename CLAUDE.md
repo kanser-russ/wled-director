@@ -148,7 +148,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - Look `zones:` list (Russ 2026-12-03) limits where a look plays/shows up
   (menus, matrix_2d, Studio lists); naming it elsewhere warns. All
   xmas.angel looks are `zones: [angel]`.
-- 2D: a 2D effect (per the node's `/json/fxdata`) on a 1D segment plays the
+- 2D: a 2D-only effect (fxdata flags "2" without "1"; "12" like Ripple runs on both) on a 1D segment plays the
   fallback chain; dims tags are checked against matrix nodes' fxdata once.
 
 ## Choices made while building 2.0 (marked for Russ to confirm)

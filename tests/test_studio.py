@@ -400,3 +400,12 @@ async def test_ref_scale_switch_defaults_off(tmp_path):
     assert st.ref_scale is True
     st.handle("studio/ref_scale", "OFF")
     assert st.ref_scale is False
+
+
+def test_fxdata_flags_12_run_on_both_1d_and_2d():
+    effects = ["Solid", "Ripple", "DNA Spiral", "Blink"]
+    fxdata = ["", "!,!,!;!,!;!;12;m12=0", "!,!;!,!;!;2;ix=0", "!,!;!,!;!;1"]
+    cat = Catalog.from_json(effects, list(BUILTIN_PALETTES), None, fxdata)
+    assert cat.is_2d_only("DNA Spiral")           # flags "2": matrix only
+    assert not cat.is_2d_only("Ripple")           # flags "12": fine on a 1D segment
+    assert cat.is_2d("Ripple") and not cat.is_2d_only("Blink")

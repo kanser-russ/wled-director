@@ -134,7 +134,7 @@ class PayloadBuilder:
         seg = dict(seg)
         if "fx" in seg:
             fid = cat.effect_id(seg["fx"])
-            if fid is not None and flat and cat.is_2d(fid):
+            if fid is not None and flat and cat.is_2d_only(fid):
                 fid = self._fallback(seg, node, ts, cat, flat=True)
             elif fid is None:
                 fid = self._fallback(seg, node, ts, cat)
@@ -161,7 +161,7 @@ class PayloadBuilder:
         for name, fseg in (ts.fallbacks if ts else []):
             tried.append(name)
             fid = cat.effect_id(fseg.get("fx"))
-            if fid is not None and not (flat and cat.is_2d(fid)):
+            if fid is not None and not (flat and cat.is_2d_only(fid)):
                 for k in FALLBACK_KEYS:
                     if k in fseg:
                         seg[k] = fseg[k]
@@ -345,7 +345,7 @@ def check_2d_looks(config: Config, catalogs: Mapping[str, Catalog], nodes: list[
                     continue
                 if dims == ("2d",) and not cat.is_2d(fid):
                     out.append(f"look {look_name} is tagged dims: [2d] but {fx!r} isn't a 2D effect on {name}")
-                elif dims == ("1d",) and cat.is_2d(fid):
+                elif dims == ("1d",) and cat.is_2d_only(fid):
                     out.append(f"look {look_name} is tagged dims: [1d] but {fx!r} is a 2D effect on {name}")
     return out
 
