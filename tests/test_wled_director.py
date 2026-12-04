@@ -218,3 +218,21 @@ async def test_wildness_only_swaps_when_lowered_past_the_cut(router, tmp_path):
     d.handle("wildness", "70")                      # lowered, scene rated 90 > 80
     await d.enforce_wildness()
     assert d.scene_ends < sentinel
+
+
+async def test_bri_scale_sends_only_bri_to_nodes(router, tmp_path):
+    for h in HOSTS.values():
+        mock_node(router, h)
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    d.show_type = "xmas"
+    d.scene = Scene(d.config, "xmas", "basic", rng=random.Random(1))
+    await d.nodes.ensure_catalogs()
+    d.handle("bri_scale", "50")
+    assert d.bri_due is not None
+    router.calls.reset()
+    await d.send_bri()
+    posts = [json.loads(c.request.content) for c in router.calls if c.request.method == "POST"]
+    assert posts and all(set(p) - {"v"} == {"bri"} for p in posts)
+    await d.nodes.close()

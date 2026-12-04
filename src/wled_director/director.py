@@ -64,7 +64,7 @@ class Director:
         self.force_scene: str | None = None
         self.wildness: float | None = self._default_wildness()
         self.bri_scale: float = self._default_bri_scale()  # percent, 100 = off
-        self.bri_dirty = False
+        self.bri_due: float | None = None  # monotonic time to push a changed Brightness Scale
         self.wild_due: float | None = None   # monotonic time to act on a lowered wildness
         self.wild_seen: float = 100.0        # wildness the playing scene was last checked against
         self.scene_forced = False
@@ -219,7 +219,7 @@ class Director:
                     return
             self.log.info(f"brightness scale {self.bri_scale:g}%")
             self.pub("status/bri_scale", round(self.bri_scale, 1))
-            self.bri_dirty = True
+            self.bri_due = time.monotonic() + float(self.config.setting("bri_settle", 0.5))
         elif topic == "drift":
             if payload == "":
                 self.drift = self._default_drift()
@@ -446,6 +446,27 @@ class Director:
         if scene_start or floods != self.last_floods:
             self.send_floods(floods)
 
+    async def send_bri(self) -> None:
+        """Brightness Scale moved: every node gets just its scaled master {"bri": N}
+        at once (effects keep running, nodes stay in step); floods get their full
+        payload as usual, a partial one can glitch them."""
+        pb = self.payload_builder()
+        scene = self.scene
+
+        def build(name: str) -> dict:
+            return pb.node_payload(self.config.nodes[name], scene, scene_start=False)
+
+        floods = pb.flood_payloads(scene)
+        if self.dry_run:
+            for name in self.nodes.status:
+                p = build(name)
+                self.log.info(f"[dry-run] {name} <- {json.dumps({'bri': p['bri']} if 'bri' in p else p)}")
+            for name, p in floods.items():
+                self.log.info(f"[dry-run] flood {name} <- {json.dumps(p)}")
+            return
+        await self.nodes.send(build, wire=lambda p: {"bri": p["bri"]} if "bri" in p else p)
+        self.send_floods(floods)
+
     def send_floods(self, floods: dict) -> None:
         self.last_floods = floods
         self._publish_floods({**floods, **{k: v for k, v in self.flood_held.items() if k in floods}})
@@ -547,10 +568,10 @@ class Director:
             self.wild_due = None
             if not self.cal.active and not self.studio.active:
                 await self.enforce_wildness()
-        if self.bri_dirty:
-            self.bri_dirty = False
+        if self.bri_due is not None and time.monotonic() >= self.bri_due:
+            self.bri_due = None
             if self.scene is not None and not self.cal.active and not self.studio.active:
-                await self.send(scene_start=False)  # re-send the current scene at the new level
+                await self.send_bri()
         if self.cal.active:
             await self.cal.tick()  # scene and animate timers are paused
         elif self.studio.active:

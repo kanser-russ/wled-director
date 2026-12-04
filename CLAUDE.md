@@ -96,8 +96,9 @@ checks the real `config/`). Run `wled-director check` after any config change.
   every value passed, and only acts if the settled value is lower than the one last checked.
 - Brightness Scale (Russ 2026-12-04): HA number 0-100 %, multiplicative, applied last
   in `PayloadBuilder` to each node's master `bri` (a node with none is scaled from 255)
-  and each flood's brightness; looks and WLED sliders untouched; changing it re-sends
-  the current scene; 100 = untouched. Studio's reference node is not scaled.
+  and each flood's brightness; looks and WLED sliders untouched; moving it (after
+  `settings.bri_settle`, 0.5 s) sends every node just `{"bri": N}` at once (effects keep running,
+  nodes stay in sync; retries still use the full payload) and floods their full payload; 100 = untouched. Studio's reference node is not scaled.
 - Pick memory: one PickMemory per scene passed via ctx, RAM only.
 - Fallback chain for missing effects: look > node > show type defaults > Solid in scene colours.
 - No WLED UDP sync; send all at once with a shared `tb` (0) at scene start.

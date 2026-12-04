@@ -62,6 +62,7 @@ settings:
   flood_retry: { count: 1, seconds: 1 }   # BLE floods sometimes miss a command, so resend
   default_show_type: xmas
   default_wildness:                       # 0..100 until HA sends one; blank = none (nothing gated)
+  bri_settle: 0.5                         # seconds the Brightness Scale slider must sit still before nodes get the new bri
   default_bri_scale: 100                  # % until HA sends one (100 = no scaling)
   wildness_settle: 3                      # seconds the Wildness dial must sit still before a lowered value swaps scenes/looks
   default_drift:                          # 0..100 until HA sends one; blank = follow wildness (the old one-dial behaviour)

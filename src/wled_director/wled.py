@@ -214,9 +214,12 @@ class WledNodes:
         return True
 
     async def send(self, build: Callable[[str], dict], only: list[str] | None = None,
-                   skip_unchanged: bool = False) -> dict[str, bool]:
+                   skip_unchanged: bool = False,
+                   wire: Callable[[dict], dict] | None = None) -> dict[str, bool]:
         """Build and send every node's payload at once. `build(name)` is kept
-        so retries later rebuild from the latest scene (latest state wins)."""
+        so retries later rebuild from the latest scene (latest state wins).
+        `wire` trims what goes over the wire now (e.g. just {"bri": N}); the full
+        payload is still what's remembered and what any retry sends."""
         self._build = build
         names = only if only is not None else list(self.status)
         now = time.monotonic()
@@ -232,7 +235,7 @@ class WledNodes:
             st.pending = True
             if st.online is False and st.next_try > now:
                 continue  # backing off: the retry loop will deliver it
-            jobs[name] = self.post(name, payload)
+            jobs[name] = self.post(name, wire(payload) if (wire and name not in self.held) else payload)
         results = dict(zip(jobs, await asyncio.gather(*jobs.values()))) if jobs else {}
         for name, ok in results.items():
             if ok:
