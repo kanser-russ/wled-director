@@ -31,22 +31,22 @@ lists:
     trio: [orange, red]
 looks:
   solid: { seg: [{ fx: Solid, col: [orange] }] }
-  christmas:
+  xmas:
     angel:
       wings: { seg: [{ fx: Twinklefox, col: [red] }] }
       other: { seg: [{ fx: Solid }], companions: { two: wings } }
   halloween:
     glow: { busyness: 10, seg: [{ fx: Solid, col: [orange, !pick trio] }] }
 menus:
-  christmas:
+  xmas:
     angel:
       still: { wings: 50, other: 50 }
 show_types:
   xmas:
-    group: christmas
+    group: xmas
     scenes:
       s1: { zones: { one: { look: angel.wings }, two: angel.still } }
-      s2: { zones: { one: christmas.angel.other } }
+      s2: { zones: { one: xmas.angel.other } }
   halloween:
     scenes:
       h1: { zones: { one: { look: glow, wled: { seg: [{ col: [orange] }] } }, two: solid } }
@@ -60,19 +60,19 @@ def cfg(extra: str = ""):
 
 def test_groups_flatten_to_dotted_names():
     c = cfg()
-    assert "christmas.angel.wings" in c.looks
+    assert "xmas.angel.wings" in c.looks
     assert "halloween.glow" in c.looks
-    assert "christmas.angel.still" in c.menus
+    assert "xmas.angel.still" in c.menus
     assert list(c.colors["halloween.orange"]) == [240, 150, 0]
     assert "halloween.trio" in c.lists
-    assert "christmas" not in c.looks
+    assert "xmas" not in c.looks
 
 
 def test_short_names_resolve_in_own_group_then_up():
     c = cfg()
-    # a menu inside christmas.angel finds its siblings
-    assert set(c.menus["christmas.angel.still"]) == {"christmas.angel.wings", "christmas.angel.other"}
-    assert c.looks["christmas.angel.other"]["companions"]["two"] == "christmas.angel.wings"
+    # a menu inside xmas.angel finds its siblings
+    assert set(c.menus["xmas.angel.still"]) == {"xmas.angel.wings", "xmas.angel.other"}
+    assert c.looks["xmas.angel.other"]["companions"]["two"] == "xmas.angel.wings"
     # a list in the halloween group gets halloween.orange, red from the top
     assert list(c.lists["halloween.trio"]) == ["halloween.orange", "red"]
     # a look in the halloween group: colours and !pick lists by short name
@@ -86,9 +86,9 @@ def test_short_names_resolve_in_own_group_then_up():
 def test_show_type_group():
     c = cfg()
     s1 = c.scenes("xmas")["s1"]["zones"]
-    assert s1["one"]["look"] == "christmas.angel.wings"
-    assert s1["two"] == "christmas.angel.still"
-    assert c.scenes("xmas")["s2"]["zones"]["one"] == "christmas.angel.other"
+    assert s1["one"]["look"] == "xmas.angel.wings"
+    assert s1["two"] == "xmas.angel.still"
+    assert c.scenes("xmas")["s2"]["zones"]["one"] == "xmas.angel.other"
     # show type key is the default group
     h1 = c.scenes("halloween")["h1"]["zones"]
     assert h1["one"]["look"] == "halloween.glow"
@@ -99,14 +99,14 @@ def test_show_type_group():
 def test_scenes_build_with_grouped_names():
     c = cfg()
     s = Scene(c, "xmas", "s1", rng=random.Random(1))
-    assert s.plans["one"].look_name == "christmas.angel.wings"
-    assert s.plans["two"].look_name in ("christmas.angel.wings", "christmas.angel.other")
+    assert s.plans["one"].look_name == "xmas.angel.wings"
+    assert s.plans["two"].look_name in ("xmas.angel.wings", "xmas.angel.other")
     h = Scene(c, "halloween", "h1", rng=random.Random(1))
     assert h.plans["one"].look_name == "halloween.glow"
 
 
 def test_no_sideways_search_and_did_you_mean():
-    with pytest.raises(ConfigError, match=r"unknown look or menu 'wings'.*christmas.angel.wings"):
+    with pytest.raises(ConfigError, match=r"unknown look or menu 'wings'.*xmas.angel.wings"):
         cfg("""
   extra:
     scenes:

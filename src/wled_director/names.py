@@ -3,17 +3,17 @@
 In those four sections a key can hold a group of items instead of one item:
 
     looks:
-      christmas:
+      xmas:
         angel:
           wings_effect: { seg: [...] }
 
-The item's full name is its dotted path (``christmas.angel.wings_effect``).
+The item's full name is its dotted path (``xmas.angel.wings_effect``).
 A reference can use the full name or a short one. A short name is looked up
 in the referrer's own group first, then each group above it, then the top
-level (like nested folders). So inside ``christmas.angel`` ``wings_effect``
-means ``christmas.angel.wings_effect``; from a Christmas scene (show type
-group ``christmas``) ``angel.wings_effect`` is enough; anywhere else it's
-``christmas.angel.wings_effect``. Nothing searches sideways into other groups.
+level (like nested folders). So inside ``xmas.angel`` ``wings_effect``
+means ``xmas.angel.wings_effect``; from a Christmas scene (show type
+group ``xmas``) ``angel.wings_effect`` is enough; anywhere else it's
+``xmas.angel.wings_effect``. Nothing searches sideways into other groups.
 
 All of this happens once, when the config loads: the four sections are
 flattened to {full name: item} and every reference is rewritten to its full

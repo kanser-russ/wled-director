@@ -16,10 +16,10 @@
 ##              Studio doesn't offer it elsewhere, naming it elsewhere warns
 ##
 ## Groups: a map of items is a group, so names can nest (at most 3 deep):
-##   christmas: { angel: { still: ... } }   is   christmas.angel.still
+##   xmas: { angel: { still: ... } }   is   xmas.angel.still
 ## Write the full dotted name, or a short one: it's looked up in your own
 ## group first, then each group above, then the top level. Christmas scenes
-## (show type group: christmas) can say angel.still. See docs/show-config-design.md.
+## (show type group: xmas) can say angel.still. See docs/show-config-design.md.
 ##
 ## Random values are  nominal~band:  sx: !rand 80~40  = around 80, +-40.
 ## [min, max] still works and is read as its midpoint~half-width.
@@ -394,10 +394,10 @@ fireworks_1d:                     # OLD preset: fireworks_1d
     - { fx: Fireworks 1D, pal: !pick fireworks_pals, sx: !rand 80~20, ix: 0 }
 
 # ---------- Christmas only -------------------------------------------
-# A map of looks is a group: these are christmas.tree.rainbow_spiral and
+# A map of looks is a group: these are xmas.tree.rainbow_spiral and
 # so on. Christmas scenes can say tree.rainbow_spiral; looks inside the
 # same group just say rainbow_spiral.
-christmas:
+xmas:
   tree:                           # the pixel tree (2D) and its star
     # 2D candidates from the design doc; untested on the tree.
     rainbow_spiral:

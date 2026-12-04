@@ -145,6 +145,15 @@ class Director:
             self.log.error(f"default_wildness {v!r} isn't a number 0..100; ignoring it")
             return None
 
+    def match_show_type(self, value: str) -> str | None:
+        """A show type sent in a different case, or by its friendly name ("Christmas")."""
+        want = value.strip().casefold()
+        for key in self.show_types():
+            name = (self.config.show_types.get(key) or {}).get("name") if key in self.config.show_types else None
+            if want == key.casefold() or (name and want == str(name).casefold()):
+                return key
+        return None
+
     def show_types(self) -> list[str]:
         return list(self.config.show_types) + [DISABLED]
 
@@ -168,8 +177,16 @@ class Director:
             if payload == self.show_type:
                 return
             if payload not in self.show_types():
-                self.log.error(f"show_type {payload!r} isn't a show type ({self.show_types()})")
-                return
+                match = self.match_show_type(payload)
+                if match is None:
+                    self.log.warning(f"show_type {payload!r} from Home Assistant isn't a show type, "
+                                     f"ignored (the current one, {self.show_type!r}, keeps playing). "
+                                     f"Valid: {self.show_types()}")
+                    return
+                self.log.info(f"show_type {payload!r} taken as {match!r}")
+                payload = match
+                if payload == self.show_type:
+                    return
             self.log.info(f"show type -> {payload}")
             self.show_type = payload
             self.scene_ends = datetime.now()  # change now

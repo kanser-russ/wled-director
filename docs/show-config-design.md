@@ -36,7 +36,7 @@ Vocabulary: show type (xmas) > scene (one entry in shows/xmas.yaml) > zone > tar
 
 `looks`, `menus`, `lists` and `colors` can nest items in groups (nested keys in
 the same file, or `name: !include file.yaml`). An item's full name is its dotted
-path: `christmas.angel.wings_effect`, `halloween.orange`.
+path: `xmas.angel.wings_effect`, `halloween.orange`.
 
 - Group or item is decided by content: a look has look/WLED keys (seg, fx, col,
   busyness, parts...); a menu or list is a list or a map of numeric weights; a
@@ -44,7 +44,7 @@ path: `christmas.angel.wings_effect`, `halloween.orange`.
   no dots in key names; the same full name can't be both a look and a menu.
 - A short name is looked up in the referrer's own group, then each group above,
   then the top level. No sideways search. Scenes use their show type's `group:`
-  (defaults to the show type key; xmas has `group: christmas`), so a Christmas
+  (defaults to the show type key; xmas has `group: xmas`), so a Christmas
   scene can say `angel.still` and a Halloween one `trio` or `orange`.
 - Look names (`look:`, menus, companions, fallbacks) only match looks/menus;
   `!pick` names only match lists; other strings only match colours. So the
@@ -53,7 +53,7 @@ path: `christmas.angel.wings_effect`, `halloween.orange`.
   is rewritten to its full name, so the engine, pick memory, logs and MQTT only
   see full names. Unknown look names (and unknown dotted colour/list names) stop
   the load with a "did you mean" hint, so `wled-director check` catches them.
-- Shipped groups: `christmas.angel` (angel looks and menus), `christmas.tree`
+- Shipped groups: `xmas.angel` (angel looks and menus), `xmas.tree`
   (2D pixel tree looks, star looks, the `star` menu), `halloween` (colours,
   `trio` list, `phase` and `candle_flicker` looks). Room for `halloween.pumpkins`.
 
@@ -274,7 +274,7 @@ warning), a scene naming it for another zone plays it with a warning,
 matrix_2d never swaps it in elsewhere, and Studio's Look select and Next
 look only offer it for those zones (the select is re-announced when the
 Zone select changes). Unknown zone names are config errors. Every
-`christmas.angel.*` look has `zones: [angel]`.
+`xmas.angel.*` look has `zones: [angel]`.
 
 ## Scenes from other show types (added 2026-12-03)
 

@@ -125,7 +125,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   `settings.default_wildness` / `default_drift` (blank = none / follows wildness) are used until HA sends a value.
 - Nested groups (looks, menus, lists, colors): dotted full names, short names
   resolve own group > up > top, show type `group:` for scenes, max 3 deep,
-  errors on unknown names. Groups: `christmas.angel`, `christmas.tree`, `halloween`.
+  errors on unknown names. Groups: `xmas.angel`, `xmas.tree`, `halloween`.
   See "Groups and names" in the design doc.
 - Flood colour matching (Dec 2026): per-flood sparse LUT of pixel -> flood
   pairs, director does the blending, `config/flood_lut.yaml` is git-ignored
@@ -147,7 +147,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   not transitive; `studio` may be included (skipped while empty).
 - Look `zones:` list (Russ 2026-12-03) limits where a look plays/shows up
   (menus, matrix_2d, Studio lists); naming it elsewhere warns. All
-  christmas.angel looks are `zones: [angel]`.
+  xmas.angel looks are `zones: [angel]`.
 - 2D: a 2D effect (per the node's `/json/fxdata`) on a 1D segment plays the
   fallback chain; dims tags are checked against matrix nodes' fxdata once.
 

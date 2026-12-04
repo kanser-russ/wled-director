@@ -236,3 +236,18 @@ async def test_bri_scale_sends_only_bri_to_nodes(router, tmp_path):
     posts = [json.loads(c.request.content) for c in router.calls if c.request.method == "POST"]
     assert posts and all(set(p) - {"v"} == {"bri"} for p in posts)
     await d.nodes.close()
+
+
+async def test_show_type_matches_case_and_friendly_name_and_warns_when_unknown(tmp_path):
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    warned = []
+    d.log.warning = warned.append
+    d.show_type = DISABLED
+    d.handle("show_type", "XMAS")
+    assert d.show_type == "xmas"
+    d.show_type = DISABLED
+    d.handle("show_type", "nonsense")
+    assert d.show_type == DISABLED
+    assert warned and "isn't a show type" in warned[0]

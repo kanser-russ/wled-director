@@ -635,7 +635,7 @@ class Scene:
         return out
 
     def looks_info(self) -> dict[str, str]:
-        """Per zone: the look key and its busyness, like "christmas.candy_cane_chase - W55"."""
+        """Per zone: the look key and its busyness, like "xmas.candy_cane_chase - W55"."""
         out = {}
         for z in self.order:
             p = self.plans[z]

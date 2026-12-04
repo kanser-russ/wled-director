@@ -4,10 +4,10 @@
 ## (Preset lists moved to menus.yaml, host lists moved to zones.yaml.)
 ##
 ## Groups: a map of items is a group, so names can nest (at most 3 deep):
-##   christmas: { angel: { still: ... } }   is   christmas.angel.still
+##   xmas: { angel: { still: ... } }   is   xmas.angel.still
 ## Write the full dotted name, or a short one: it's looked up in your own
 ## group first, then each group above, then the top level. Christmas scenes
-## (show type group: christmas) can say angel.still. See docs/show-config-design.md.
+## (show type group: xmas) can say angel.still. See docs/show-config-design.md.
 ##
 ## !pick memory is keyed by the list name and lasts one scene:
 ##   !pick xmas_rgw                               first use picks & remembers, later uses recall

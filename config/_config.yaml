@@ -155,7 +155,7 @@ looks:   !include looks.yaml
 menus:   !include menus.yaml
 
 show_types:
-  xmas:       !include shows/christmas.yaml
+  xmas:       !include shows/xmas.yaml
   halloween:  !include shows/halloween.yaml
   fireworks:  !include shows/fireworks.yaml
   warm_white: !include shows/warm_white.yaml

@@ -2,14 +2,14 @@
 ## menus.yaml  -  named weighted lists of looks (OLD: lists.yaml presets:).
 ## Use a menu anywhere a look goes:  look: calm_tree
 ## or write one inline:              look: { solid: 70, solid_glitter: 30 }
-## Menus can include other menus:    look: { christmas.angel.still: 50, christmas.angel.still_rgw: 50 }
+## Menus can include other menus:    look: { xmas.angel.still: 50, xmas.angel.still_rgw: 50 }
 ## Weight 0 removes an entry without deleting it.
 ##
 ## Groups: a map of items is a group, so names can nest (at most 3 deep):
-##   christmas: { angel: { still: ... } }   is   christmas.angel.still
+##   xmas: { angel: { still: ... } }   is   xmas.angel.still
 ## Write the full dotted name, or a short one: it's looked up in your own
 ## group first, then each group above, then the top level. Christmas scenes
-## (show type group: christmas) can say angel.still. See docs/show-config-design.md.
+## (show type group: xmas) can say angel.still. See docs/show-config-design.md.
 ## =====================================================================
 
 xmas_white:                       # OLD: lists.presets.xmas_white
@@ -68,9 +68,9 @@ calm_tree:                        # NEW
   solid: 20
 
 # ---------- Christmas only -------------------------------------------
-# A map of menus is a group: christmas.tree.star, christmas.angel.still...
+# A map of menus is a group: xmas.tree.star, xmas.angel.still...
 # Inside a group, short names find that group's looks first.
-christmas:
+xmas:
   tree:
     star:                           # NEW, the star on top of the pixel tree
       solid_accent: 60

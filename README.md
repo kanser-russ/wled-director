@@ -1,5 +1,5 @@
 # wled-director
-Simple light show coordinator written in python using yaml config files.  WLED instances are defined in the hosts.yaml file.  The main config file is _config.yaml, all others are included from there.  Presets are basically WLED segment data, used as a building block for shows ( you can reuse most of the settings and override other settings in the show entry to add variation. )  Shows are defined in config/shows/*.yaml - most of my work is in christmas.yaml.  Give everything a look and ask questions if needed.  
+Simple light show coordinator written in python using yaml config files.  WLED instances are defined in the hosts.yaml file.  The main config file is _config.yaml, all others are included from there.  Presets are basically WLED segment data, used as a building block for shows ( you can reuse most of the settings and override other settings in the show entry to add variation. )  Shows are defined in config/shows/*.yaml - most of my work is in xmas.yaml.  Give everything a look and ask questions if needed.  
 
 This is a personal project for me to learn and have fun - the code is a beautiful mess, there are most likely 100 better ways to do this, and there are better solutions out there (xlights).  I have exploited yaml tags to add some procedural configuration options, which was fun to figure out and parse.
 
@@ -18,7 +18,7 @@ The configuration logic is quite wild, the entire project could use a rewrite.  
 | `nodes.yaml` | hardware: WLED nodes, segments, layouts, spans, floods |
 | `zones.yaml` | what moves together, `follows`, zone defaults |
 | `colors.yaml`, `lists.yaml`, `schemes.yaml` | colours, pick lists, colour schemes |
-| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus; both can nest in groups (`christmas.angel.still`) |
+| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus; both can nest in groups (`xmas.angel.still`) |
 | `shows/*.yaml` | show types and their scenes (every old scene is ported under its old key) |
 
 The old engine stays on `main`. To compare, keep it in its own checkout and

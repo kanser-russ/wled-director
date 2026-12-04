@@ -1,5 +1,5 @@
 ## =====================================================================
-## shows/christmas.yaml  -  the Christmas show type, holding scenes.
+## shows/xmas.yaml  -  the Christmas show type, holding scenes.
 ##
 ## Every old scene from main's config/shows/christmas.yaml is here under its
 ## OLD key, so you can compare it with the old engine running from main:
@@ -30,7 +30,7 @@
 ## =====================================================================
 
 name: Christmas
-group: christmas                  # short names find christmas.* first: angel.still, tree.star
+group: xmas                  # short names find xmas.* first: angel.still, tree.star
 description: Red, green and warm white, with hue-split scenes mixed in.
 
 knobs:                            # overrides for every Christmas scene
