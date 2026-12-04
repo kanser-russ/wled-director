@@ -174,7 +174,7 @@ Inputs: `show_type`, `pick_show`, `animate`, `duration_scale` (old
 `ban_current` ("didn't like that") and `keep_current` (save as fixed scene).
 Outputs (retained): `status/show_type`, `status/show_name` (the scene
 key, as the old engine), `status/show` (JSON, the Scene sensor's attributes: id,
-scene_name, description, show_type, show_type_name, colours, looks, ends_at;
+scene_name, description, wildness, wildness_source, show_type, show_type_name, colours, looks, ends_at;
 HA drops an attribute called `name`, hence `scene_name`), `status/scene_ends_at` and `status/next_animate_at` (ISO 8601
 with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`, `status/drift`,
 `status/show_types`, `status/duration_scale` (%), `status/online` (last will).

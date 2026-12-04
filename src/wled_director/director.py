@@ -292,6 +292,8 @@ class Director:
             "colors": s.roles(),
             "looks": s.looks(),
             "seed": s.seed,
+            "wildness": round(scene_wildness(self.config, s.show_type_key, s.key), 1),
+            "wildness_source": "manual" if s.spec.get("wildness") is not None else "looks",
             "ends_at": iso(self.scene_ends),
         })
         self.pub("status/scene_ends_at", iso(self.scene_ends))
