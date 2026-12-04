@@ -570,7 +570,9 @@ class Director:
                 await self.enforce_wildness()
         if self.bri_due is not None and time.monotonic() >= self.bri_due:
             self.bri_due = None
-            if self.scene is not None and not self.cal.active and not self.studio.active:
+            if self.studio.active:
+                await self.studio.bri_changed()
+            elif self.scene is not None and not self.cal.active:
                 await self.send_bri()
         if self.cal.active:
             await self.cal.tick()  # scene and animate timers are paused

@@ -388,3 +388,15 @@ async def test_studio_disabled_options(router, tmp_path):  # noqa: F811
     d.queue.put_nowait(("studio/look", "twinkle"))
     await d.step()
     assert posts_to(router, "duo.local")[-1]["seg"][0]["col"][1] == [255, 245, 190]
+
+
+
+async def test_ref_scale_switch_defaults_off(tmp_path):
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    st = d.studio
+    assert st.ref_scale is False
+    st.handle("studio/ref_scale", "ON")
+    assert st.ref_scale is True
+    st.handle("studio/ref_scale", "OFF")
+    assert st.ref_scale is False

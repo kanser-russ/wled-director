@@ -11,6 +11,7 @@ Assistant by discovery (mqtt.py announce_studio):
 
   wled_director/studio/set             ON / OFF     switch "Studio"
   wled_director/studio/reference       node name    select "Studio reference WLED" (Disabled = no reference)
+  wled_director/studio/ref_scale       ON / OFF     switch "Studio scale reference brightness" (default off)
   wled_director/studio/name            text         text "Studio name"
   wled_director/studio/ref_look        look name    select "Studio reference look" (load a capture onto the reference)
   wled_director/studio/next_ref_look   any          button "Next reference look"
@@ -98,6 +99,7 @@ class Studio:
         self.d = director
         self.active = False
         self.baseline = None  # the Scene held when Studio started
+        self.ref_scale = False  # apply Brightness Scale to the reference node too (switch, default off)
         self.last_active = 0.0  # last Studio control or reference change (inactivity timeout)
         # selections (survive leaving Studio, not restarts)
         self.reference: str | None = None
@@ -228,6 +230,12 @@ class Studio:
             target = None if payload == DISABLED_OPT else payload
             if target != self.reference:
                 todo.append(self.set_reference(target))
+        elif sub == "ref_scale":
+            on = payload.strip().upper() in ("ON", "1", "TRUE")
+            if on != self.ref_scale:
+                self.ref_scale = on
+                if self.active and self.reference and self.ref_look_name and self._have_ref():
+                    todo.append(self.load_ref_look(self.ref_look_name))
         elif sub == "name":
             self.name = payload.strip()
         elif sub == "zone" and payload in self.zones():
@@ -270,6 +278,13 @@ class Studio:
             self.delete()
         self.publish()
         return todo
+
+    async def bri_changed(self) -> None:
+        """Brightness Scale moved while Studio is on: picked and mirrored zones re-send, and
+        the reference follows if its switch is on and a look is loaded on it."""
+        self.dirty = True  # picked and mirrored zones re-send at the new level
+        if self.ref_scale and self.reference and self.ref_look_name and self._have_ref():
+            await self.load_ref_look(self.ref_look_name)
 
     # ---- enter / leave -----------------------------------------------------------
     async def enter(self) -> None:
@@ -535,7 +550,7 @@ class Studio:
         scene._resolve_target(ts, first=False)
         if not self.d.dry_run:
             await self.d.nodes.ensure_catalogs()
-        payload = self.d.payload_builder(scaled=False).node_payload(self.d.config.nodes[self.reference], View([ts]),
+        payload = self.d.payload_builder(scaled=self.ref_scale).node_payload(self.d.config.nodes[self.reference], View([ts]),
                                                        scene_start=False)
         payload["on"] = True
         self.ref_look_name = name
@@ -1095,6 +1110,7 @@ class Studio:
         node = self.d.config.nodes.get(self.reference or "")
         pub("status/studio_reference_url", node.host if node else "")
         pub("status/studio_name", self.name)
+        pub("status/studio_ref_scale", "ON" if self.ref_scale else "OFF")
         pub("status/studio_ref_look", self.ref_look_name or "")
         pub("status/studio_zone", zone or "")
         pub("status/studio_zone_kind", kind)

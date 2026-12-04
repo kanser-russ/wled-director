@@ -234,6 +234,9 @@ class DirectorMqtt:
                                                      "state_topic": state("reference")})
         self.discover("sensor", "studio_reference_url", {"name": "Studio reference URL", "icon": "mdi:web",
                                                          "state_topic": state("reference_url")})
+        self.discover("switch", "studio_ref_scale", {"name": "Studio scale reference brightness",
+                                                     "icon": "mdi:brightness-percent",
+                                                     "command_topic": cmd("ref_scale"), "state_topic": state("ref_scale")})
         self.discover("text", "studio_name", {"name": "Studio name", "icon": "mdi:rename", "max": 60,
                                               "command_topic": cmd("name"), "state_topic": state("name")})
         self.discover("select", "studio_ref_look", {"name": "Studio reference look", "icon": "mdi:palette-outline",
