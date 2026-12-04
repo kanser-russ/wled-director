@@ -65,6 +65,7 @@ class Director:
         self.wildness: float | None = self._default_wildness()
         self.bri_scale: float = self._default_bri_scale()  # percent, 100 = off
         self.bri_due: float | None = None  # monotonic time to push a changed Brightness Scale
+        self.last_error: dict | None = None   # what Home Assistant's Last Error sensor shows
         self.wild_due: float | None = None   # monotonic time to act on a lowered wildness
         self.wild_seen: float = 100.0        # wildness the playing scene was last checked against
         self.scene_forced = False
@@ -144,6 +145,27 @@ class Director:
         except (TypeError, ValueError):
             self.log.error(f"default_wildness {v!r} isn't a number 0..100; ignoring it")
             return None
+
+    def publish_errors(self) -> None:
+        """Last Error sensor: the newest WARNING/ERROR. A repeat of the same message
+        only bumps the count and last-seen time (attributes), so the state, and HA's
+        last-changed, stay at when it first happened."""
+        for rec in WLDLogger.capture.drain():
+            msg = rec["message"][:250]
+            when = datetime.fromtimestamp(rec["time"]).astimezone().isoformat(timespec="seconds")
+            le = self.last_error
+            if le is not None and le["message"] == msg and le["level"] == rec["level"]:
+                le["count"] += 1
+                le["last_seen"] = when
+            else:
+                self.last_error = le = {"message": msg, "level": rec["level"], "source": rec["source"],
+                                        "time": when, "last_seen": when, "count": 1}
+                self.pub("status/last_error", msg)
+            self.pub("status/last_error_info", {
+                "level": le["level"], "source": le["source"], "time": le["time"],
+                "last_seen": le["last_seen"], "count": le["count"],
+                "show_type": self.show_type, "scene": self.scene.key if self.scene else "",
+            })
 
     def match_show_type(self, value: str) -> str | None:
         """A show type sent in a different case, or by its friendly name ("Christmas")."""
@@ -580,6 +602,7 @@ class Director:
                     await job
             except Exception:  # noqa: BLE001 - one bad message must not stop the show
                 self.log.exception(f"error handling {topic}")
+        self.publish_errors()
         await self.cal.flush()
         await self.studio.flush()
         now = datetime.now()

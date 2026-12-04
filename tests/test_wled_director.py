@@ -251,3 +251,30 @@ async def test_show_type_matches_case_and_friendly_name_and_warns_when_unknown(t
     d.handle("show_type", "nonsense")
     assert d.show_type == DISABLED
     assert warned and "isn't a show type" in warned[0]
+
+
+async def test_last_error_sensor_dedupes_and_publishes(tmp_path):
+    from wled_director.logger import WLDLogger
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    published = {}
+
+    class FakeMqtt:
+        def publish(self, topic, data, retain=True, absolute=False):
+            published.setdefault(topic, []).append(data)
+
+    d.mqtt = FakeMqtt()
+    WLDLogger.capture.drain()
+    log = WLDLogger.get("wled")
+    log.warning("porch: unreachable")
+    log.warning("porch: unreachable")
+    log.info("not an error")
+    d.publish_errors()
+    assert published["status/last_error"] == ["porch: unreachable"]       # state published once
+    assert published["status/last_error_info"][-1]["count"] == 2
+    assert published["status/last_error_info"][-1]["level"] == "WARNING"
+    log.error("zone star: no look")
+    d.publish_errors()
+    assert published["status/last_error"][-1] == "zone star: no look"
+    assert published["status/last_error_info"][-1]["count"] == 1

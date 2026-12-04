@@ -138,6 +138,11 @@ class DirectorMqtt:
                                                     "state_topic": f"{b}/status/next_animate_at", **stamp})
         # Wildness used to be a read-only sensor; it is a number (slider) now.
         self.discover("sensor", "wildness", None)
+        self.discover("sensor", "last_error", {
+            "name": "Last error", "icon": "mdi:alert-circle-outline",
+            "state_topic": f"{b}/status/last_error", "json_attributes_topic": f"{b}/status/last_error_info",
+            "value_template": "{{ value if value else 'None' }}", "entity_category": "diagnostic",
+        })
         self.discover("binary_sensor", "online", {
             "name": "Director online", "device_class": "connectivity", "entity_category": "diagnostic",
             "state_topic": f"{b}/status/online", "payload_on": "online", "payload_off": "offline",

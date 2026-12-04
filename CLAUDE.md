@@ -102,6 +102,10 @@ checks the real `config/`). Run `wled-director check` after any config change.
   `settings.bri_settle`, 0.5 s) sends every node just `{"bri": N}` at once (effects keep running,
   nodes stay in sync; retries still use the full payload) and floods their full payload; 100 = untouched. Studio's reference node is not scaled unless the Studio switch
   "Scale reference brightness" (`studio/ref_scale`, default off, Russ) is on; Studio zones always are.
+- Last Error sensor (Russ 2026-12-04): `sensor.wled_director_last_error`, state = newest
+  WARNING/ERROR message (retained, 250 chars), attributes level/source/time/last_seen/count/
+  show_type/scene; a repeat only bumps count/last_seen so HA's last-changed = first time
+  (`logger.ErrorCapture`, `Director.publish_errors`).
 - Pick memory: one PickMemory per scene passed via ctx, RAM only.
 - Fallback chain for missing effects: look > node > show type defaults > Solid in scene colours.
 - No WLED UDP sync; send all at once with a shared `tb` (0) at scene start.

@@ -40,7 +40,39 @@ def _fmt_filter(record: logging.LogRecord) -> bool:
     return True
 
 
+class ErrorCapture(logging.Handler):
+    """Keeps WARNING+ records for Home Assistant's Last Error sensor. Any thread
+    may log; the director drains the queue from its loop."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        import collections
+
+        self.pending: "collections.deque[dict]" = collections.deque(maxlen=200)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = record.getMessage()
+            if record.exc_info and record.exc_info[1] is not None:
+                msg += f": {record.exc_info[0].__name__}: {record.exc_info[1]}"
+            self.pending.append({
+                "level": logging.getLevelName(record.levelno),
+                "message": msg,
+                "source": f"{record.name}.{str(record.funcName).rstrip('()')}",
+                "time": record.created,
+            })
+        except Exception:  # noqa: BLE001 - logging must never raise
+            pass
+
+    def drain(self) -> list[dict]:
+        out = []
+        while self.pending:
+            out.append(self.pending.popleft())
+        return out
+
+
 class WLDLogger:
+    capture = ErrorCapture()
     _handlers: list[logging.Handler] | None = None
     _hook_log: logging.Logger | None = None
 
@@ -56,7 +88,7 @@ class WLDLogger:
             stdout.setFormatter(logging.Formatter(COLOR_FORMAT))
         else:
             stdout.setFormatter(logging.Formatter(PLAIN_FORMAT))
-        handlers: list[logging.Handler] = [stdout]
+        handlers: list[logging.Handler] = [stdout, WLDLogger.capture]
 
         address = settings.syslog_address()
         if address:
