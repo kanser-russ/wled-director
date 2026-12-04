@@ -87,6 +87,11 @@ checks the real `config/`). Run `wled-director check` after any config change.
   plus lean; 0 = nominal, 100 = whole band. Drift unset (blank `default_drift`,
   no HA value) follows wildness, so the old single-dial behaviour carries on.
   No value at all = plain bands, nothing gated.
+- Lowering Wildness acts at once (Russ 2026-12-04): active scene rated > dial+10 is
+  replaced immediately; otherwise only menu-picked zone looks past the cut are
+  re-picked (followers too), scene and colours kept. Half-weight band plays out,
+  raising changes nothing, a scene forced with pick_show is left alone
+  (`Director.enforce_wildness`, `Scene.repick_wild_looks`).
 - Brightness Scale (Russ 2026-12-04): HA number 0-100 %, multiplicative, applied last
   in `PayloadBuilder` to each node's master `bri` (a node with none is scaled from 255)
   and each flood's brightness; looks and WLED sliders untouched; changing it re-sends

@@ -271,12 +271,7 @@ class Scene:
                 return options[0][0]
         else:
             options = fits
-        cap = None
-        if self.wildness is not None:
-            cap = float(self.wildness)
-        max_busy = self.knob("max_busyness")
-        if max_busy is not None:
-            cap = float(max_busy) if cap is None else min(cap, float(max_busy))
+        cap = wildness_cap(self.config, self.wildness, self.knob("max_busyness"))
         rules = self.config.rules if (rules_on and self.knob("rules", True)) else {}
         chosen = [self.config.looks.get(p.look_name) or {} for p in self.plans.values() if p.active and p.look_name]
 
@@ -442,38 +437,78 @@ class Scene:
     def _build(self) -> None:
         self.order = self._ordered_zones()
         for zone in self.order:
-            plan = self._plan(zone)
-            self.plans[zone] = plan
-            if not plan.active:
+            self._build_zone(zone)
+
+    def _build_zone(self, zone: str) -> None:
+        plan = self._plan(zone)
+        self.plans[zone] = plan
+        if not plan.active:
+            return
+        first = True
+        for tname in self.config.zones[zone].targets:
+            try:
+                t = self.config.target(tname)
+            except ConfigError as e:
+                self.warn(f"zone {zone}: {e}")
                 continue
-            first = True
-            for tname in self.config.zones[zone].targets:
-                try:
-                    t = self.config.target(tname)
-                except ConfigError as e:
-                    self.warn(f"zone {zone}: {e}")
-                    continue
-                if not self._target_enabled(t):
-                    continue
-                kind = self._target_kind(t)
-                pre, post = self._layers(plan, kind)
-                animate = None
-                anim_spec = self.spec.get("animate")
-                if isinstance(anim_spec, Mapping):
-                    animate = merge((anim_spec.get("global") or None), (anim_spec.get("zones") or {}).get(zone)) or None
-                ts = TargetState(zone, t, kind, plan, pre, post, animate if animate else None)
-                self._resolve_target(ts, first=first)
-                self.targets.append(ts)
-                if first:
-                    self.zone_states[zone] = ts.state
-                    first = False
-            if self.fixed and plan.source == "scene":
-                for ts in self.targets:
-                    if ts.zone == zone:
-                        found = has_random_tags(ts.base_tree(None))
-                        if found:
-                            self.warn(f"fixed scene, zone {zone} still has random tags {found[:3]} (played at nominal)")
-                        break
+            if not self._target_enabled(t):
+                continue
+            kind = self._target_kind(t)
+            pre, post = self._layers(plan, kind)
+            animate = None
+            anim_spec = self.spec.get("animate")
+            if isinstance(anim_spec, Mapping):
+                animate = merge((anim_spec.get("global") or None), (anim_spec.get("zones") or {}).get(zone)) or None
+            ts = TargetState(zone, t, kind, plan, pre, post, animate if animate else None)
+            self._resolve_target(ts, first=first)
+            self.targets.append(ts)
+            if first:
+                self.zone_states[zone] = ts.state
+                first = False
+        if self.fixed and plan.source == "scene":
+            for ts in self.targets:
+                if ts.zone == zone:
+                    found = has_random_tags(ts.base_tree(None))
+                    if found:
+                        self.warn(f"fixed scene, zone {zone} still has random tags {found[:3]} (played at nominal)")
+                    break
+
+    def repick_wild_looks(self) -> list[str]:
+        """Wildness was lowered: re-pick the look of every zone whose menu-picked
+        look is now past the hard cut (busyness > cap + 10), and of the zones
+        following it. The scene, its colours and the other zones stay. Returns
+        the zones that changed."""
+        cap = wildness_cap(self.config, self.wildness)
+        if cap is None:
+            return []
+        hot = []
+        for zone in self.order:
+            p = self.plans.get(zone)
+            if p is None or not p.active or p.source == "follow" or not p.look_name:
+                continue
+            entry = p.entry if isinstance(p.entry, Mapping) else {}
+            if entry.get("look") is None or busyness_of(p.look) <= cap + 10:
+                continue
+            try:
+                opts = [n for n, w in self._look_options(entry["look"]) if w > 0]
+            except ConfigError:
+                continue
+            if len(opts) > 1:
+                hot.append(zone)
+        redo = set(hot)
+        for zone in self.order:  # followers of a changed zone follow its new look
+            p = self.plans.get(zone)
+            z = self.config.zones[zone]
+            if p is not None and z.follows in redo and p.source in ("follow", "companion"):
+                redo.add(zone)
+        if not redo:
+            return []
+        self.targets = [ts for ts in self.targets if ts.zone not in redo]
+        for zone in self.order:
+            if zone in redo:
+                self.zone_states.pop(zone, None)
+                self._build_zone(zone)
+        return [z for z in self.order if z in redo]
 
     def _target_ctx(self, ts: TargetState, rolls: dict | None = None) -> Context:
         plan = ts.plan
@@ -671,6 +706,16 @@ def scene_wildness(config: Config, show_type: str, key: str) -> float:
     return best
 
 
+def wildness_cap(config: Config, wildness: float | None, max_busy: Any = None) -> float | None:
+    """The busyness ceiling: the wildness dial and/or the max_busyness knob (lowest wins)."""
+    cap = None if wildness is None else float(wildness)
+    if max_busy is None:
+        max_busy = config.knobs.get("max_busyness")
+    if max_busy is not None:
+        cap = float(max_busy) if cap is None else min(cap, float(max_busy))
+    return cap
+
+
 def pick_scene(config: Config, show_type: str, rng: random.Random, cooldown: Cooldown | None = None,
                banned: set | None = None, wildness: float | None = None) -> str | None:
     scenes = config.scenes(show_type)
@@ -684,10 +729,7 @@ def pick_scene(config: Config, show_type: str, rng: random.Random, cooldown: Coo
         if banned and k in banned:
             continue
         options[k] = w
-    cap = None if wildness is None else float(wildness)
-    max_busy = config.knobs.get("max_busyness")
-    if max_busy is not None:
-        cap = float(max_busy) if cap is None else min(cap, float(max_busy))
+    cap = wildness_cap(config, wildness)
     rated = {k: scene_wildness(config, show_type, k) for k in options} if cap is not None else {}
 
     def factor(k):

@@ -22,7 +22,7 @@ from .logger import WLDLogger
 from .payload import PayloadBuilder, RateLimitedWarnings
 from .picker import Cooldown
 from .payload import check_2d_looks
-from .scene import Scene, pick_scene
+from .scene import Scene, pick_scene, scene_wildness, wildness_cap
 from .studio import Studio
 from .tags import ConfigError
 from .wled import WledNodes
@@ -65,6 +65,8 @@ class Director:
         self.wildness: float | None = self._default_wildness()
         self.bri_scale: float = self._default_bri_scale()  # percent, 100 = off
         self.bri_dirty = False
+        self.wild_dirty = False
+        self.scene_forced = False
         self.drift: float | None = self._default_drift()  # None = follows wildness
         self.duration_scale = 1.0
         self.announced_types: list[str] | None = None  # show types in the HA select
@@ -202,6 +204,7 @@ class Director:
                     return
             self.log.info(f"wildness {self.wildness}")
             self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
+            self.wild_dirty = True
         elif topic == "bri_scale":
             if payload == "":
                 self.bri_scale = self._default_bri_scale()
@@ -299,6 +302,7 @@ class Director:
     def build_scene(self) -> Scene | None:
         for attempt in range(5):
             key = self.force_scene if (self.force_scene and attempt == 0) else None
+            forced = bool(key)
             if key and key not in self.config.scenes(self.show_type):
                 self.log.error(f"pick_show: no scene {key!r} in {self.show_type}")
                 key = None
@@ -315,6 +319,7 @@ class Director:
                 self.log.error(f"{self.show_type}.{key}: {e}")
                 continue
             self.force_scene = None
+            self.scene_forced = forced
             self.scene_cooldown.note(key)
             hue = scene.primary_hue()
             if hue is not None:
@@ -373,6 +378,29 @@ class Director:
             return
         nxt = now + timedelta(seconds=s.animate_every * self.duration_scale)
         self.next_animate = nxt if (self.scene_ends is None or nxt < self.scene_ends) else None
+
+    async def enforce_wildness(self) -> None:
+        """Wildness was lowered past the hard cut of what's playing: pick a new
+        scene now, or (scene fine) re-pick just the too-busy menu looks. Half-weight
+        band scenes and looks play out; raising the dial changes nothing. A scene
+        forced with pick_show plays out as asked."""
+        s = self.scene
+        if s is None or self.scene_forced or self.show_type == DISABLED:
+            return
+        cap = wildness_cap(self.config, self.wildness)
+        if cap is None:
+            return
+        s.wildness = self.wildness
+        s.ctx = s.ctx.at(wildness=self.wildness)
+        if scene_wildness(self.config, self.show_type, s.key) > cap + 10:
+            self.log.info(f"wildness {self.wildness:g}: scene {s.key} is past the cut, picking a new one")
+            self.scene_ends = datetime.now()
+            return
+        zones = s.repick_wild_looks()
+        if zones:
+            self.log.info(f"wildness {self.wildness:g}: new looks for {zones}")
+            await self.send(scene_start=False)
+            self.publish_scene()
 
     async def animate(self) -> None:
         s = self.scene
@@ -507,6 +535,10 @@ class Director:
         await self.cal.flush()
         await self.studio.flush()
         now = datetime.now()
+        if self.wild_dirty:
+            self.wild_dirty = False
+            if not self.cal.active and not self.studio.active:
+                await self.enforce_wildness()
         if self.bri_dirty:
             self.bri_dirty = False
             if self.scene is not None and not self.cal.active and not self.studio.active:

@@ -130,6 +130,11 @@ HSV maths for now (OKLCH later if needed, no YAML change).
     A scene's rating is its `wildness:` key, else the busiest zone's
     weight-averaged look busyness (scene looks, then the show type's default
     looks); colour-only scenes rate 0. Explicitly named looks are never filtered.
+    Lowering the dial acts immediately: an active scene past the hard cut
+    (rating > dial + 10) is replaced at once; otherwise only the menu-picked
+    looks past the cut are re-picked (scene and colours stay). The half-weight
+    band plays out, raising the dial changes nothing, and a scene forced with
+    `pick_show` is left alone.
   - `drift` = how far random values wander. Only opted-in keys: tag `wild:` >
     look `wild_keys` > knobs `wild_keys` (default `[sx]`). Spread = band x
     drift/100 (0 = nominal, 100 = whole band) plus lean (centre -by/2..+by/2);

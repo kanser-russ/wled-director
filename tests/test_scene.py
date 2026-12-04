@@ -127,3 +127,25 @@ def test_scene_wildness_gates_scene_picks():
     assert "frantic" not in picks and "calm" in picks
     picks = {pick_scene(cfg, "xmas", random.Random(i), wildness=100) for i in range(60)}
     assert "frantic" in picks                                     # 100 = un-gated
+
+
+def test_repick_wild_looks_only_changes_hot_menu_zones():
+    import textwrap
+    from wled_director.config import Config
+    from wled_director.tags import load_string
+    from .conftest import MINI
+    text = MINI.replace("      basic:\n", "      menu:\n        zones: { eaves: { look: { busy: 50, plain: 50 } } }\n      basic:\n")
+    cfg = Config(load_string(textwrap.dedent(text)), "t")
+    for i in range(40):
+        s = Scene(cfg, "xmas", "menu", rng=random.Random(i), wildness=100)
+        if s.plans["eaves"].look_name != "busy":
+            continue
+        assert s.repick_wild_looks() == []            # dial still 100: nothing to do
+        s.wildness = 10
+        assert s.repick_wild_looks() == ["eaves"]
+        assert s.plans["eaves"].look_name == "plain"
+        assert len([t for t in s.targets if t.zone == "eaves"]) >= 1
+        s.tick()
+        break
+    else:
+        raise AssertionError("never rolled busy")
