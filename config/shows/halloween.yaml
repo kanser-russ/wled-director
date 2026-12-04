@@ -32,6 +32,13 @@ defaults:
     uplights: { chance: 0 }       # porch floods are set per scene below
 
 
+## Studio (Russ): template looks (no colours of their own) picked for a taken-over zone
+## get these colours and speeds. Remove it and taken-over zones start dark.
+studio:
+  seg:
+    - { fx: Chase 3, pal: "* Colors Only", col: [purple, black, black], sx: 80, ix: 128 }
+
+
 scenes:
 
   phased_hw_trio_sngl_red:
