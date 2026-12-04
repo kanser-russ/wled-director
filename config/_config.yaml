@@ -160,3 +160,4 @@ show_types:
   fireworks:  !include shows/fireworks.yaml
   warm_white: !include shows/warm_white.yaml
   uv:         !include shows/uv.yaml
+  july4:      !include shows/july4.yaml

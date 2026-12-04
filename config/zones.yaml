@@ -71,3 +71,10 @@ porch_floods:
 
 feature:                    # snowman at Christmas, skeleton at Halloween
   targets: [rgb-4]
+
+## Single-flood zones, for shows that colour each flood on its own (July 4).
+## No default look, so other show types leave them off.
+uplight_1: { targets: [rgb-1] }
+uplight_2: { targets: [rgb-2] }
+uplight_3: { targets: [rgb-3] }
+hue_lamp:  { targets: [hue-rgb1] }

@@ -33,3 +33,7 @@ halloween:
   orange:     [240, 150, 0]     # OLD: hw_orange
   purple:     [170, 0, 255]     # OLD: hw_purple
   green:      [0, 255, 160]     # OLD: hw_green
+
+# July 4 scenes (show type group july4) say just blue and get this deeper one.
+july4:
+  blue:       [8, 0, 255]       # the old hard-coded July flood blue

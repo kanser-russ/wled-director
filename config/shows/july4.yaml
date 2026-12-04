@@ -1,0 +1,36 @@
+## shows/july4.yaml  -  July 4, modeled on the old hard-coded July flood branch.
+## Eaves: dim white background with red and blue starbursts. Uplights: red, white
+## and blue floods, one each. Colours: show type group july4, so "blue" here is
+## july4.blue (8, 0, 255).
+name: July 4
+description: Red and blue starbursts over dim white eaves, red, white and blue uplights.
+group: july4
+
+## Studio (Russ): template looks picked for a taken-over zone get these colours and speeds.
+studio:
+  seg:
+    - { fx: Chase 3, pal: "* Colors Only", col: [red, white, blue], sx: 80, ix: 128 }
+
+defaults:
+  zones:
+    angel:    { chance: 0 }         # stays dark
+    star:     { chance: 0 }
+    uplights: { chance: 0 }         # the three uplight floods are set one by one below
+
+scenes:
+  red_white_blue:
+    name: Red, White, Blue - Starbursts
+    description: Red and blue fireworks starbursts over a dim white background on the eaves.
+    weight: 100
+    duration: 1800
+    zones:
+      eaves:
+        look: fireworks_starburst_dim
+        wled: { seg: [{ col: [red, dim_white, blue] }] }   # bursts in red and blue (and white), dim white behind
+      trees: { look: solid, wled: { seg: [{ col: [dim_white] }] } }
+      # the old hard-coded flood colours: 1 red, 2 white, 3 blue
+      uplight_1: { col: red, bri: 255, chance: 100 }
+      uplight_2: { col: white, bri: 255, chance: 100 }
+      uplight_3: { col: blue, bri: 255, chance: 100 }
+      feature:   { col: white, bri: 160, chance: 100 }     # guess: white for the 4th flood
+      hue_lamp:  { col: blue, bri: 200, chance: 100 }      # guess: blue for the Hue bulb
