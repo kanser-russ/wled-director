@@ -300,3 +300,34 @@ async def test_calibrate_pixel_node_target(router, tmp_path):  # noqa: F811
     await d.step()
     assert "b" not in d.nodes.held
     await d.nodes.close()
+
+
+def test_kelvin_tint():
+    from wled_director.calibrate import tint
+    assert tint([255, 255, 255], 6500) == [255, 255, 255]          # neutral = unchanged
+    warm, cool = tint([255, 255, 255], 2700), tint([255, 255, 255], 9000)
+    assert warm[0] == 255 and warm[2] < warm[1] < 255               # warmer: blue drops most
+    assert cool[2] == 255 and cool[0] < cool[1] < 255               # cooler: red drops most
+    assert tint([255, 0, 0], 2700) == [255, 0, 0]                   # no blue/green to take from red
+
+
+async def test_kelvin_light_tints_base_and_wheel_resets(router, tmp_path):  # noqa: F811
+    for h in HOSTS.values():
+        mock_node(router, h)
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    d.queue.put_nowait(("calibrate/node", "a"))
+    d.queue.put_nowait(("calibrate/set", "ON"))
+    await d.step()
+    d.queue.put_nowait(("calibrate/flood_light", json.dumps({"color": {"r": 255, "g": 255, "b": 255}})))
+    d.queue.put_nowait(("calibrate/flood_light", json.dumps({"color_temp": 2700})))
+    await d.step()
+    st = d.cal.state
+    assert st.flood_rgb[0] == 255 and st.flood_rgb[2] < 120 and st.kelvin == 2700
+    d.queue.put_nowait(("calibrate/flood_light", json.dumps({"color_temp": 6500})))
+    await d.step()
+    assert st.flood_rgb == [255, 255, 255]                          # slider back = base again
+    d.queue.put_nowait(("calibrate/flood_light", json.dumps({"color": {"r": 0, "g": 255, "b": 0}})))
+    await d.step()
+    assert st.kelvin is None and st.flood_rgb == [0, 255, 0]
+    await d.nodes.close()

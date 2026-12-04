@@ -29,6 +29,7 @@ second, so only the latest colour goes out, then flood_retry resends it.
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from dataclasses import dataclass, field
@@ -57,14 +58,40 @@ def parse_light(payload: str) -> dict:
     c = d.get("color")
     if isinstance(c, dict) and all(k in c for k in "rgb"):
         out["rgb"] = [int(c["r"]), int(c["g"]), int(c["b"])]
+    if d.get("color_temp") is not None:
+        k = float(d["color_temp"])  # Kelvin (we ask HA for Kelvin); tolerate mireds
+        out["kelvin"] = int(k if k > 1000 else 1e6 / max(k, 1))
     if "brightness" in d:
         out["bri"] = max(0, min(255, int(d["brightness"])))
     return out
 
 
-def light_state(rgb, bri: int, on: bool = True) -> dict:
-    return {"state": "ON" if on and bri > 0 else "OFF", "brightness": int(bri), "color_mode": "rgb",
-            "color": {"r": int(rgb[0]), "g": int(rgb[1]), "b": int(rgb[2])}}
+NEUTRAL_K = 6500  # the Kelvin that leaves a colour as it is
+
+
+def kelvin_rgb(k: float) -> tuple[float, float, float]:
+    """RGB of a black-body white at k Kelvin (Tanner Helland's fit), 0..255."""
+    t = max(1000.0, min(40000.0, float(k))) / 100.0
+    r = 255.0 if t <= 66 else 329.698727446 * (t - 60) ** -0.1332047592
+    g = 99.4708025861 * math.log(t) - 161.1195681661 if t <= 66 else 288.1221695283 * (t - 60) ** -0.0755148492
+    b = 255.0 if t >= 66 else (0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307)
+    return tuple(max(1.0, min(255.0, c)) for c in (r, g, b))
+
+
+def tint(rgb, k: float) -> list[int]:
+    """rgb x (white point at k / white point at 6500 K), brightest channel back to 255.
+    6500 K = no change, lower = warmer (less blue), higher = cooler (less red)."""
+    w, ref = kelvin_rgb(k), kelvin_rgb(NEUTRAL_K)
+    out = [c * w[i] / ref[i] for i, c in enumerate(rgb[:3])]
+    return list(normalize(out)[0])
+
+
+def light_state(rgb, bri: int, on: bool = True, kelvin: int | None = None) -> dict:
+    d = {"state": "ON" if on and bri > 0 else "OFF", "brightness": int(bri), "color_mode": "rgb",
+         "color": {"r": int(rgb[0]), "g": int(rgb[1]), "b": int(rgb[2])}}
+    if kelvin is not None:  # the last adjustment was the temperature slider
+        d["color_mode"], d["color_temp"] = "color_temp", int(kelvin)
+    return d
 
 
 @dataclass
@@ -76,6 +103,8 @@ class CalState:
     pixel_bri: int
     flood_rgb: list[int]
     flood_bri: int
+    base_rgb: list[int] = field(default_factory=lambda: [255, 255, 255])  # the colour before the temperature tint
+    kelvin: int | None = None  # tint of the last temperature move (None = untinted)
     started: float = field(default_factory=time.monotonic)
     flood_sent_at: float = 0.0
 
@@ -234,7 +263,11 @@ class Calibrator:
             if "rgb" in cmd:
                 n, lvl = normalize(cmd["rgb"])
                 if lvl > 0:
-                    self.state.flood_rgb = list(n)
+                    self._set_flood(n)
+            if "kelvin" in cmd:
+                # tint the colour as it stands (the wheel's, or the last prediction)
+                self.state.kelvin = cmd["kelvin"]
+                self.state.flood_rgb = tint(self.state.base_rgb, cmd["kelvin"])
             if "bri" in cmd:
                 self.state.flood_bri = cmd["bri"]
             if cmd.get("state") == "OFF":
@@ -263,7 +296,7 @@ class Calibrator:
             # changed from the flood's own HA entity: follow it
             n, lvl = normalize(cmd["rgb"])
             if lvl > 0 and list(n) != st.flood_rgb:
-                st.flood_rgb = list(n)
+                self._set_flood(n)
                 st.flood_bri = bri
                 self.d.flood_held[flood] = self.flood_payload()  # so a resend doesn't undo it
                 self.publish()
@@ -341,6 +374,13 @@ class Calibrator:
             self._predict()
             self.flood_dirty = True
 
+    def _set_flood(self, rgb) -> None:
+        """A colour set directly (wheel, prediction, saved pair): it is the new
+        base and the temperature tint starts over."""
+        st = self.state
+        st.base_rgb = st.flood_rgb = list(rgb[:3])
+        st.kelvin = None
+
     def _group_of(self, name: str | None) -> str | None:
         m = self._member(name) if name else None
         return m.group if m else None
@@ -349,7 +389,7 @@ class Calibrator:
         """Start the flood at the LUT's current guess for the pixel colour."""
         st = self.state
         lut = self.d.config.member_lut(st.flood)
-        st.flood_rgb = list(lut.lookup(st.pixel) if lut else normalize(st.pixel)[0])
+        self._set_flood(lut.lookup(st.pixel) if lut else normalize(st.pixel)[0])
 
     def pixel_payload(self) -> dict:
         st = self.state
@@ -475,7 +515,7 @@ class Calibrator:
         at = next((i for i, q in enumerate(pairs) if q.pixel == here), -1)
         pair = pairs[(at + 1) % len(pairs)]
         self._set_pixel(list(pair.pixel), pair.name if pair.name in self.colors() else None)
-        st.flood_rgb = list(pair.flood)
+        self._set_flood(pair.flood)
         self.pixel_dirty = self.flood_dirty = True
         self.d.log.info(f"calibration: loaded {lut_name} pair {list(pair.pixel)} -> {list(pair.flood)}"
                         f"{' (' + pair.name + ')' if pair.name else ''}")
@@ -536,15 +576,15 @@ class Calibrator:
         pub("status/calibrate_color", color or CUSTOM)
         if st:
             pub("status/calibrate_pixel_light", light_state(st.pixel, st.pixel_bri))
-            pub("status/calibrate_flood_light", light_state(st.flood_rgb, st.flood_bri))
+            pub("status/calibrate_flood_light", light_state(st.flood_rgb, st.flood_bri, kelvin=st.kelvin))
         else:
             pub("status/calibrate_pixel_light", {"state": "OFF"})
             pub("status/calibrate_flood_light", {"state": "OFF"})
         lut_name = self._group_of(flood)
         pairs = self.d.config.lut_pairs.get(lut_name, ()) if lut_name else ()
         tables = {k: len(v) for k, v in self.d.config.lut_pairs.items()}
-        # state = pairs in every table, so switching the selected flood never looks like a loss
-        pub("status/flood_lut", sum(tables.values()))
+        # state = pairs in the selected group's table (every group's count is in the attributes)
+        pub("status/flood_lut", len(pairs))
         pub("status/flood_lut_info", {
             "tables": tables,
             "groups": self.groups(),

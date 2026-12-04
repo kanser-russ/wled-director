@@ -207,8 +207,12 @@ class DirectorMqtt:
                                           "options": colors, "command_topic": f"{b}/calibrate/color",
                                           "state_topic": f"{b}/status/calibrate_color"})
         for key, name in (("pixel_light", "Calibration pixel"), ("flood_light", "Calibration flood light")):
+            # the flood light also has a colour temperature slider (Kelvin): it tints the
+            # colour so a white balance difference is one slider, not a wheel
+            modes = ["rgb", "color_temp"] if key == "flood_light" else ["rgb"]
+            temp = {"color_temp_kelvin": True, "min_kelvin": 2000, "max_kelvin": 9000} if key == "flood_light" else {}
             ent("light", f"calibrate_{key}", {"name": name, "schema": "json", "brightness": True,
-                                              "supported_color_modes": ["rgb"],
+                                              "supported_color_modes": modes, **temp,
                                               "command_topic": f"{b}/calibrate/{key}",
                                               "state_topic": f"{b}/status/calibrate_{key}"})
         for key, name, icon in (("next", "Next test colour", "mdi:skip-next"),
