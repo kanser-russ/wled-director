@@ -201,7 +201,7 @@ class DirectorMqtt:
                                           "options": floods or ["none"], "command_topic": f"{b}/calibrate/flood",
                                           "state_topic": f"{b}/status/calibrate_flood"})
         ent("select", "calibrate_node", {"name": "Calibration reference WLED", "icon": "mdi:led-strip-variant",
-                                         "options": nodes, "command_topic": f"{b}/calibrate/node",
+                                         "options": nodes or ["none"], "command_topic": f"{b}/calibrate/node",
                                          "state_topic": f"{b}/status/calibrate_node"})
         ent("select", "calibrate_color", {"name": "Calibration test colour", "icon": "mdi:palette",
                                           "options": colors, "command_topic": f"{b}/calibrate/color",

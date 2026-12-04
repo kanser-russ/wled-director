@@ -143,6 +143,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - LUT groups on pixel nodes (Russ 2026-12-04): node `lut:` / per-segment `luts:`, same
   tables and calibration flow as floods (target select lists floods, nodes, node.Segments);
   applied to colour slots and parts, not on-device palettes; Studio reference node never corrected.
+  Calibration: Calibration LUT group lists every group, the target select its members, the reference select only nodes that are in no LUT group.
 - Studio mode (Dec 2026, Russ's design): director-owned discovery entities,
   scheduler paused while on, reference node left alone, mirroring via WLED's
   `/ws` push (no polling, no UDP sync), captures in git-ignored

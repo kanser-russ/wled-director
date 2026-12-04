@@ -126,7 +126,10 @@ class Calibrator:
         return list(groups.get(self.group, ()))
 
     def nodes(self) -> list[str]:
-        return [n.name for n in self.d.config.enabled_nodes()]
+        """Reference nodes: enabled WLED nodes that aren't a member of any LUT
+        group (the uncorrected ones the targets are matched against)."""
+        return [n.name for n in self.d.config.enabled_nodes()
+                if not n.lut and not any(n.lut_of(s) for s in n.segments)]
 
     def colors(self) -> dict[str, list[int]]:
         """Test colours: settings.calibration.colors, or every named colour
@@ -155,7 +158,7 @@ class Calibrator:
         return options[0] if options else None
 
     def selections(self) -> tuple[str | None, str | None, str]:
-        self.flood = self._pick(self.flood, self.targets(), "flood")  # targets() picks the group
+        self.flood = self._pick(self.flood, self.targets(), "flood")
         self.node = self._pick(self.node, self.nodes(), "node")
         cols = list(self.colors())
         if self.color != CUSTOM:
@@ -178,26 +181,14 @@ class Calibrator:
             elif not on and self.active:
                 todo.append(self.leave("switched off"))
         elif sub == "lut" and payload in self.groups():
-            old_group, old = self.group, self.flood
-            self.group = payload
-            if old_group != payload:
-                self.selections()  # flood -> a member of the new group
-                self.d.announce_calibration()  # the flood select now lists this group's floods
-                if self.state and old != self.flood:
-                    self._release_target(old, todo)
-                    self.state.flood = self.flood
-                    self.state.flood_bri = self._target_bri(self.flood)
-                    self._predict()
-                    self.flood_dirty = True
+            if self.group != payload:
+                self.group = payload
+                self.selections()  # target -> a member of the new group
+                self.d.announce_calibration()  # the target select now lists this group's members
+                if self.state and self.state.flood != self.flood:
+                    self._set_target(self.flood, todo, old=self.state.flood)
         elif sub == "flood" and payload in self.targets():
-            old = self.flood
-            self.flood = payload
-            if self.state and old != payload:
-                self._release_target(old, todo)
-                self.state.flood = payload
-                self.state.flood_bri = self._target_bri(payload)
-                self._predict()
-                self.flood_dirty = True
+            self._set_target(payload, todo)
         elif sub == "node" and payload in self.nodes():
             old = self.node
             self.node = payload
@@ -339,6 +330,16 @@ class Calibrator:
             name = match[0] if match else CUSTOM
         st.color = self.color = name
         self._predict()
+
+    def _set_target(self, name: str, todo: list, old: str | None = None) -> None:
+        old = old or self.flood
+        self.flood = name
+        if self.state and old != name:
+            self._release_target(old, todo)
+            self.state.flood = name
+            self.state.flood_bri = self._target_bri(name)
+            self._predict()
+            self.flood_dirty = True
 
     def _group_of(self, name: str | None) -> str | None:
         m = self._member(name) if name else None
