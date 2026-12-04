@@ -216,9 +216,13 @@ def check(config_dir: str, seeds: int = 5) -> int:
         pairs = config.lut_pairs.get(fl.lut, ()) if fl.lut else ()
         if fl.lut and pairs:
             print(f"  flood {fname}: LUT {fl.lut} with {len(pairs)} pair(s) (correct: r/g/b/hue ignored)")
-    unused = sorted(set(config.lut_pairs) - {f.lut for f in config.floods.values()})
+    for mname, m in config.lut_members().items():
+        if m.kind != "flood":
+            print(f"  {m.kind} {mname}: LUT {m.group} with {len(config.lut_pairs.get(m.group, ()))} pair(s)")
+    all_groups = {m.group for m in config.lut_members().values()} | {f.lut for f in config.floods.values()}
+    unused = sorted(set(config.lut_pairs) - all_groups)
     if unused:
-        print(f"  {os.path.basename(config.lut_path)}: tables no flood uses: {', '.join(unused)}")
+        print(f"  {os.path.basename(config.lut_path)}: tables nothing uses: {', '.join(unused)}")
     if problems:
         print(f"{len(problems)} problem(s):")
         for p in problems:

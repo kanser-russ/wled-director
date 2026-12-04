@@ -140,6 +140,9 @@ checks the real `config/`). Run `wled-director check` after any config change.
   table; no `lut:` key = no LUT (plain `correct:`), not offered for calibration; HA select "Calibration LUT group" filters the flood select. Old
   per-flood tables merge into the group at load. Calibration selects are
   remembered in flood_lut.yaml `_selected`.
+- LUT groups on pixel nodes (Russ 2026-12-04): node `lut:` / per-segment `luts:`, same
+  tables and calibration flow as floods (target select lists floods, nodes, node.Segments);
+  applied to colour slots and parts, not on-device palettes; Studio reference node never corrected.
 - Studio mode (Dec 2026, Russ's design): director-owned discovery entities,
   scheduler paused while on, reference node left alone, mirroring via WLED's
   `/ws` push (no polling, no UDP sync), captures in git-ignored

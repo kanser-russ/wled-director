@@ -104,7 +104,7 @@ class Calibrator:
             return
         if self.flood_dirty:
             self.flood_dirty = False
-            self._send_flood()
+            await self._send_flood()
         if self.pixel_dirty:
             self.pixel_dirty = False
             await self._send_pixel()
@@ -118,8 +118,9 @@ class Calibrator:
         """LUT group -> its enabled floods (nodes.yaml floods `lut:`)."""
         return self.d.config.lut_groups()
 
-    def floods(self) -> list[str]:
-        """The floods of the selected LUT group (what the flood select offers)."""
+    def targets(self) -> list[str]:
+        """The members of the selected LUT group: floods, nodes, node.Segments
+        (what the target select offers)."""
         groups = self.groups()
         self.group = self._pick(self.group, list(groups), "lut")
         return list(groups.get(self.group, ()))
@@ -154,7 +155,7 @@ class Calibrator:
         return options[0] if options else None
 
     def selections(self) -> tuple[str | None, str | None, str]:
-        self.flood = self._pick(self.flood, self.floods(), "flood")  # floods() picks the group
+        self.flood = self._pick(self.flood, self.targets(), "flood")  # targets() picks the group
         self.node = self._pick(self.node, self.nodes(), "node")
         cols = list(self.colors())
         if self.color != CUSTOM:
@@ -183,16 +184,18 @@ class Calibrator:
                 self.selections()  # flood -> a member of the new group
                 self.d.announce_calibration()  # the flood select now lists this group's floods
                 if self.state and old != self.flood:
-                    self.d.restore_flood(old)
+                    self._release_target(old, todo)
                     self.state.flood = self.flood
+                    self.state.flood_bri = self._target_bri(self.flood)
                     self._predict()
                     self.flood_dirty = True
-        elif sub == "flood" and payload in self.floods():
+        elif sub == "flood" and payload in self.targets():
             old = self.flood
             self.flood = payload
             if self.state and old != payload:
-                self.d.restore_flood(old)
+                self._release_target(old, todo)
                 self.state.flood = payload
+                self.state.flood_bri = self._target_bri(payload)
                 self._predict()
                 self.flood_dirty = True
         elif sub == "node" and payload in self.nodes():
@@ -287,13 +290,17 @@ class Calibrator:
         if color not in cols:
             self.color = color = next(iter(cols), CUSTOM)
         n = self.d.config.nodes[node]
-        f = self.d.config.floods[flood]
+        m = self.d.config.lut_members()[flood]
+        if m.kind != "flood" and m.node == node:
+            self.d.log.error(f"calibration: {flood} is the reference node itself; pick another reference node")
+            return
         self.state = CalState(
             flood=flood, node=node, color=color, pixel=list(pixel),
             pixel_bri=int(self.cfg.get("pixel_bri") or n.bri or 128),
             flood_rgb=[255, 255, 255],
-            flood_bri=int(self.cfg.get("flood_bri") or (f.correct or {}).get("bri", 255)),
+            flood_bri=0,
         )
+        self.state.flood_bri = self._target_bri(flood)
         self._predict()
         self.d.log.info(f"calibration ON: flood {flood} vs node {node}, colour {color}; scene timers paused")
         self.pixel_dirty = self.flood_dirty = True
@@ -306,7 +313,10 @@ class Calibrator:
             return
         self.state = None
         self.d.nodes.release(st.node)
-        self.d.release_flood(st.flood)
+        todo: list = []
+        self._release_target(st.flood, todo)
+        for c in todo:
+            await c
         self.d.log.info(f"calibration OFF ({why}); starting a fresh scene")
         self.d.resume_after_calibration()
         self.publish()
@@ -330,10 +340,14 @@ class Calibrator:
         st.color = self.color = name
         self._predict()
 
+    def _group_of(self, name: str | None) -> str | None:
+        m = self._member(name) if name else None
+        return m.group if m else None
+
     def _predict(self) -> None:
         """Start the flood at the LUT's current guess for the pixel colour."""
         st = self.state
-        lut = self.d.config.flood_lut(st.flood)
+        lut = self.d.config.member_lut(st.flood)
         st.flood_rgb = list(lut.lookup(st.pixel) if lut else normalize(st.pixel)[0])
 
     def pixel_payload(self) -> dict:
@@ -360,11 +374,50 @@ class Calibrator:
             return {"brightness": 0}
         return {"state": "ON", "brightness": int(st.flood_bri), "color": {"r": r, "g": g, "b": b}}
 
-    def _send_flood(self) -> None:
+    def _member(self, name: str):
+        return self.d.config.lut_members().get(name)
+
+    def _target_bri(self, name: str) -> int:
+        """Starting brightness of the target: floods use calibration.flood_bri or
+        their correct: bri, a pixel node matches the reference node's."""
+        m = self._member(name)
+        if m is not None and m.kind != "flood":
+            return self.state.pixel_bri if self.state else int(self.cfg.get("pixel_bri") or 128)
+        f = self.d.config.floods.get(name)
+        return int(self.cfg.get("flood_bri") or ((f.correct or {}).get("bri", 255) if f else 255))
+
+    def _release_target(self, name: str | None, todo: list) -> None:
+        """Put a target back on the scene: a flood now, a node via a coroutine in todo."""
+        m = self._member(name) if name else None
+        if m is None or m.kind == "flood":
+            self.d.restore_flood(name)
+        else:
+            self.d.nodes.release(m.node)
+            todo.append(self.d.resend_node(m.node))
+
+    def target_payload(self) -> dict:
+        """Solid raw colour on a pixel target (all its segments, or just the one)."""
+        st = self.state
+        m = self._member(st.flood)
+        seg = {"fx": 0, "pal": 0, "col": [list(st.flood_rgb), [0, 0, 0], [0, 0, 0]]}
+        if m.segment is not None:
+            node = self.d.config.nodes[m.node]
+            seg = [{"id": list(node.segments).index(m.segment), **seg}]
+        return {"on": st.flood_bri > 0, "bri": max(1, st.flood_bri), "transition": 0, "seg": seg}
+
+    async def _send_flood(self) -> None:
         st = self.state
         if st is None:
             return
         st.flood_sent_at = time.monotonic()
+        m = self._member(st.flood)
+        if m is not None and m.kind != "flood":
+            p = self.target_payload()
+            if self.d.dry_run:
+                self.d.log.info(f"[dry-run] calibration {m.node} <- {json.dumps(p)}")
+            else:
+                await self.d.nodes.hold(m.node, p)
+            return
         self.d.hold_flood(st.flood, self.flood_payload())
 
     # ---- capture / delete --------------------------------------------------------------
@@ -381,13 +434,13 @@ class Calibrator:
             except (KeyError, IndexError, TypeError):
                 pass
         flood_rgb = list(st.flood_rgb)
-        rep = self.reported.get(st.flood)
+        rep = self.reported.get(st.flood) if self.d.config.floods.get(st.flood) else None
         if rep and rep[0] >= st.flood_sent_at and normalize(rep[1])[1] > 0:
             flood_rgb = list(rep[1])
         name = st.color if st.color != CUSTOM and self.colors().get(st.color) == list(normalize(pixel)[0]) else None
-        lut_name = self.d.config.floods[st.flood].lut
+        lut_name = self._group_of(st.flood)
         if not lut_name:
-            self.d.log.error(f"calibration: flood {st.flood} has lut: off in nodes.yaml, nothing saved")
+            self.d.log.error(f"calibration: {st.flood} has no lut: in nodes.yaml, nothing saved")
             return
         luts = dict(self.d.config.lut_pairs)
         within = self.cfg.get("replace_within", (self.d.config.setting("flood_lut") or {}).get("replace_within",
@@ -411,7 +464,7 @@ class Calibrator:
         reference at its pixel colour, flood at its saved raw colour, ready to
         tweak and Capture again (which replaces it)."""
         st = self.state
-        lut_name = self.d.config.floods[st.flood].lut
+        lut_name = self._group_of(st.flood)
         pairs = sorted(self.d.config.lut_pairs.get(lut_name, ()) if lut_name else (),
                        key=lambda q: (q.name or "~", q.pixel))
         if not pairs:
@@ -428,7 +481,7 @@ class Calibrator:
 
     def delete_nearest(self) -> None:
         st = self.state
-        lut_name = self.d.config.floods[st.flood].lut
+        lut_name = self._group_of(st.flood)
         luts = dict(self.d.config.lut_pairs)
         pairs, gone = FloodLut.remove_nearest(luts.get(lut_name, ()), st.pixel)
         if gone is None:
@@ -486,7 +539,7 @@ class Calibrator:
         else:
             pub("status/calibrate_pixel_light", {"state": "OFF"})
             pub("status/calibrate_flood_light", {"state": "OFF"})
-        lut_name = self.d.config.floods[flood].lut if flood in self.d.config.floods else None
+        lut_name = self._group_of(flood)
         pairs = self.d.config.lut_pairs.get(lut_name, ()) if lut_name else ()
         tables = {k: len(v) for k, v in self.d.config.lut_pairs.items()}
         # state = pairs in every table, so switching the selected flood never looks like a loss

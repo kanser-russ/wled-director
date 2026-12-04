@@ -239,6 +239,18 @@ maths (`flood_lut.py`):
   `replace_within` of a group pair skipped) and the old table is dropped on
   the next save.
 
+LUT groups for pixel nodes (Dec 2026, Russ): `lut: <group>` on a node, or
+`luts: {Segment: group|off}` per segment (beats the node's `lut:`), exactly like
+floods and sharing the same tables. The 5V nodes stay the reference (no key = no
+correction); a 12V group is calibrated against them. Applied in
+`PayloadBuilder._finish_seg` to every colour slot and to `parts:` colours, hue bent
+by the pairs, level kept in the colour (`FloodLut.apply_rgb`). Studio mirrors and
+zones go through it; the Studio reference node never does. Limit: WLED palettes
+are computed on the node, so only palettes built from the colour slots are
+corrected. In calibration the target select lists a group's floods, nodes and
+`node.Segment`s; a pixel target is held Solid in the raw colour at the reference's
+brightness; target and reference must be different nodes.
+
 Calibration mode (`calibrate.py`) runs entirely through the director's own
 MQTT topics announced by discovery, so HA needs no helpers or automations:
 switch "Calibrate floods", selects "Calibration LUT group" (re-announces the

@@ -40,6 +40,7 @@ wled:
 
   tree-out:
     host: http://wled-tree-out.knet
+    lut: pixels_12v       # 12V pixels: colour table calibrated against the 5V nodes
     kind: string
     bri: 200
     segments: { Main: [0, 125] }
@@ -51,6 +52,7 @@ wled:
 
   trees-small:
     host: http://wled-secondary-trees.knet
+    lut: pixels_12v
     kind: string
     # two segments = two targets: trees-small.Tree1 and trees-small.Tree2
     segments: { Tree1: [0, 61], Tree2: [62, 124] }
@@ -63,6 +65,7 @@ wled:
 
   pixel-tree:
     host: http://wled-pixel-tree-1.knet
+    lut: pixels_12v
     disabled: false       # usually goes up after Thanksgiving; set true until then
     kind: matrix
     bri: 128
@@ -120,6 +123,15 @@ wled:
 spans:
   eaves_run: [porch, garage]
 
+## lut: (on a node) works like a flood's lut:. The colours sent to that node are
+##   bent by the group's pairs in config/flood_lut.yaml, so e.g. 12V pixels
+##   match the 5V ones (the 5V nodes stay the reference: no lut: key = no
+##   correction). `luts: { Star: pixels_12v, Tree: off }` sets it per segment
+##   and beats the node's lut:. Calibrate it in HA like a flood: pick the group,
+##   then the node (or node.Segment) in the target select. Applies to every
+##   colour slot and `parts:`; WLED's own palettes are computed on the node and
+##   can't be corrected (palettes that use the colour slots are).
+##
 ## MQTT RGB lights (ESPHome BLE floods, Hue bulb). Same as the old floods.yaml:
 ## the topic is under the MQTT base topic (so rgb-1 is published, retained, to
 ## wled_director/floods/light/rgb-1/command) as JSON {state, brightness, color}.

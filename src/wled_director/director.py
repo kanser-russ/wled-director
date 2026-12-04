@@ -372,8 +372,9 @@ class Director:
             return scene
         return None
 
-    def payload_builder(self, scaled: bool = True) -> PayloadBuilder:
+    def payload_builder(self, scaled: bool = True, luts: bool = True) -> PayloadBuilder:
         pb = PayloadBuilder(self.config, self.nodes.catalogs(), self.warn)
+        pb.use_luts = luts
         if scaled:
             pb.bri_scale = self.bri_scale / 100.0
         return pb
@@ -547,7 +548,7 @@ class Director:
                 or not (self.config.setting("calibration") or {}).get("discovery", True)):
             return
         self.cal.selections()
-        self.mqtt.announce_calibration(list(self.cal.groups()), self.cal.floods(), self.cal.nodes(),
+        self.mqtt.announce_calibration(list(self.cal.groups()), self.cal.targets(), self.cal.nodes(),
                                        list(self.cal.colors()) + ["custom"])
 
     def announce_studio(self) -> None:

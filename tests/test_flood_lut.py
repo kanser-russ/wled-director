@@ -245,3 +245,58 @@ def test_no_lut_key_means_no_lut(tmp_path):
     cfg = load_config(str(tmp_path))
     assert cfg.floods["f1"].lut is None and cfg.flood_lut("f1") is None
     assert cfg.lut_groups() == {}
+
+
+def test_node_lut_corrects_colours(tmp_path):
+    from wled_director.config import load_config
+    (tmp_path / "_config.yaml").write_text(GROUPS)
+    cfg = load_config(str(tmp_path))
+    assert cfg.node_lut("a") is None
+    from wled_director.config import Config
+    tree = dict(cfg.tree)
+    nodes = {"wled": {"a": {"host": "http://a", "lut": "px", "segments": {"Main": [0, 10], "Star": [10, 20]},
+                            "luts": {"Star": "off"}}}, "floods": {}}
+    tree["nodes"] = nodes
+    c2 = Config(tree, str(tmp_path))
+    c2.lut_pairs["px"] = load_luts_pair()
+    assert c2.node_lut("a", "Main").apply_rgb([255, 0, 0]) == [255, 20, 0]
+    assert c2.node_lut("a", "Main").apply_rgb([128, 0, 0]) == [128, 10, 0]   # level kept
+    assert c2.node_lut("a", "Star") is None
+    assert list(c2.lut_members()) == ["a.Main"] and c2.lut_groups() == {"px": ["a.Main"]}
+    from wled_director.payload import PayloadBuilder
+    pb = PayloadBuilder(c2)
+    seg = pb._finish_seg({"col": [[255, 0, 0]]}, c2.nodes["a"], None, lut=c2.node_lut("a", "Main"))
+    assert seg["col"][0] == [255, 20, 0]
+
+
+def load_luts_pair():
+    from wled_director.flood_lut import Pair
+    return (Pair((255, 0, 0), (255, 20, 0)),)
+
+
+async def test_calibrate_pixel_node_target(router, tmp_path):  # noqa: F811
+    for h in HOSTS.values():
+        mock_node(router, h)
+    router.get("http://a.local/json/state").respond(json={"seg": [{"id": 0, "col": [[255, 0, 0], [0, 0, 0]]}]})
+    cfg = MINI.replace("    b:     { host: http://b.local, bri: 120,", "    b:     { host: http://b.local, lut: px, bri: 120,")
+    assert "lut: px" in cfg
+    (tmp_path / "_config.yaml").write_text(cfg)
+    d = Director(str(tmp_path))
+    assert d.config.lut_groups().get("px") == ["b"]
+    d.queue.put_nowait(("calibrate/lut", "px"))
+    d.queue.put_nowait(("calibrate/node", "a"))
+    d.queue.put_nowait(("calibrate/color", "red"))
+    d.queue.put_nowait(("calibrate/set", "ON"))
+    await d.step()
+    assert d.cal.active and d.cal.state.flood == "b"
+    assert "a" in d.nodes.held and "b" in d.nodes.held
+    assert d.nodes.held["b"]["seg"]["col"][0] == [255, 0, 0]
+    d.queue.put_nowait(("calibrate/flood_light", json.dumps({"color": {"r": 255, "g": 30, "b": 0}})))
+    d.queue.put_nowait(("calibrate/capture", "PRESS"))
+    await d.step()
+    assert d.config.lut_pairs["px"][0].flood == (255, 30, 0)
+    assert d.config.node_lut("b").apply_rgb([255, 0, 0]) == [255, 30, 0]
+    d.queue.put_nowait(("calibrate/set", "OFF"))
+    await d.step()
+    assert "b" not in d.nodes.held
+    await d.nodes.close()

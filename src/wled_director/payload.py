@@ -82,7 +82,7 @@ def parse_leds(spec: Any) -> list[tuple[int, int]]:
     return out
 
 
-def parts_to_i(parts: Mapping, node: Node, colors: Mapping, warn) -> list:
+def parts_to_i(parts: Mapping, node: Node, colors: Mapping, warn, lut=None) -> list:
     """{skirt: red, wings: [0,0,255]} -> WLED "i" array using the node's named parts."""
     out: list = []
     for name, col in parts.items():
@@ -93,6 +93,8 @@ def parts_to_i(parts: Mapping, node: Node, colors: Mapping, warn) -> list:
         if rgb is None:
             warn(f"color:{col}", f"unknown colour {col!r}, using black")
             rgb = [0, 0, 0]
+        if lut:
+            rgb = lut.apply_rgb(rgb)
         for start, stop in parse_leds(node.parts[name]):
             if stop - start == 1:
                 out += [start, to_hex(rgb)]
@@ -108,6 +110,7 @@ class PayloadBuilder:
         self.catalogs = catalogs or {}
         self.warn = warn or RateLimitedWarnings()
         self.bri_scale = 1.0  # global brightness dial, 0..1, applied to the final bri
+        self.use_luts = True  # False: colours go out uncorrected (Studio's reference node)
 
     def _scale_bri(self, bri: int) -> int:
         if self.bri_scale >= 1.0:
@@ -127,7 +130,8 @@ class PayloadBuilder:
             return [0, 0, 0]
         return rgb
 
-    def _finish_seg(self, seg: dict, node: Node, ts: TargetState | None, flat: bool = False) -> dict:
+    def _finish_seg(self, seg: dict, node: Node, ts: TargetState | None, flat: bool = False,
+                    lut=None) -> dict:
         """flat: the segment is 1D (a string, strip or the matrix's star), so
         a 2D effect (per the node's /json/fxdata) plays the fallback instead."""
         cat = self.catalog(node.name)
@@ -151,7 +155,7 @@ class PayloadBuilder:
             cols = seg["col"]
             if isinstance(cols, (str,)) or (isinstance(cols, (list, tuple)) and cols and isinstance(cols[0], int)):
                 cols = [cols]
-            seg["col"] = [self._color(c) for c in list(cols)[:3]]
+            seg["col"] = [lut.apply_rgb(c) if lut else c for c in (self._color(c) for c in list(cols)[:3])]
         return seg
 
     def _fallback(self, seg: dict, node: Node, ts: TargetState | None, cat: Catalog, flat: bool = False) -> int:
@@ -235,10 +239,11 @@ class PayloadBuilder:
             seg = {"id": i, "n": segname, **geometry(geom)}
             seg.update({k: v for k, v in seg_state.items() if k not in ("n", "id", *GEOMETRY_KEYS)})
             flat = not (node.kind == "matrix" and (geom is None or isinstance(geom, Mapping)))
-            seg = self._finish_seg(seg, node, owner, flat=flat)
+            lut = self.config.node_lut(node.name, segname) if self.use_luts else None
+            seg = self._finish_seg(seg, node, owner, flat=flat, lut=lut)
             if parts:
                 seg["fx"] = 0
-                seg["i"] = parts_to_i(parts, node, self.config.colors, self.warn)
+                seg["i"] = parts_to_i(parts, node, self.config.colors, self.warn, lut)
             segs.append(seg)
 
         # Spans: the spacing overlay segments fix_segments() used to add for

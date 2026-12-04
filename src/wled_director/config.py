@@ -47,12 +47,35 @@ class Node:
     parts: Mapping = field(default_factory=FrozenDict)  # named LED groups
     matrix: Mapping | None = None
     fallback: Any = None  # look name used when an effect is missing on this node
+    lut: str | None = None  # LUT group for the whole node (colours sent to it are corrected); None = none
+    luts: Mapping = field(default_factory=FrozenDict)  # segment name -> LUT group (or off), beats lut:
     extra: Mapping = field(default_factory=FrozenDict)  # other top-level WLED keys (ledmap, ...)
+
+    def lut_of(self, segment: str | None) -> str | None:
+        """LUT group a segment's colours go through (luts: beats lut:)."""
+        if segment is not None and segment in self.luts:
+            return _lut_name(self.luts[segment])
+        return self.lut
 
     def layout(self, name: str | None) -> Mapping:
         if name and name in self.layouts:
             return self.layouts[name]
         return self.segments
+
+
+def _lut_name(v: Any) -> str | None:
+    return None if v in (None, False, "off") else str(v)
+
+
+@dataclass(frozen=True)
+class LutMember:
+    """One thing a LUT group corrects: a flood, a node or one node segment."""
+
+    name: str  # flood name, node name or node.Segment
+    kind: str  # 'flood' | 'node' | 'segment'
+    group: str
+    node: str | None = None
+    segment: str | None = None
 
 
 @dataclass(frozen=True)
@@ -269,12 +292,31 @@ class Config:
             notes.append(f"{name}: {added} of {len(old)} pair(s) moved into LUT group {f.lut}")
         return notes
 
-    def lut_groups(self) -> dict[str, list[str]]:
-        """LUT group (table) name -> the enabled floods that use it."""
-        out: dict[str, list[str]] = {}
+    def lut_members(self) -> dict[str, LutMember]:
+        """Everything that uses a LUT group, enabled only, by name: floods,
+        nodes (`node`) and, for a node whose segments differ, `node.Segment`."""
+        out: dict[str, LutMember] = {}
         for name, f in self.floods.items():
             if f.lut and not f.disabled:
-                out.setdefault(f.lut, []).append(name)
+                out[name] = LutMember(name, "flood", f.lut)
+        for name, n in self.nodes.items():
+            if n.disabled:
+                continue
+            groups = {seg: n.lut_of(seg) for seg in n.segments}
+            if not n.luts:
+                if n.lut:
+                    out[name] = LutMember(name, "node", n.lut, node=name)
+                continue
+            for seg, g in groups.items():
+                if g:
+                    out[f"{name}.{seg}"] = LutMember(f"{name}.{seg}", "segment", g, node=name, segment=seg)
+        return out
+
+    def lut_groups(self) -> dict[str, list[str]]:
+        """LUT group (table) name -> its enabled members (floods, nodes, segments)."""
+        out: dict[str, list[str]] = {}
+        for name, m in self.lut_members().items():
+            out.setdefault(m.group, []).append(name)
         return out
 
     @staticmethod
@@ -287,7 +329,10 @@ class Config:
         kind = str(n.get("kind", "string"))
         if kind not in NODE_KINDS:
             raise ConfigError(f"nodes.wled.{name}: kind must be one of {NODE_KINDS}, not {kind!r}")
-        known = {"host", "kind", "bri", "disabled", "segments", "layouts", "parts", "matrix", "fallback"}
+        known = {"host", "kind", "bri", "disabled", "segments", "layouts", "parts", "matrix", "fallback", "lut", "luts"}
+        luts = n.get("luts") or FrozenDict()
+        if not isinstance(luts, Mapping):
+            raise ConfigError(f"nodes.wled.{name}.luts: needs a map of segment name -> LUT group")
         return Node(
             name=name,
             host=host,
@@ -299,6 +344,8 @@ class Config:
             parts=n.get("parts") or FrozenDict(),
             matrix=n.get("matrix"),
             fallback=n.get("fallback"),
+            lut=_lut_name(n.get("lut")),  # no key = no LUT
+            luts=luts,
             extra=FrozenDict({k: v for k, v in n.items() if k not in known}),
         )
 
@@ -322,6 +369,18 @@ class Config:
         """The flood's LUT, or None when it has no pairs (no correction)."""
         f = self.floods.get(flood)
         pairs = self.lut_pairs.get(f.lut) if f is not None and f.lut else None
+        return FloodLut(pairs, self.lut_reach) if pairs else None
+
+    def node_lut(self, node: str, segment: str | None = None) -> FloodLut | None:
+        """The LUT for a node's segment, or None (no key, or no pairs yet)."""
+        n = self.nodes.get(node)
+        group = n.lut_of(segment) if n is not None else None
+        pairs = self.lut_pairs.get(group) if group else None
+        return FloodLut(pairs, self.lut_reach) if pairs else None
+
+    def member_lut(self, member: str) -> FloodLut | None:
+        m = self.lut_members().get(member)
+        pairs = self.lut_pairs.get(m.group) if m else None
         return FloodLut(pairs, self.lut_reach) if pairs else None
 
     def enabled_nodes(self) -> list[Node]:

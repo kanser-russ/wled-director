@@ -48,7 +48,7 @@ DEFAULT_REPLACE_WITHIN = 24.0
 
 HEADER = (
     "## flood_lut.yaml - flood colour pairs written by calibration mode (git-ignored).\n"
-    "## pixel = colour on the reference WLED node, flood = raw flood colour that matched it.\n"
+    "## pixel = colour on the reference WLED node, flood = raw colour the flood (or pixel node) needed to match it.\n"
     "## Both are stored normalised (brightest channel 255). Hand-edit only while the director is stopped.\n"
 )
 
@@ -120,6 +120,15 @@ class FloodLut:
             return [0, 0, 0], 0
         out = self.lookup(rgb)
         return list(out), int(round(max(0, min(255, bri)) * level))
+
+    def apply_rgb(self, rgb: Sequence[float]) -> list[int]:
+        """Pixel colour -> corrected colour for a WLED node: the hue is
+        bent by the pairs, the level stays in the colour (WLED takes the
+        brightness from the colour itself)."""
+        _p, level = normalize(rgb)
+        if level == 0:
+            return [0, 0, 0]
+        return [max(0, min(255, int(round(c * level)))) for c in self.lookup(rgb)]
 
     # ---- editing (returns new pair tuples; a FloodLut is never changed) ----
     @staticmethod
