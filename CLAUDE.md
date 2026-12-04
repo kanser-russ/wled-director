@@ -92,8 +92,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
   re-picked (followers too), scene and colours kept. Half-weight band plays out,
   raising changes nothing, a scene forced with pick_show is left alone
   (`Director.enforce_wildness`, `Scene.repick_wild_looks`). The scene's rating is published in
-  `status/show` as `wildness` (0-100) and `wildness_source` (`manual` or `looks`). `looks` there is per zone "Look Name - W55"
-  (busyness; republished when looks are re-picked), `look_keys` the plain look keys.
+  `status/show` as `wildness` (0-100) and `wildness_source` (`manual` or `looks`). `looks` there is per zone "look_key - W55"
+  (busyness; republished when looks are re-picked).
   It waits `settings.wildness_settle` s (3) after the last change so slider drags don't act on
   every value passed, and only acts if the settled value is lower than the one last checked.
 - Brightness Scale (Russ 2026-12-04): HA number 0-100 %, multiplicative, applied last

@@ -635,7 +635,7 @@ class Scene:
         return out
 
     def looks_info(self) -> dict[str, str]:
-        """Per zone: the look's friendly name and its busyness, like "Candy Cane Chase - W55"."""
+        """Per zone: the look key and its busyness, like "christmas.candy_cane_chase - W55"."""
         out = {}
         for z in self.order:
             p = self.plans[z]
@@ -644,9 +644,7 @@ class Scene:
             if not p.look_name:
                 out[z] = f"copy of {p.copy}" if p.copy else "custom"
                 continue
-            look = p.look or {}
-            name = str(look.get("name") or p.look_name.rsplit(".", 1)[-1].replace("_", " ").title())
-            out[z] = f"{name} - W{round(busyness_of(look)):g}"
+            out[z] = f"{p.look_name} - W{round(busyness_of(p.look)):g}"
         return out
 
     def primary_hue(self) -> float | None:
