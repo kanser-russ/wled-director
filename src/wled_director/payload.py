@@ -156,7 +156,8 @@ class PayloadBuilder:
 
     def _fallback(self, seg: dict, node: Node, ts: TargetState | None, cat: Catalog, flat: bool = False) -> int:
         fx = seg["fx"]
-        why = "is a 2D effect, this segment is 1D" if flat else "not on this node"
+        where = f" on segment {seg['n']!r}" if seg.get("n") else ""
+        why = f"is a 2D-only effect, this segment is 1D{where}" if flat else "not on this node"
         tried = []
         for name, fseg in (ts.fallbacks if ts else []):
             tried.append(name)
@@ -167,11 +168,11 @@ class PayloadBuilder:
                         seg[k] = fseg[k]
                 if "pal" in seg and cat.palette_id(seg["pal"]) is None:
                     seg["pal"] = 0
-                self.warn(f"fx:{node.name}:{fx}:{flat}",
+                self.warn(f"fx:{node.name}:{seg.get('n')}:{fx}:{flat}",
                           f"{node.name}: effect {fx!r} {why} (WLED {cat.version or '?'}), "
                           f"using fallback look {name!r}")
                 return fid
-        self.warn(f"fx:{node.name}:{fx}:{flat}",
+        self.warn(f"fx:{node.name}:{seg.get('n')}:{fx}:{flat}",
                   f"{node.name}: effect {fx!r} {why} (WLED {cat.version or '?'})"
                   + (f", fallbacks {tried} missing too" if tried else "")
                   + ", playing Solid in the scene's colours")

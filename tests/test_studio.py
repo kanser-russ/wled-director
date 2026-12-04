@@ -409,3 +409,22 @@ def test_fxdata_flags_12_run_on_both_1d_and_2d():
     assert cat.is_2d_only("DNA Spiral")           # flags "2": matrix only
     assert not cat.is_2d_only("Ripple")           # flags "12": fine on a 1D segment
     assert cat.is_2d("Ripple") and not cat.is_2d_only("Blink")
+
+
+def test_pixel_tree_keeps_2d_effect_on_matrix_segment_and_star_falls_back():
+    from wled_director.config import load_config
+    from .conftest import REPO
+    cfg = load_config(str(REPO / "config"))
+    cat = Catalog(list(BUILTIN_EFFECTS), list(BUILTIN_PALETTES), "node", "16.0", {"DNA Spiral"})
+    warned = []
+    pb = PayloadBuilder(cfg, {"pixel-tree": cat}, lambda k, m: warned.append(m))
+    scene = Scene(cfg, "xmas", next(iter(cfg.scenes("xmas"))), rng=__import__("random").Random(1))
+    for ts in scene.targets:
+        if "pixel-tree" in ts.target.nodes:
+            ts.state = {"seg": [{"fx": "DNA Spiral"}]}
+            ts.fallbacks = [("plain", {"fx": "Solid"})]
+    p = pb.node_payload(cfg.nodes["pixel-tree"], scene)
+    segs = {s["n"]: s for s in p["seg"] if "n" in s}
+    assert segs["Tree"]["fx"] == SPIRAL          # the 2D matrix segment keeps its 2D effect
+    assert segs["Star"]["fx"] == 0               # the 1D star segment falls back
+    assert any("'Star'" in m for m in warned) and not any("'Tree'" in m for m in warned)
