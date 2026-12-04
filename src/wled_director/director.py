@@ -81,6 +81,7 @@ class Director:
         self.cal = Calibrator(self)
         self.studio = Studio(self)
         self.announced_studio: tuple | None = None  # what the Studio selects offer
+        self.announced_cal: tuple | None = None  # what the calibration selects offer
         self.checked_2d: set[str] = set()  # matrix nodes whose 2D look tags were checked
         lut_file = os.path.abspath(self.config.lut_path)
         for note in self.config.lut_migrated:
@@ -383,6 +384,8 @@ class Director:
         self.reload()
         if self.announced_types is not None and self.show_types() != self.announced_types:
             self.publish_show_types()  # a show type was added/removed in the config
+        if self.announced_cal is not None and self.announced_cal != self._cal_options():
+            self.announce_calibration()  # LUT groups / their members / nodes changed in the config
         if self.announced_studio is not None and self.announced_studio != (
                 self.studio.nodes(), self.studio.zones(), self.studio.look_options()):
             self.announce_studio()  # looks/zones/nodes changed in the config
@@ -548,8 +551,11 @@ class Director:
                 or not (self.config.setting("calibration") or {}).get("discovery", True)):
             return
         self.cal.selections()
-        self.mqtt.announce_calibration(list(self.cal.groups()), self.cal.targets(), self.cal.nodes(),
-                                       list(self.cal.colors()) + ["custom"])
+        self.announced_cal = self._cal_options()
+        self.mqtt.announce_calibration(*self.announced_cal)
+
+    def _cal_options(self) -> tuple:
+        return (list(self.cal.groups()), self.cal.targets(), self.cal.nodes(), list(self.cal.colors()) + ["custom"])
 
     def announce_studio(self) -> None:
         if (self.mqtt is None or not self.config.mqtt.get("discovery", True)
