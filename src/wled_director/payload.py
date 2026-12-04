@@ -107,6 +107,14 @@ class PayloadBuilder:
         self.config = config
         self.catalogs = catalogs or {}
         self.warn = warn or RateLimitedWarnings()
+        self.bri_scale = 1.0  # global brightness dial, 0..1, applied to the final bri
+
+    def _scale_bri(self, bri: int) -> int:
+        if self.bri_scale >= 1.0:
+            return bri
+        if self.bri_scale <= 0:
+            return 0
+        return max(1, int(round(bri * self.bri_scale)))
 
     def catalog(self, node: str) -> Catalog:
         return self.catalogs.get(node) or Catalog.builtin()
@@ -252,6 +260,10 @@ class PayloadBuilder:
             payload["on"] = True
             if tb is not None:
                 payload["tb"] = tb
+        if self.bri_scale < 1.0:
+            # global dial: scale the master bri last, after every layer (a node
+            # with no bri of its own is scaled from full)
+            payload["bri"] = self._scale_bri(int(payload.get("bri", 255)))
         return payload
 
     # ---- floods ------------------------------------------------------------
@@ -299,6 +311,8 @@ class PayloadBuilder:
         payload = {"state": "ON", "brightness": bri, "color": {"r": rgb[0], "g": rgb[1], "b": rgb[2]}}
         if sum(rgb) == 0:
             payload["brightness"] = 0
+        else:
+            payload["brightness"] = self._scale_bri(payload["brightness"])
         return payload
 
     def off_payloads(self) -> tuple[dict[str, dict], dict[str, dict]]:

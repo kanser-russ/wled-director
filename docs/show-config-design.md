@@ -165,7 +165,7 @@ HSV maths for now (OKLCH later if needed, no YAML change).
 ## MQTT (base topic wled_director)
 
 Inputs: `show_type`, `pick_show`, `animate`, `duration_scale` (old
-`show_duration` still read), `wildness`, `drift`, `pull_config`; later
+`show_duration` still read), `wildness`, `drift`, `bri_scale`, `pull_config`; later
 `ban_current` ("didn't like that") and `keep_current` (save as fixed scene).
 Outputs (retained): `status/show_type`, `status/show_name` (the scene
 key, as the old engine), `status/show` (JSON, the Scene sensor's attributes: id,
@@ -177,7 +177,7 @@ with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`, 
 Home Assistant discovery (`mqtt.discovery`, on by default): one "WLED
 Director" device. Sensors: Show type, Scene (attributes from `status/show`),
 Scene ends, Next animate, Director online. Controls on the same input topics
-an HA automation would use: Show type select, Wildness and Drift sliders 0-100, Duration
+an HA automation would use: Show type select, Wildness and Drift sliders 0-100, Brightness Scale % (multiplies the final bri of every node and flood after all layering; 100 = untouched; Studio reference node not scaled), Duration
 scale % (both retained so the director gets them back at startup), and
 buttons Next scene, Animate now, Reload config (not retained). Plus the flood
 calibration entities. unique_ids are `wled_director_<key>` and never change.

@@ -76,3 +76,13 @@ def test_off_payloads(cfg):
     nodes, floods = PayloadBuilder(cfg).off_payloads()
     assert nodes == {n: {"on": False} for n in ("a", "b", "duo", "mat", "angel")}
     assert floods == {"f1": {"brightness": 0}}
+
+
+def test_bri_scale_multiplies_final_bri(cfg):
+    pb = PayloadBuilder(cfg)
+    assert pb.node_payload(cfg.nodes["b"], scene(cfg))["bri"] == 120
+    pb.bri_scale = 0.5
+    assert pb.node_payload(cfg.nodes["b"], scene(cfg))["bri"] == 60
+    assert pb._scale_bri(200) == 100 and pb._scale_bri(1) == 1
+    pb.bri_scale = 0.0
+    assert pb.node_payload(cfg.nodes["b"], scene(cfg))["bri"] == 0

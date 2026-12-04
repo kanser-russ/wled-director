@@ -97,6 +97,9 @@ async def test_director_scene_cycle_and_mqtt_status(router, tmp_path, monkeypatc
     assert d.drift == 10 and d.effective_drift() == 10 and published["status/drift"] == 10
     d.handle("drift", "")
     assert d.drift is None and d.effective_drift() == 35
+    d.handle("bri_scale", "50")
+    assert d.bri_scale == 50 and published["status/bri_scale"] == 50 and d.payload_builder().bri_scale == 0.5
+    d.handle("bri_scale", "100")
     d.handle("pick_show", "anim")
     await d.step()
     assert d.scene.key == "anim" and d.next_animate is not None

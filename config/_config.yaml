@@ -27,6 +27,8 @@ mqtt:
   #   wled_director/drift           0..100, how far random bands wander (0 = nominal, 100 = whole band).
   #                                 Empty = settings.default_drift, blank there = follows wildness.
   #                                 Home Assistant decides both, the director only applies them.
+  #   wled_director/bri_scale       0..100 %, multiplies the final brightness sent to every node and flood
+  #                                 (WLED's own sliders and the looks stay as they are). 100 = no scaling.
   #   wled_director/pull_config     reload the config now (it also reloads at every scene change)
   #   wled_director/calibrate/...   flood calibration (see settings.calibration, calibrate.py)
   #   wled_director/studio/...      Studio mode (see settings.studio, studio.py)
@@ -40,6 +42,7 @@ mqtt:
   #   status/scene_ends_at    ISO time, e.g. 2026-12-24T19:42:30-06:00
   #   status/next_animate_at  ISO time, or empty if the scene has no animate ticks
   #   status/wildness         the wildness value in use (empty = none, nothing gated)
+  #   status/bri_scale        the brightness scale in use, in %
   #   status/drift            the drift value set (empty = following wildness)
   #   status/duration_scale   the duration scale in use, in % (100 = normal)
   #   status/online           online / offline (last will)
@@ -59,6 +62,7 @@ settings:
   flood_retry: { count: 1, seconds: 1 }   # BLE floods sometimes miss a command, so resend
   default_show_type: xmas
   default_wildness:                       # 0..100 until HA sends one; blank = none (nothing gated)
+  default_bri_scale: 100                  # % until HA sends one (100 = no scaling)
   default_drift:                          # 0..100 until HA sends one; blank = follow wildness (the old one-dial behaviour)
   default_duration: 150                   # seconds, for scenes without duration:
   http_timeout: 3                         # seconds per WLED request

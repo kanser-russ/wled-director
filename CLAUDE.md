@@ -87,6 +87,10 @@ checks the real `config/`). Run `wled-director check` after any config change.
   plus lean; 0 = nominal, 100 = whole band. Drift unset (blank `default_drift`,
   no HA value) follows wildness, so the old single-dial behaviour carries on.
   No value at all = plain bands, nothing gated.
+- Brightness Scale (Russ 2026-12-04): HA number 0-100 %, multiplicative, applied last
+  in `PayloadBuilder` to each node's master `bri` (a node with none is scaled from 255)
+  and each flood's brightness; looks and WLED sliders untouched; changing it re-sends
+  the current scene; 100 = untouched. Studio's reference node is not scaled.
 - Pick memory: one PickMemory per scene passed via ctx, RAM only.
 - Fallback chain for missing effects: look > node > show type defaults > Solid in scene colours.
 - No WLED UDP sync; send all at once with a shared `tb` (0) at scene start.

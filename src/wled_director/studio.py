@@ -535,7 +535,7 @@ class Studio:
         scene._resolve_target(ts, first=False)
         if not self.d.dry_run:
             await self.d.nodes.ensure_catalogs()
-        payload = self.d.payload_builder().node_payload(self.d.config.nodes[self.reference], View([ts]),
+        payload = self.d.payload_builder(scaled=False).node_payload(self.d.config.nodes[self.reference], View([ts]),
                                                        scene_start=False)
         payload["on"] = True
         self.ref_look_name = name

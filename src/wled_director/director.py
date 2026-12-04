@@ -63,6 +63,8 @@ class Director:
         self.next_animate: datetime | None = None
         self.force_scene: str | None = None
         self.wildness: float | None = self._default_wildness()
+        self.bri_scale: float = self._default_bri_scale()  # percent, 100 = off
+        self.bri_dirty = False
         self.drift: float | None = self._default_drift()  # None = follows wildness
         self.duration_scale = 1.0
         self.announced_types: list[str] | None = None  # show types in the HA select
@@ -102,6 +104,17 @@ class Director:
         self.config = cfg
         self.nodes.set_config(cfg)
         return True
+
+    def _default_bri_scale(self) -> float:
+        """settings.default_bri_scale: percent used until HA sends one (default 100 = no scaling)."""
+        v = self.config.setting("default_bri_scale")
+        if v is None or v == "":
+            return 100.0
+        try:
+            return max(0.0, min(100.0, float(v)))
+        except (TypeError, ValueError):
+            self.log.error(f"default_bri_scale {v!r} isn't a number 0..100; using 100")
+            return 100.0
 
     def _default_drift(self) -> float | None:
         """settings.default_drift: used until HA sends one. Blank = follow wildness
@@ -189,6 +202,18 @@ class Director:
                     return
             self.log.info(f"wildness {self.wildness}")
             self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
+        elif topic == "bri_scale":
+            if payload == "":
+                self.bri_scale = self._default_bri_scale()
+            else:
+                try:
+                    self.bri_scale = max(0.0, min(100.0, float(payload)))
+                except ValueError:
+                    self.log.error(f"bri_scale {payload!r} isn't a number 0..100")
+                    return
+            self.log.info(f"brightness scale {self.bri_scale:g}%")
+            self.pub("status/bri_scale", round(self.bri_scale, 1))
+            self.bri_dirty = True
         elif topic == "drift":
             if payload == "":
                 self.drift = self._default_drift()
@@ -220,6 +245,7 @@ class Director:
             self.announce_studio()
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
         self.pub("status/drift", "" if self.drift is None else round(self.drift, 1))
+        self.pub("status/bri_scale", round(self.bri_scale, 1))
         self.pub("status/duration_scale", round(self.duration_scale * 100, 1))
         self.publish_scene()
         self.cal.publish()
@@ -296,8 +322,11 @@ class Director:
             return scene
         return None
 
-    def payload_builder(self) -> PayloadBuilder:
-        return PayloadBuilder(self.config, self.nodes.catalogs(), self.warn)
+    def payload_builder(self, scaled: bool = True) -> PayloadBuilder:
+        pb = PayloadBuilder(self.config, self.nodes.catalogs(), self.warn)
+        if scaled:
+            pb.bri_scale = self.bri_scale / 100.0
+        return pb
 
     async def start_scene(self) -> None:
         self.reload()
@@ -478,6 +507,10 @@ class Director:
         await self.cal.flush()
         await self.studio.flush()
         now = datetime.now()
+        if self.bri_dirty:
+            self.bri_dirty = False
+            if self.scene is not None and not self.cal.active and not self.studio.active:
+                await self.send(scene_start=False)  # re-send the current scene at the new level
         if self.cal.active:
             await self.cal.tick()  # scene and animate timers are paused
         elif self.studio.active:
