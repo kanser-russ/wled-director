@@ -297,6 +297,8 @@ class PayloadBuilder:
             if segs and isinstance(segs[0], Mapping):
                 cols = segs[0].get("col") or []
                 col = cols[0] if cols else None
+        if isinstance(col, (list, tuple)) and col and not isinstance(col[0], (int, float)):
+            col = col[0]  # a list of colour slots (a look pushed to a flood): take the first
         rgb = self._color(col) if col is not None else [255, 255, 255]
         bri = st.get("bri", 255)
         bri = int(max(0, min(255, bri)))

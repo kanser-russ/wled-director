@@ -86,3 +86,13 @@ def test_bri_scale_multiplies_final_bri(cfg):
     assert pb._scale_bri(200) == 100 and pb._scale_bri(1) == 1
     pb.bri_scale = 0.0
     assert pb.node_payload(cfg.nodes["b"], scene(cfg))["bri"] == 0
+
+
+def test_flood_takes_first_colour_slot():
+    from types import SimpleNamespace
+    from wled_director.payload import PayloadBuilder
+    pb = PayloadBuilder(SimpleNamespace(colors={"red": [255, 0, 0]}, flood_lut=lambda n: None))
+    fl = SimpleNamespace(name="f", correct={})
+    for st in ({"col": ["red", [0, 0, 255]]}, {"seg": [{"col": [[255, 0, 0], [0, 0, 255]]}, {"col": [[1, 2, 3]]}]}):
+        ts = SimpleNamespace(state=st)
+        assert pb.flood_payload(fl, ts)["color"] == {"r": 255, "g": 0, "b": 0}
