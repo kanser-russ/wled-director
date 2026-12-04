@@ -65,7 +65,8 @@ class Director:
         self.wildness: float | None = self._default_wildness()
         self.bri_scale: float = self._default_bri_scale()  # percent, 100 = off
         self.bri_dirty = False
-        self.wild_dirty = False
+        self.wild_due: float | None = None   # monotonic time to act on a lowered wildness
+        self.wild_seen: float = 100.0        # wildness the playing scene was last checked against
         self.scene_forced = False
         self.drift: float | None = self._default_drift()  # None = follows wildness
         self.duration_scale = 1.0
@@ -204,7 +205,9 @@ class Director:
                     return
             self.log.info(f"wildness {self.wildness}")
             self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
-            self.wild_dirty = True
+            # act only once the dial has been still for a moment, so dragging the
+            # slider doesn't act on every value it passes through
+            self.wild_due = time.monotonic() + float(self.config.setting("wildness_settle", 3))
         elif topic == "bri_scale":
             if payload == "":
                 self.bri_scale = self._default_bri_scale()
@@ -320,6 +323,7 @@ class Director:
                 continue
             self.force_scene = None
             self.scene_forced = forced
+            self.wild_seen = 100.0 if self.wildness is None else float(self.wildness)
             self.scene_cooldown.note(key)
             hue = scene.primary_hue()
             if hue is not None:
@@ -385,6 +389,10 @@ class Director:
         band scenes and looks play out; raising the dial changes nothing. A scene
         forced with pick_show plays out as asked."""
         s = self.scene
+        previous = self.wild_seen
+        self.wild_seen = 100.0 if self.wildness is None else float(self.wildness)
+        if self.wild_seen >= previous:
+            return  # raised (or same): nothing to enforce
         if s is None or self.scene_forced or self.show_type == DISABLED:
             return
         cap = wildness_cap(self.config, self.wildness)
@@ -535,8 +543,8 @@ class Director:
         await self.cal.flush()
         await self.studio.flush()
         now = datetime.now()
-        if self.wild_dirty:
-            self.wild_dirty = False
+        if self.wild_due is not None and time.monotonic() >= self.wild_due:
+            self.wild_due = None
             if not self.cal.active and not self.studio.active:
                 await self.enforce_wildness()
         if self.bri_dirty:

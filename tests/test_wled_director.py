@@ -1,3 +1,6 @@
+from datetime import datetime, timedelta
+
+from wled_director.scene import Scene
 import json
 import random
 
@@ -196,3 +199,22 @@ async def test_show_types_reannounced(tmp_path):
     assert len(announced) == 2
     d.handle("duration_scale", "50")
     assert published["status/duration_scale"] == 50
+
+
+async def test_wildness_only_swaps_when_lowered_past_the_cut(router, tmp_path):
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI.replace(
+        "      basic:\n", "      frantic:\n        wildness: 90\n        zones: { eaves: { look: busy } }\n      basic:\n"))
+    d = Director(str(tmp_path))
+    d.show_type = "xmas"
+    d.scene = Scene(d.config, "xmas", "frantic", rng=random.Random(1))
+    d.scene_forced = False
+    d.scene_ends = sentinel = datetime.now() + timedelta(hours=1)
+    d.handle("wildness", "30")                      # dragging up from low values...
+    d.handle("wildness", "100")
+    assert d.wild_due is not None
+    await d.enforce_wildness()                      # ...settled at 100: 100 vs seen 100, no swap
+    assert d.scene_ends == sentinel
+    d.handle("wildness", "70")                      # lowered, scene rated 90 > 80
+    await d.enforce_wildness()
+    assert d.scene_ends < sentinel

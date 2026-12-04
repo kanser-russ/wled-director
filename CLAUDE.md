@@ -92,6 +92,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
   re-picked (followers too), scene and colours kept. Half-weight band plays out,
   raising changes nothing, a scene forced with pick_show is left alone
   (`Director.enforce_wildness`, `Scene.repick_wild_looks`).
+  It waits `settings.wildness_settle` s (3) after the last change so slider drags don't act on
+  every value passed, and only acts if the settled value is lower than the one last checked.
 - Brightness Scale (Russ 2026-12-04): HA number 0-100 %, multiplicative, applied last
   in `PayloadBuilder` to each node's master `bri` (a node with none is scaled from 255)
   and each flood's brightness; looks and WLED sliders untouched; changing it re-sends
