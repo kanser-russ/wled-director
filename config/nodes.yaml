@@ -77,11 +77,10 @@ wled:
     segments:
       # Matrix segments are rectangles: x -> start/stop, y -> startY/stopY.
       Tree: { x: [0, 16], y: [0, 25] }
-      # Future star: on the node's second LED output, set up as its own segment
-      # (LED index 400 on, after the matrix), so it's a normal strip segment.
-      # TBD: star not designed yet, expected 20-30 LEDs. 30 is a placeholder.
+      # The star topper: 20 pixels on the node's second LED output, its own
+      # segment (LED index 400 on, after the matrix), a normal strip segment.
       # Needs checking: that this WLED build treats LEDs past the matrix as 1D.
-      Star: [400, 430]
+      Star: [400, 420]
 
   angel:
     host: http://wled-tree-angel.knet
