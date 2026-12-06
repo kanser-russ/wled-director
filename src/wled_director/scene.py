@@ -460,7 +460,9 @@ class Scene:
             z = out.setdefault(ts.zone, {
                 "source": plan.source, "note": plan.note, "look": plan.look_name,
                 "look_options": [{"look": n, "weight": w, "busyness": round(busyness_of(self.config.looks.get(n) or {}), 1),
-                                  "fits_zone": self._look_fits(n, ts.zone)}
+                                  "fits_zone": self._look_fits(n, ts.zone),
+                                  "look_limited_to_zones": list((self.config.looks.get(n) or {}).get("zones") or []) or None,
+                                  "picked": n == plan.look_name}
                                  for n, w in self._look_options((plan.entry or {}).get("look"))]
                 if (plan.entry or {}).get("look") is not None and plan.source != "follow" else None,
                 "menus_used": list(dict.fromkeys(self._menus_in((plan.entry or {}).get("look")))) or None,
