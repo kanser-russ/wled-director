@@ -78,6 +78,9 @@ async def test_director_scene_cycle_and_mqtt_status(router, tmp_path, monkeypatc
     published = {}
 
     class FakeMqtt:
+        def announce_review(self, *a):
+            pass
+
         def announce_studio(self, *a):
             pass
 
@@ -177,6 +180,9 @@ async def test_show_types_reannounced(tmp_path):
     published = {}
 
     class FakeMqtt:
+        def announce_review(self, *a):
+            pass
+
         def announce_studio(self, *a):
             pass
 

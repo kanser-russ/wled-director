@@ -106,6 +106,9 @@ async def test_calibration_flow(router, tmp_path):  # noqa: F811
     published = {}
 
     class FakeMqtt:
+        def announce_review(self, *a):
+            pass
+
         def announce_studio(self, *a):
             pass
 
@@ -209,6 +212,9 @@ async def test_group_select_filters_floods(router, tmp_path):  # noqa: F811
     published = {}
 
     class FakeMqtt:
+        def announce_review(self, *a):
+            pass
+
         def announce_studio(self, *a):
             pass
 

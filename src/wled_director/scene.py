@@ -411,28 +411,77 @@ class Scene:
             return not self.config.floods[t.flood].disabled
         return any(not self.config.nodes[n].disabled for n in t.nodes)
 
-    def _layers(self, plan: ZonePlan, kind: str) -> tuple[tuple, tuple]:
+    def _labeled_layers(self, plan: ZonePlan, kind: str) -> list[tuple[str, Any]]:
+        """The layers in merge order (later wins), each labeled, empty ones included.
+        `copy` sits between the first (defaults) and the rest; see _layers."""
         look = plan.look or FrozenDict()
         body = FrozenDict({k: v for k, v in look.items() if k not in LOOK_META})
         entry = plan.entry or FrozenDict()
         implicit = FrozenDict({k: v for k, v in entry.items() if k not in ENTRY_META and k != "animate"})
         per_kind = "on_matrix" if kind == "matrix" else ("on_strip" if kind == "strip" else None)
         zone_cfg = self.config.zones[plan.zone]
-        pre = (self.config.default_state,)
         parts = merge(look.get("parts"), entry.get("parts")) if (look.get("parts") or entry.get("parts")) else None
-        post = (
-            body,
-            look.get(per_kind) if per_kind else None,
-            entry.get(per_kind) if per_kind else None,
-            self.spec.get("global"),
-            zone_cfg.wled,
-            implicit,
-            entry.get("wled"),
-            FrozenDict({"parts": parts}) if parts else None,
-        )
-        if kind == "flood":
-            pre = ()
-        return pre, tuple(p for p in post if p)
+        return [
+            ("defaults", None if kind == "flood" else self.config.default_state),
+            ("look", body),
+            (f"look {per_kind}" if per_kind else "look on_strip/on_matrix", look.get(per_kind) if per_kind else None),
+            (f"zone entry {per_kind}" if per_kind else "zone entry on_strip/on_matrix",
+             entry.get(per_kind) if per_kind else None),
+            ("scene global", self.spec.get("global")),
+            ("zone wled (zones.yaml)", zone_cfg.wled),
+            ("zone entry keys", implicit),
+            ("zone entry wled", entry.get("wled")),
+            ("parts", FrozenDict({"parts": parts}) if parts else None),
+        ]
+
+    def _layers(self, plan: ZonePlan, kind: str) -> tuple[tuple, tuple]:
+        labeled = self._labeled_layers(plan, kind)
+        pre = (labeled[0][1],) if labeled[0][1] else ()
+        return pre, tuple(v for _, v in labeled[1:] if v)
+
+    def _menus_in(self, look: Any) -> list[str]:
+        """Names of the menus a zone's `look:` goes through (it may nest menus)."""
+        if isinstance(look, str):
+            if look in self.config.menus:
+                return [look] + [m for k, _ in weights_of(self.config.menus[look]) for m in self._menus_in(k)]
+            return []
+        if isinstance(look, (Mapping, list, tuple)):
+            return [m for k, _ in weights_of(look) for m in self._menus_in(k)]
+        return []
+
+    def trail(self) -> dict:
+        """How the scene YAML became what's playing, per zone (for the review log):
+        the plan (where the look came from, the choice and its odds), the layers that
+        applied in order, copy, animate, fallbacks, and the final resolved state."""
+        out: dict = {}
+        cap = wildness_cap(self.config, self.wildness, self.knob("max_busyness"))
+        for ts in self.targets:
+            plan = ts.plan
+            z = out.setdefault(ts.zone, {
+                "source": plan.source, "note": plan.note, "look": plan.look_name,
+                "look_options": [{"look": n, "weight": w, "busyness": round(busyness_of(self.config.looks.get(n) or {}), 1),
+                                  "fits_zone": self._look_fits(n, ts.zone)}
+                                 for n, w in self._look_options((plan.entry or {}).get("look"))]
+                if (plan.entry or {}).get("look") is not None and plan.source != "follow" else None,
+                "menus_used": list(dict.fromkeys(self._menus_in((plan.entry or {}).get("look")))) or None,
+                "picked_from_menu": plan.look_name if self._menus_in((plan.entry or {}).get("look")) else None,
+                "busyness_cap": cap, "copy": plan.copy, "knobs": [dict(k) for k in plan.knobs] or None,
+                "targets": {},
+            })
+            layers = []
+            for label, tree in self._labeled_layers(plan, ts.kind):
+                if tree:
+                    layers.append({label: tree})
+                if label == "defaults" and plan.copy:
+                    layers.append({f"copy of zone {plan.copy}": "(its resolved state, minus parts)"})
+            if ts.animate:
+                layers.append({"animate": ts.animate})
+            z["targets"][ts.target.name] = {
+                "kind": ts.kind, "layers_in_order": layers,
+                "fallbacks_ready": [n for n, _ in ts.fallbacks],
+                "resolved_state": ts.state,
+            }
+        return out
 
     def _build(self) -> None:
         self.order = self._ordered_zones()

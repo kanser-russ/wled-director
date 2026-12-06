@@ -2,9 +2,10 @@
 
 The Home Assistant "Mark for Review" button appends one YAML document (a
 "---" separated entry) to config/review_log.yaml: a local timestamp with
-timezone, the scene, per-zone look keys, colors, wildness/drift, brightness
-scale, the last payload sent to every node and flood, and Studio state if
-active. The file is append-only and git-ignored; the director never reads it.
+timezone, the scene, and a per-zone resolution trail (how the scene YAML became
+what is playing: look choice and odds, layers in merge order, color picks,
+random rolls, fallbacks, resolved state), wildness/drift, brightness scale and
+Studio state if active. The file is append-only and git-ignored; the director never reads it.
 
 Knob: settings.review_log: { discovery: true, file: review_log.yaml }
   file: off          no button, nothing written
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from . import __version__
-from .scene import scene_wildness
+from .scene import scene_wildness, wildness_cap
 
 if TYPE_CHECKING:
     from .director import Director
@@ -72,20 +73,15 @@ def snapshot(d: "Director") -> dict:
         entry["colors"] = s.roles()
         entry["scene_spec"] = _plain(s.spec)
         entry["scheme"] = _plain(s.scheme)
-        entry["pick_memory"] = {k: _plain(v) for k, v in s.memory.slots.items()}  # every raw pick, per slot
+        entry["color_picks"] = {k: _plain(v) for k, v in s.memory.slots.items()}  # every pick per scheme slot, in order
+        entry["random_rolls"] = [{"scope": k[0], "at": ".".join(str(x) for x in k[1]), "result": _plain(v)}
+                                 for k, v in s.rolls.items()]
         entry["scene_wildness"] = {"rating": round(scene_wildness(d.config, s.show_type_key, s.key), 1),
-                                   "scene_wildness_used": s.wildness, "scene_drift_used": s.drift}
+                                   "wildness_used": s.wildness, "drift_used": s.drift,
+                                   "busyness_cap": wildness_cap(d.config, s.wildness, s.knob("max_busyness"))}
         entry["warnings"] = list(s.warnings)
-        entry["zones"] = {z: {
-            "source": p.source, "look": p.look_name, "copy": p.copy, "scope": p.scope, "vary": p.vary,
-            "note": p.note, "look_definition": _plain(p.look), "zone_entry": _plain(p.entry),
-        } for z, p in s.plans.items()}
-        entry["targets"] = [{
-            "zone": ts.zone, "target": ts.target.name, "kind": ts.kind, "nodes": list(ts.target.nodes),
-            "segment": ts.target.segment, "flood": ts.target.flood, "source": ts.plan.source,
-            "look": ts.plan.look_name, "animate": _plain(ts.animate), "resolved_state": _plain(ts.state),
-            "fallbacks": _plain(ts.fallbacks),
-        } for ts in s.targets]
+        entry["resolution_trail"] = _plain(s.trail())
+        entry["zones_off"] = {z: p.note for z, p in s.plans.items() if not p.active}
     entry["dials"] = {
         "wildness": d.wildness, "drift": d.drift, "drift_in_use": d.effective_drift(),
         "brightness_scale_percent": d.bri_scale, "duration_scale_percent": round(d.duration_scale * 100, 1),
@@ -102,11 +98,9 @@ def snapshot(d: "Director") -> dict:
         "config_dir": d.config_dir, "recent_hues": list(d.recent_hues),
         "luts_enabled": bool(d.config.lut_pairs), "flood_held_by_calibration": sorted(d.flood_held),
     }
-    entry["nodes_last_sent"] = {n: _plain(ns.last_sent) for n, ns in d.nodes.status.items() if ns.last_sent}
     entry["node_status"] = {n: {"online": ns.online, "pending_delivery": ns.pending, "failures": ns.failures,
                                 "last_error": ns.last_error} for n, ns in d.nodes.status.items()}
     entry["last_error"] = _plain(d.last_error)
-    entry["floods_last_sent"] = _plain({**d.last_floods, **d.flood_held})
     if d.dry_run:
         entry["dry_run"] = True
     return entry
