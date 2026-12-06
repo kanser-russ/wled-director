@@ -69,6 +69,7 @@ Phases:
 | `wled.py` | async httpx client: send all at once, `v: true` check, quick retries then backoff, latest state wins, `hold()` a node for calibration |
 | `mqtt.py` | paho thread -> asyncio queue; status publishing; HA discovery (`discover()` helper shared by all entities) |
 | `director.py` | asyncio main loop: timers, show type, wildness, scene start/animate/off |
+| `review.py` | Mark for Review button: appends a full scene snapshot (YAML doc) to config/review_log.yaml; `settings.review_log.file: off` disables |
 | `dryrun.py` | `dry-run` and `check` commands |
 
 Tests: `.venv/bin/pip install -e '.[test]' && .venv/bin/python -m pytest`

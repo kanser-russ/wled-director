@@ -271,6 +271,9 @@ class Director:
                     return
             self.log.info(f"drift {self.drift} (in use: {self.effective_drift()})")
             self.pub("status/drift", "" if self.drift is None else round(self.drift, 1))
+        elif topic == "mark_review":
+            from . import review
+            review.mark(self)
         elif topic == "pull_config":
             self.reload()
             self.publish_show_types()
@@ -289,6 +292,7 @@ class Director:
         if self.config.mqtt.get("discovery", True):
             self.announce_calibration()
             self.announce_studio()
+            self.announce_review()
         self.pub("status/wildness", "" if self.wildness is None else round(self.wildness, 1))
         self.pub("status/drift", "" if self.drift is None else round(self.drift, 1))
         self.pub("status/bri_scale", round(self.bri_scale, 1))
@@ -545,6 +549,13 @@ class Director:
         if p is not None and not self.dry_run:
             self._publish_floods({name: p})
             self.flood_resend = {**self.flood_held, name: p}
+
+    def announce_review(self) -> None:
+        from . import review
+        if (self.mqtt is None or not review.enabled(self)
+                or review.settings(self).get("discovery", True) in (False, "off")):
+            return
+        self.mqtt.announce_review()
 
     def announce_calibration(self) -> None:
         if (self.mqtt is None or not self.config.mqtt.get("discovery", True)

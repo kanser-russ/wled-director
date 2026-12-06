@@ -19,7 +19,7 @@ from . import __version__
 ORIGIN = {"name": "wled-director", "sw_version": __version__,
           "support_url": "https://github.com/kanser-russ/wled-director"}
 
-INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "drift", "bri_scale", "pull_config")
+INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "drift", "bri_scale", "pull_config", "mark_review")
 
 
 class DirectorMqtt:
@@ -182,6 +182,15 @@ class DirectorMqtt:
                                 ("pull_config", "Reload config", "mdi:reload")):
             self.discover("button", key, {"name": name, "icon": icon, "command_topic": f"{b}/{key}",
                                           "retain": False, "qos": 1})
+
+    def announce_review(self) -> None:
+        """Mark for Review button + a sensor with the time of the last mark."""
+        b = self.base
+        self.discover("button", "mark_review", {"name": "Mark for Review", "icon": "mdi:flag-plus",
+                                                "command_topic": f"{b}/mark_review", "retain": False, "qos": 1})
+        self.discover("sensor", "review_marked", {"name": "Last Review Mark", "icon": "mdi:flag-checkered",
+                                                  "state_topic": f"{b}/status/review_marked",
+                                                  "entity_category": "diagnostic"})
 
     def announce_calibration(self, groups: list[str], floods: list[str], nodes: list[str], colors: list[str]) -> None:
         """Home Assistant discovery for flood calibration mode (calibrate.py).

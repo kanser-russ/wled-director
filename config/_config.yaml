@@ -97,6 +97,10 @@ settings:
   ## Switch "Studio" holds the current scene (timers pause); pick looks per
   ## zone, or design on the reference WLED in its own web UI and Mirror it
   ## live onto zones; capture looks/colours/scenes into the side file below.
+  review_log:                              # the Mark for Review button: one press appends a snapshot of the scene (review.py)
+    discovery: true        # announce the button and Last Review Mark sensor in HA
+    file: review_log.yaml  # appended in this folder, git-ignored, never read back. off = no button, nothing written
+
   studio:
     discovery: true        # announce the Studio entities (needs mqtt.discovery)
     file: studio.yaml      # captures, in this folder, git-ignored; loads as studio.<name>

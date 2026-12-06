@@ -168,3 +168,4 @@ config/flood_lut.yaml.bak
 config/studio.yaml
 config/studio.yaml.tmp
 config/studio.yaml.bak
+config/review_log.yaml
