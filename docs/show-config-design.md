@@ -188,6 +188,26 @@ buttons Next scene, Animate now, Reload config (not retained). Plus the flood
 calibration entities. unique_ids are `wled_director_<key>` and never change.
 `settings.default_wildness` (blank = none) and `default_drift` (blank = follow wildness) apply until HA sends a value.
 
+## Full-range segment 0 (`all_segment`)
+
+Home Assistant's WLED integration treats segment 0 as the node's main light.
+A node can name a full-range segment, listed FIRST in `segments:` so it is id 0
+(the parts become 1 and up):
+
+```yaml
+secondary-trees:
+  all_segment: All
+  segments: { All: [0, 60], Tree1: [0, 30], Tree2: [30, 60] }
+```
+
+Every scene start the director rewrites all segments (ids, geometry, deletes
+leftovers), so nothing has to be changed on the node by hand. The full-range
+segment is sent `on: false` unless a zone targets `node.All`; then it is the
+only one on and the parts are sent `on: false`. No blend mode is set (overlap
+is never needed). Zones and looks otherwise don't change. Matrix nodes: a
+`[start, stop]` All is a 1D segment (2D effects fall back), so only worth it
+where that is fine. Not in a named layout that omits it = ignored there.
+
 ## Hardware (Russ's house)
 
 - Eaves: one string split across `porch` + `garage` nodes, each with dummy

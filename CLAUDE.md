@@ -204,6 +204,8 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - Websocket mirroring needs the `websockets` package: after pulling, run
   `.venv/bin/pip install -e .` once.
 
+- `all_segment: <name>` on a node (2026-12-11): full-range segment 0 for HA; off unless a zone targets `node.<name>`, then the parts go off. See docs/show-config-design.md. Not yet used in the shipped nodes.yaml.
+
 ## Open questions for Russ
 
 - Star segment length on the pixel tree (30 is a placeholder) and whether his

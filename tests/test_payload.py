@@ -96,3 +96,25 @@ def test_flood_takes_first_colour_slot():
     for st in ({"col": ["red", [0, 0, 255]]}, {"seg": [{"col": [[255, 0, 0], [0, 0, 255]]}, {"col": [[1, 2, 3]]}]}):
         ts = SimpleNamespace(state=st)
         assert pb.flood_payload(fl, ts)["color"] == {"r": 255, "g": 0, "b": 0}
+
+
+def test_all_segment_off_unless_targeted():
+    from .conftest import MINI, make_config
+    cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment"))
+    segs = PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "parts_scene"))["seg"]
+    by = {s["n"]: s for s in segs if "n" in s}
+    assert [s["id"] for s in segs[:3]] == [0, 1, 2] and segs[0]["n"] == "All"
+    assert by["All"]["on"] is False and by["All"]["stop"] == 20
+    assert by["T1"]["on"] is True and by["T2"]["on"] is True
+
+
+def test_all_segment_targeted_hides_parts():
+    from .conftest import MINI, make_config
+    cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment"))
+    by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "all_scene"))["seg"] if "n" in s}
+    assert by["All"]["on"] is True and by["T1"]["on"] is False and by["T2"]["on"] is False
+
+
+def test_nodes_without_all_segment_unchanged(cfg):
+    segs = PayloadBuilder(cfg).node_payload(cfg.nodes["duo"], scene(cfg))["seg"]
+    assert all(s.get("on", True) for s in segs)

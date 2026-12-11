@@ -226,10 +226,18 @@ class PayloadBuilder:
                 if k not in DROP_TOP:
                     payload[k] = v
 
+        # all_segment: the full-range segment (id 0, for HA). It is off unless a
+        # zone targets it by name; then it is the only one on (parts are off).
+        all_name = node.all_segment if node.all_segment in layout else None
+        all_claimed = all_name is not None and any(
+            ts.target.kind == "segment" and ts.target.segment == all_name for ts in claims)
         segs = []
         for i, (segname, geom) in enumerate(layout.items()):
             owner = next((ts for ts in claims if ts.target.kind == "segment" and ts.target.segment == segname), None)
             owner = owner or whole
+            hidden = all_name is not None and (segname == all_name) != all_claimed
+            if hidden:
+                owner = None
             seg_state = dict(default_seg)
             parts = None
             if owner is not None:
@@ -238,6 +246,8 @@ class PayloadBuilder:
                     parts = owner.state["parts"]
             seg = {"id": i, "n": segname, **geometry(geom)}
             seg.update({k: v for k, v in seg_state.items() if k not in ("n", "id", *GEOMETRY_KEYS)})
+            if hidden:
+                seg["on"] = False
             flat = not (node.kind == "matrix" and (geom is None or isinstance(geom, Mapping)))
             lut = self.config.node_lut(node.name, segname) if self.use_luts else None
             seg = self._finish_seg(seg, node, owner, flat=flat, lut=lut)
