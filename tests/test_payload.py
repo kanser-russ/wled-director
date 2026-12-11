@@ -118,3 +118,11 @@ def test_all_segment_targeted_hides_parts():
 def test_nodes_without_all_segment_unchanged(cfg):
     segs = PayloadBuilder(cfg).node_payload(cfg.nodes["duo"], scene(cfg))["seg"]
     assert all(s.get("on", True) for s in segs)
+
+
+def test_all_plus_parts_layers_parts_over_all_with_blend_mode():
+    from .conftest import MINI, make_config
+    cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment"))
+    by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "layer_scene"))["seg"] if "n" in s}
+    assert by["All"]["on"] is True and by["T1"]["on"] is True and by["T2"]["on"] is True
+    assert by["T1"]["bm"] == 2 and by["All"].get("bm") in (None, 0)

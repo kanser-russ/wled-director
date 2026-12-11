@@ -227,7 +227,7 @@ class PayloadBuilder:
                     payload[k] = v
 
         # all_segment: the full-range segment (id 0, for HA). It is off unless a
-        # zone targets it by name; then it is the only one on (parts are off).
+        # zone targets it by name; then parts are off unless a zone targets them too.
         all_name = node.all_segment if node.all_segment in layout else None
         all_claimed = all_name is not None and any(
             ts.target.kind == "segment" and ts.target.segment == all_name for ts in claims)
@@ -235,7 +235,11 @@ class PayloadBuilder:
         for i, (segname, geom) in enumerate(layout.items()):
             owner = next((ts for ts in claims if ts.target.kind == "segment" and ts.target.segment == segname), None)
             owner = owner or whole
-            hidden = all_name is not None and (segname == all_name) != all_claimed
+            own = owner is not None and owner.target.kind == "segment"
+            # All is off unless claimed; once it is, a part stays on only if a
+            # zone targets that part by name (drawn over All, blend mode `bm`).
+            hidden = all_name is not None and (
+                (segname == all_name and not all_claimed) or (segname != all_name and all_claimed and not own))
             if hidden:
                 owner = None
             seg_state = dict(default_seg)

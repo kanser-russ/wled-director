@@ -203,8 +203,11 @@ secondary-trees:
 Every scene start the director rewrites all segments (ids, geometry, deletes
 leftovers), so nothing has to be changed on the node by hand. The full-range
 segment is sent `on: false` unless a zone targets `node.All`; then it is the
-only one on and the parts are sent `on: false`. No blend mode is set (overlap
-is never needed). Zones and looks otherwise don't change. Matrix nodes: a
+one on and the parts are sent `on: false`, unless a zone also targets a part
+by name (`node.Tree1`): that part stays on, drawn over All (higher id = on top).
+Blending is the segment key `bm` in that zone's normal `wled: seg:` (WLED 0.16
+blend modes, e.g. 2 = Add); `bm: 0` (normal, no blend) is in the `_config.yaml`
+defaults so a mode never sticks to the next scene. Zones and looks otherwise don't change. Matrix nodes: a
 `[start, stop]` All is a 1D segment (2D effects fall back), so only worth it
 where that is fine. Not in a named layout that omits it = ignored there.
 

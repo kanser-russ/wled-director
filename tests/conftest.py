@@ -75,6 +75,10 @@ show_types:
       all_scene:
         zones:
           fullall: { look: plain }
+      layer_scene:
+        zones:
+          fullall: { look: plain }
+          fulltree: { look: plain, wled: { seg: [{ bm: 2 }] } }
       copy_scene:
         zones:
           eaves: { look: twinkle, wled: { transition: 50 } }

@@ -148,7 +148,7 @@ defaults:
   scheme: default       # roles a scene's scheme doesn't define come from here
   seg:
     - { fx: Solid, pal: 0, col: [black, black, black], sx: 128, ix: 128,
-        spc: 0, grp: 1, on: true, rev: false, mi: false, frz: false }
+        spc: 0, grp: 1, bm: 0, on: true, rev: false, mi: false, frz: false }
 
 nodes:   !include nodes.yaml
 zones:   !include zones.yaml
