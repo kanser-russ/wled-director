@@ -161,6 +161,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   xmas.angel looks are `zones: [angel]`.
 - 2D: a 2D-only effect (fxdata flags "2" without "1"; "12" like Ripple runs on both) on a 1D segment plays the
   fallback chain; dims tags are checked against matrix nodes' fxdata once.
+- Overlapping zones STACK (Russ, 2026-12-10): among scene-named zones the one written last under the scene's `zones:` wins the overlap (segment, whole node or flood), whichever of segment/whole-node it targets. Source priority still first (scene > companion > follow > type default > zones.yaml default; defaults keep zone order). Loser dropped, not merged. `payload.stack_order`. Checked all 165 scene builds in xmas/halloween/july4 etc.: no output changed.
 
 ## Choices made while building 2.0 (marked for Russ to confirm)
 

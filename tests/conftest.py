@@ -43,6 +43,8 @@ zones:
   star: { targets: [mat.Star], follows: tree2d, default: { look: plain } }
   angel: { targets: [angel], follows: trees, default: { look: angel_look } }
   up: { targets: [f1] }
+  up2: { targets: [f1] }
+  duo_all: { targets: [duo] }
 colors: { red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255], white: [255, 255, 255],
           warm: [255, 245, 190], black: [0, 0, 0] }
 lists: { rgb: [red, green, blue], rg: [red, green] }
@@ -70,6 +72,18 @@ show_types:
         zones:
           eaves: { look: twinkle }
           trees: { look: plain, wled: { seg: [{ col: [!pick secondary] }] } }
+      stack_seg_last:
+        zones:
+          duo_all: { look: plain, wled: { seg: [{ col: [red] }] } }
+          trees: { look: plain, wled: { seg: [{ col: [blue] }] } }
+      stack_node_last:
+        zones:
+          trees: { look: plain, wled: { seg: [{ col: [blue] }] } }
+          duo_all: { look: plain, wled: { seg: [{ col: [red] }] } }
+      stack_flood_last:
+        zones:
+          up: { col: blue }
+          up2: { col: red }
       parts_scene:
         zones:
           fulltree: { look: plain }

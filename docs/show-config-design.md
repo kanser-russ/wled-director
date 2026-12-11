@@ -67,6 +67,14 @@ path: `xmas.angel.wings_effect`, `halloween.orange`.
   its own rolls (colour picks stay scene-wide).
 - How a zone's look is chosen (first match wins): scene entry > lead zone's
   look `companions` > show type `defaults.zones` > zones.yaml `default` > off.
+- **Overlapping zones stack.** Where two zones cover the same segment, node
+  or flood, the one written *last* under the scene's `zones:` is on top and
+  paints over the earlier ones, whether it names the segment or the whole
+  node. Source still comes first: scene-named > companion > follow > show type
+  default > zones.yaml default. (Defaults keep zone order, first wins; they
+  shouldn't overlap.) The loser's settings for that segment are dropped, not
+  merged. Not a stack: `All` plus named parts (parts draw over All, blend `bm`),
+  and Studio mirror zones (most recently changed wins).
 - `follows: lead` = share the lead's colour picks (theme). A follower with no
   look of its own plays the lead's look.
 - Zone `copy: other` = mirror another zone's fully resolved state (re-copied

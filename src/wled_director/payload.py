@@ -103,6 +103,21 @@ def parts_to_i(parts: Mapping, node: Node, colors: Mapping, warn, lut=None) -> l
     return out
 
 
+SOURCE_RANK = {"scene": 0, "companion": 1, "follow": 2, "type": 3, "zone": 4}
+
+
+def stack_order(claims: list, scene: Scene) -> list:
+    """Claims on one node or flood, winner first. Scene-named zones beat
+    companions, follows, show-type defaults and zones.yaml defaults. Among
+    scene-named zones the one written LAST under the scene's `zones:` is on
+    top and paints over the earlier ones; other sources keep zone order."""
+    spec = getattr(scene, "spec", None) or {}   # Studio's View has none: zone order
+    pos = {z: i for i, z in enumerate(spec.get("zones") or {})}
+    return sorted(claims, key=lambda ts: (
+        SOURCE_RANK.get(ts.plan.source, 9),
+        -pos.get(ts.zone, 0) if ts.plan.source == "scene" else 0))
+
+
 class PayloadBuilder:
     def __init__(self, config: Config, catalogs: Mapping[str, Catalog] | None = None,
                  warn: RateLimitedWarnings | None = None):
@@ -193,10 +208,7 @@ class PayloadBuilder:
         if scene is None:
             return []
         claims = [ts for ts in scene.targets if ts.kind != "flood" and node.name in ts.target.nodes]
-        # Scene-named zones beat defaults; otherwise zone order.
-        rank = {"scene": 0, "companion": 1, "follow": 2, "type": 3, "zone": 4}
-        claims.sort(key=lambda ts: rank.get(ts.plan.source, 9))
-        return claims
+        return stack_order(claims, scene)
 
     def node_payload(self, node: Node, scene: Scene | None, scene_start: bool = True, tb: int | None = None) -> dict:
         claims = self._claims(node, scene)
@@ -237,8 +249,13 @@ class PayloadBuilder:
             all_claimed = node_all is not None
         segs = []
         for i, (segname, geom) in enumerate(layout.items()):
-            owner = next((ts for ts in claims if ts.target.kind == "segment" and ts.target.segment == segname), None)
-            owner = owner or (node_all if segname == all_name and node_all else whole)
+            # The stack: the first claim that covers this segment wins (a
+            # named segment, or a whole-node claim), so the zone written
+            # last in the scene is on top.
+            owner = next((ts for ts in claims if ts.target.kind in ("node", "span")
+                          or (ts.target.kind == "segment" and ts.target.segment == segname)), None)
+            if owner is not None and owner.target.kind != "segment" and segname == all_name and node_all:
+                owner = node_all
             own = owner is not None and owner.target.kind == "segment"
             # All is off unless claimed; once it is, a part stays on only if a
             # zone targets that part by name (drawn over All, blend mode `bm`).
@@ -299,8 +316,7 @@ class PayloadBuilder:
             claim = None
             if scene is not None:
                 claims = [ts for ts in scene.targets if ts.kind == "flood" and ts.target.flood == name]
-                rank = {"scene": 0, "companion": 1, "follow": 2, "type": 3, "zone": 4}
-                claims.sort(key=lambda ts: rank.get(ts.plan.source, 9))
+                claims = stack_order(claims, scene)
                 claim = claims[0] if claims else None
             out[name] = self.flood_payload(flood, claim)
         return out
