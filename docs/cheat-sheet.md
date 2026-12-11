@@ -61,7 +61,7 @@ aux:                                      # stair railing
   targets: [stair_railing]
   follows: eaves                          # share eaves color picks
   default: { copy: eaves }                # and mirror the eaves' look
-  wled: { bri: 60 }
+  bri: 166                                # SEGMENT brightness (60 of the railing node's master 92)
 uplights:
   targets: [rgb-1, rgb-2, rgb-3]
   default: { col: !pick primary, bri: 60, chance: 50 }
@@ -119,8 +119,15 @@ twinklefox_whites:
   busyness: 30~15            # 0 to 100, band follows sx
   motion: twinkle            # static twinkle flicker flow wave chase burst
   wild_keys: [sx, ix]        # keys Drift may move
-  seg: [{ fx: Twinklefox, pal: "* Colors Only", col: [cool_white, warm_white, black], sx: !rand 165~65 }]
+  fx: Twinklefox             # flat WLED keys: fx pal col sx ix c1-c3 o1-o3 bri mi rev bm si spc grp
+  pal: "* Colors Only"
+  col: [cool_white, warm_white, black]
+  sx: !rand 165~65
 ```
+
+- **Flat keys** work the same in a look, a zone entry, a zones.yaml zone, a scene `global:` and `animate:` (`eaves: { look: phase, col: !pick trio, sx: 166, transition: 75 }`). They apply to every segment the zone targets. `wled:` / `seg:` still load for per-segment cases; flat wins in one layer.
+- `bri` is **segment** brightness. **Master** brightness is node-level only (nodes.yaml `bri:`, 255 if missing, times Brightness Scale %). `animate` can't change `bri`. A flood's `bri` is its own brightness.
+- Multi-part looks (angel `layout:`) keep `seg:`, every entry needs `n:` (checked against the layout); no positional fallback.
 
 - WLED JSON structure; director keys sit beside `seg`: `busyness`, `motion`, `dims`, `own_palette`, `wild_keys`, `companions`, `on_strip`, `on_matrix`, `fallback`, `layout`, `parts`, `zones`.
 - `companions: {star: {warm_sparkle: 40, ...}}` = what suits other zones while this one plays.
@@ -145,7 +152,7 @@ white_eves_redgrn_trees_floods:
   animate: { every: 50, reroll: [primary] }
 ```
 
-Other scene keys: `global:` (applies to every zone, e.g. `{transition: 75}`), `wildness:` (manual rating, else the busiest zone's looks), `fixed: true` (plays exactly as written, no bands or animate, still weighted), `knobs:`, `rules:`, `description`. Zone entry keys: `look`, `copy`, `wled`, `col`/`bri` shortcuts, `vary`, `chance`, `knobs`, `on_strip`, `on_matrix`, `parts`. Show type keys: `name`, `group`, `defaults`, `knobs`, `studio`, `include:` (other show types' scenes as a % of their weight).
+Other scene keys: `global:` (applies to every zone, e.g. `{transition: 75}`), `wildness:` (manual rating, else the busiest zone's looks), `fixed: true` (plays exactly as written, no bands or animate, still weighted), `knobs:`, `rules:`, `description`. Zone entry keys: `look`, `copy`, flat keys (`col`, `sx`, `bri`, `transition`...), `wled` (full form), `vary`, `chance`, `knobs`, `on_strip`, `on_matrix`, `parts`. Show type keys: `name`, `group`, `defaults`, `knobs`, `studio`, `include:` (other show types' scenes as a % of their weight).
 
 **Wildness** (HA, 0 to 100) = how busy. Scenes and menu looks well above it are skipped, just above get half weight; 100 = no gating; lowering acts at once. **Drift** = how far `wild_keys` bands wander (0 = nominal, 100 = whole band); blank follows Wildness. Knobs (`freedom`, `cooldown`, `matrix_2d`, `animate`, `rules`) most specific wins: global > show type > scene > zone, and each has an off (`freedom: 0` = exact nominals).
 

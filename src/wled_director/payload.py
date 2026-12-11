@@ -22,7 +22,7 @@ from .scene import Scene, TargetState
 FALLBACK_KEYS = ("fx", "pal", "sx", "ix", "c1", "c2", "c3", "o1", "o2", "o3", "col")
 GEOMETRY_KEYS = ("start", "stop", "startY", "stopY")
 # Never sent to WLED (director-only or handled here).
-DROP_TOP = {"parts", "col", "seg", "chance"}
+DROP_TOP = {"parts", "col", "seg", "chance", "bri"}   # bri: master is nodes.yaml bri x Brightness Scale only
 DEFAULT_MAX_SEGMENTS = 10
 
 
@@ -224,10 +224,12 @@ class PayloadBuilder:
         default_seg = (defaults_state.get("seg") or [{}])[0]
 
         payload: dict = {}
-        if node.bri is not None:
-            payload["bri"] = node.bri
+        # master brightness: the node's own balance (nodes.yaml bri:, 255 if none) x the
+        # Brightness Scale %. Looks, zones, scenes and animate set segment bri, never this.
+        payload["bri"] = self._scale_bri(node.bri if node.bri is not None else 255)
         for k, v in node.extra.items():
-            payload[k] = v
+            if k != "bri":
+                payload[k] = v
         for k, v in defaults_state.items():
             if k not in DROP_TOP:
                 payload[k] = v
@@ -301,10 +303,6 @@ class PayloadBuilder:
             payload["on"] = True
             if tb is not None:
                 payload["tb"] = tb
-        if self.bri_scale < 1.0:
-            # global dial: scale the master bri last, after every layer (a node
-            # with no bri of its own is scaled from full)
-            payload["bri"] = self._scale_bri(int(payload.get("bri", 255)))
         return payload
 
     # ---- floods ------------------------------------------------------------
@@ -334,7 +332,10 @@ class PayloadBuilder:
         if isinstance(col, (list, tuple)) and col and not isinstance(col[0], (int, float)):
             col = col[0]  # a list of colour slots (a look pushed to a flood): take the first
         rgb = self._color(col) if col is not None else [255, 255, 255]
-        bri = st.get("bri", 255)
+        bri = st.get("bri")
+        if bri is None:   # a look pushed to a flood carries its bri on the segment
+            segs = st.get("seg") or []
+            bri = segs[0].get("bri", 255) if segs and isinstance(segs[0], Mapping) else 255
         bri = int(max(0, min(255, bri)))
         corr = flood.correct or {}
         rgb = list(rgb[:3])
@@ -407,8 +408,6 @@ def _pick_seg(segs: Any, name: str, index: int, default: dict) -> dict:
     for s in segs:
         if isinstance(s, Mapping) and s.get("n") == name:
             return dict(s)
-    if len(segs) == 1:
-        return dict(segs[0])
-    if index < len(segs):
-        return dict(segs[index])
-    return dict(default)
+    if len(segs) == 1 and not (isinstance(segs[0], Mapping) and segs[0].get("n")):
+        return dict(segs[0])   # one unnamed entry (flat keys) applies to every segment
+    return dict(default)       # several entries are matched by n: only, never by position

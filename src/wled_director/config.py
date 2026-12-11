@@ -13,7 +13,9 @@ from typing import Any
 
 from . import studio_file
 from .flood_lut import DEFAULT_REACH, DEFAULT_REPLACE_WITHIN, FloodLut, distance, load_lut_file
+from .flat import ROOT_KEYS, SEG_KEYS
 from .frozen import FrozenDict, freeze
+from .merge import merge
 from .names import apply_groups
 from .tags import ConfigError, load_file
 
@@ -117,6 +119,16 @@ class Zone:
     vary: str | None = None
 
 
+def _flat_looks(tree: Any) -> Any:
+    """Looks written with flat keys (fx, col, sx ...) become the seg form."""
+    from .flat import flatten_look
+
+    looks = tree.get("looks") if isinstance(tree, Mapping) else None
+    if not isinstance(looks, Mapping):
+        return tree
+    return {**tree, "looks": {k: flatten_look(v) for k, v in looks.items()}}
+
+
 class Config:
     def __init__(self, tree: Mapping, path: str = "config"):
         self.path = path
@@ -134,13 +146,13 @@ class Config:
         # groups in looks/menus/lists/colors flattened to dotted names, every
         # reference rewritten to its full name (names.py)
         try:
-            self.tree: FrozenDict = freeze(apply_groups(with_studio, LOOK_META))
+            self.tree: FrozenDict = freeze(_flat_looks(apply_groups(with_studio, LOOK_META)))
         except ConfigError as e:
             if with_studio is tree:
                 raise
             self.studio_error = f"{self.studio_path}: {e}"
             self.studio_counts = {}
-            self.tree = freeze(apply_groups(tree, LOOK_META))
+            self.tree = freeze(_flat_looks(apply_groups(tree, LOOK_META)))
         t = self.tree
         self.settings: Mapping = t.get("settings") or FrozenDict()
         self.mqtt: Mapping = t.get("mqtt") or FrozenDict()
@@ -183,10 +195,14 @@ class Config:
             targets = z.get("targets") or ()
             if isinstance(targets, str):
                 targets = (targets,)
+            # flat keys written on the zone itself (bri: 60) are its always-on override
+            own = {k: v for k, v in z.items() if k in SEG_KEYS or k in ROOT_KEYS}
+            wled = merge(z.get("wled"), own) if own else z.get("wled")
             self.zones[name] = Zone(
-                name, tuple(targets), z.get("follows"), z.get("default"), z.get("wled"), z.get("vary")
+                name, tuple(targets), z.get("follows"), z.get("default"), wled, z.get("vary")
             )
         self._check_look_zones()
+        self._check_look_segments()
 
     def _check_look_zones(self) -> None:
         """A look's optional `zones:` list must name real zones."""
@@ -199,6 +215,36 @@ class Config:
             bad = [z for z in zs if z not in self.zones]
             if bad:
                 raise ConfigError(f"look {name}: zones: {bad} aren't zones in zones.yaml")
+
+    def _check_look_segments(self) -> None:
+        """A look with more than one segment entry names them: every entry has
+        n: (or !copy ... into:), and the names must exist in the look's layout:
+        (nodes.yaml layouts) or, without one, in some node's segments."""
+        from .tags import Copy
+
+        for name, lk in self.looks.items():
+            segs = lk.get("seg") if isinstance(lk, Mapping) else None
+            if not isinstance(segs, (list, tuple)) or len(segs) < 2:
+                continue
+            layout = lk.get("layout")
+            allowed: set[str] = set()
+            for node in self.nodes.values():
+                if layout:
+                    allowed |= set(node.layouts.get(layout) or ())
+                else:
+                    allowed |= set(node.segments) | {s for lay in node.layouts.values() for s in lay}
+            if layout and not allowed and any(n.layouts for n in self.nodes.values()):
+                raise ConfigError(f"look {name}: layout: {layout!r} isn't a layout of any node in nodes.yaml")
+            if not allowed:
+                continue
+            for i, e in enumerate(segs):
+                n = e.into if isinstance(e, Copy) else (e.get("n") if isinstance(e, Mapping) else None)
+                if not n:
+                    raise ConfigError(f"look {name}: seg entry {i + 1} needs n: (a look with several "
+                                      "segment entries names each one; position no longer decides)")
+                if n not in allowed:
+                    where = f"layout {layout!r}" if layout else "any node's segments"
+                    raise ConfigError(f"look {name}: seg entry n: {n!r} isn't in {where} ({sorted(allowed)})")
 
     def _build_scene_lists(self) -> None:
         """Each show type's playable scenes: its own, plus `include:` scenes of

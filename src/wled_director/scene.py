@@ -22,6 +22,7 @@ from typing import Any, Callable
 
 from .colors import to_hex, to_rgb
 from .config import ENTRY_META, LOOK_META, Config, Target
+from .flat import flatten, strip_bri, unknown_keys
 from .frozen import FrozenDict
 from .merge import merge, merge_all
 from .picker import Cooldown, weighted_choice, weights_of
@@ -164,6 +165,7 @@ class Scene:
         )
         self.plans: dict[str, ZonePlan] = {}
         self.order: list[str] = []
+        self._unknown_seen: set = set()
         self.targets: list[TargetState] = []
         self.zone_states: dict[str, dict] = {}
         self.duration = float(self._resolve_number(self.spec.get("duration"), "duration",
@@ -421,18 +423,28 @@ class Scene:
         per_kind = "on_matrix" if kind == "matrix" else ("on_strip" if kind == "strip" else None)
         zone_cfg = self.config.zones[plan.zone]
         parts = merge(look.get("parts"), entry.get("parts")) if (look.get("parts") or entry.get("parts")) else None
+        fl = lambda layer: flatten(layer, kind)  # noqa: E731 - flat keys -> seg (floods keep them flat)
+        self._warn_unknown_keys(plan, implicit, entry.get("wled"), zone_cfg.wled, self.spec.get("global"))
         return [
             ("defaults", None if kind == "flood" else self.config.default_state),
             ("look", body),
             (f"look {per_kind}" if per_kind else "look on_strip/on_matrix", look.get(per_kind) if per_kind else None),
             (f"zone entry {per_kind}" if per_kind else "zone entry on_strip/on_matrix",
-             entry.get(per_kind) if per_kind else None),
-            ("scene global", self.spec.get("global")),
-            ("zone wled (zones.yaml)", zone_cfg.wled),
-            ("zone entry keys", implicit),
-            ("zone entry wled", entry.get("wled")),
+             fl(entry.get(per_kind)) if per_kind else None),
+            ("scene global", fl(self.spec.get("global"))),
+            ("zone wled (zones.yaml)", fl(zone_cfg.wled)),
+            ("zone entry keys", fl(implicit)),
+            ("zone entry wled", fl(entry.get("wled"))),
             ("parts", FrozenDict({"parts": parts}) if parts else None),
         ]
+
+    def _warn_unknown_keys(self, plan: ZonePlan, *layers: Any) -> None:
+        for layer in layers:
+            for k in unknown_keys(layer):
+                tag = (plan.zone, k)
+                if tag not in self._unknown_seen:
+                    self._unknown_seen.add(tag)
+                    self.warn(f"zone {plan.zone}: unknown key {k!r} (not a flat WLED key like fx, col, sx, bri; ignored)")
 
     def _layers(self, plan: ZonePlan, kind: str) -> tuple[tuple, tuple]:
         labeled = self._labeled_layers(plan, kind)
@@ -514,6 +526,10 @@ class Scene:
             anim_spec = self.spec.get("animate")
             if isinstance(anim_spec, Mapping):
                 animate = merge((anim_spec.get("global") or None), (anim_spec.get("zones") or {}).get(zone)) or None
+                if animate:
+                    animate, had_bri = strip_bri(flatten(animate, kind))
+                    if had_bri:
+                        self.warn(f"zone {zone}: animate can't change bri (brightness isn't animated); removed")
             ts = TargetState(zone, t, kind, plan, pre, post, animate if animate else None)
             self._resolve_target(ts, first=first)
             self.targets.append(ts)

@@ -199,7 +199,7 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
     await d.step()
     saved = d.config.scenes("studio")["red_twinkle"]
     assert saved["zones"]["trees"]["look"] == "twinkle"
-    assert saved["zones"]["eaves"]["wled"]["seg"][0]["fx"] == "Twinklefox"
+    assert saved["zones"]["eaves"]["fx"] == "Twinklefox"
     Scene(d.config, "studio", "red_twinkle")  # builds
 
     # Clear all: every zone back to the held scene

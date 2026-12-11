@@ -79,8 +79,16 @@ checks the real `config/`). Run `wled-director check` after any config change.
 
 ## Decisions already made (don't re-ask)
 
-- Layer order: defaults > copy > look > on_strip/on_matrix > scene global > zones.yaml wled > zone entry wled > animate.
+- Layer order: defaults > copy > look > on_strip/on_matrix > scene global > zones.yaml zone keys/wled > zone entry flat keys/wled > animate.
 - `!rand` main form is nominal~band; `[min, max]` still accepted.
+- Flat keys (Russ 2026-12-11): looks, zone entries, zones.yaml zones, scene `global:` and `animate:` take
+  flat WLED short keys (`fx pal col sx ix c1-c3 o1-o3 bri mi rev bm si spc grp`, plus root keys like `transition`)
+  instead of `wled: { seg: [{...}] }` (`flat.py` rewrites them to the one-entry seg form at load; `wled:`/`seg:` still
+  load, flat wins in one layer). `bri` = SEGMENT brightness; master is node-level only (nodes.yaml `bri:`, 255 if
+  missing, x Brightness Scale %) and no look/zone/scene/animate can set it. `animate` can't touch `bri` (stripped
+  with a warning). Floods keep flat `col`/`bri` (their own brightness). Multi-part looks keep `seg:` with required
+  `n:` validated by `check` (no positional fallback). Studio captures/saved scenes are written flat.
+  `scripts/flatten_config.py` was the one-time config converter. Details: docs/show-config-design.md.
 - Wildness and Drift are two live dials (Russ 2026-12-03), HA decides both, the
   director has no clock logic. Wildness = busyness only: gates scene picks
   (scene `wildness:` rating, else busiest zone's average look busyness) and menu
@@ -99,7 +107,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   It waits `settings.wildness_settle` s (3) after the last change so slider drags don't act on
   every value passed, and only acts if the settled value is lower than the one last checked.
 - Brightness Scale (Russ 2026-12-04): HA number 0-100 %, multiplicative, applied last
-  in `PayloadBuilder` to each node's master `bri` (a node with none is scaled from 255)
+  in `PayloadBuilder` to each node's master `bri` (nodes.yaml `bri:`, 255 if none: the director owns master, HA is feedback only)
   and each flood's brightness; looks and WLED sliders untouched; moving it (after
   `settings.bri_settle`, 0.5 s) sends every node just `{"bri": N}` at once (effects keep running,
   nodes stay in sync; retries still use the full payload) and floods their full payload; 100 = untouched. Studio's reference node is not scaled unless the Studio switch

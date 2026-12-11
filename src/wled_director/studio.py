@@ -605,10 +605,9 @@ class Studio:
             elif k == "col":
                 v = [list(c) for c in v][:3] if isinstance(v, list) else v
             out[k] = v
-        look: dict[str, Any] = {"seg": [out]}
         if self.cfg.get("mirror_bri", False) and "bri" in state:
-            look["bri"] = state["bri"]
-        return look
+            out["bri"] = state["bri"]   # a look's bri is segment brightness now (master is the node's)
+        return {"seg": [out]}
 
     def _ref_color(self) -> list[int] | None:
         seg = self._ref_seg(self.ref_state)
@@ -826,7 +825,7 @@ class Studio:
             def build(name: str) -> dict:
                 p = pb.node_payload(self.d.config.nodes[name], view, scene_start=False)
                 p["on"] = True
-                if "bri" not in p and isinstance(sbri, int) and not isinstance(sbri, bool):
+                if self.d.config.nodes[name].bri is None and isinstance(sbri, int) and not isinstance(sbri, bool):
                     p["bri"] = max(1, min(255, sbri))
                 if tr not in (None, False, "off"):
                     p["transition"] = int(tr)
@@ -996,7 +995,7 @@ class Studio:
         fx = seg.get("fx")
         if fx is not None and self._ref_catalog().is_2d_only(fx):
             body["dims"] = ["2d"]
-        body.update(look)
+        body.update(seg)   # written flat: fx, pal, col, sx ... straight on the look
         self._save("look", key, body,
                    self._stamp(f"captured from {self.reference}") + "; add busyness/motion before moving it")
 
@@ -1045,7 +1044,10 @@ class Studio:
             entry["look"] = plan.look_name
             look = self.d.config.looks[plan.look_name]
             wled = _resolved_tags(look, st)
-            if wled:
+            segs = wled.get("seg")
+            if isinstance(segs, list) and len(segs) == 1 and len(wled) == 1:
+                entry.update(segs[0])   # a one-segment look: flat keys right on the zone
+            elif wled:
                 entry["wled"] = wled
             return entry
         # mirrored / inline: the WLED state itself
@@ -1055,7 +1057,7 @@ class Studio:
         out = {k: seg[k] for k in keys if k in seg}
         if "col" in out:
             out["col"] = [self._color_value(c) for c in out["col"]]
-        entry["wled"] = {"seg": [out]}
+        entry.update(out)   # flat keys: fx, pal, col, sx ...
         return entry
 
     async def save_scene(self) -> None:

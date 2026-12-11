@@ -85,7 +85,7 @@ path: `xmas.angel.wings_effect`, `halloween.orange`.
 
 ## Layer order per target (later wins, key by key)
 
-defaults > copy > look > on_strip/on_matrix > scene `global` > zone `wled` > animate
+defaults > copy > look > on_strip/on_matrix > scene `global` > zone (zones.yaml keys, then the scene entry's flat keys and `wled`) > animate
 
 One recursive `merge(base, over)`: maps merge per key; plain values replace;
 `seg` merges by name (`n`) when both sides name segments, else by position,
@@ -94,9 +94,42 @@ and a one-entry `seg` applies to every segment; `col` merges slot by slot;
 objects and resolved **after** the merge. Loaded config is frozen/read-only;
 merge and resolve return new structures (no deepcopy anywhere).
 
-YAML keeps WLED JSON state structure (`seg`, `fx`, `pal`, `col`, `sx`, `ix`,
-`c1`-`c3`, `bri`, `transition`, ...) so WLED users can read it. Director-only
-keys sit beside `seg`, never inside it. Geometry lives in nodes.yaml only.
+### Flat keys (2026-12-11, Russ)
+
+A look, a zone entry, a zone in zones.yaml, a scene `global:` and an `animate:`
+step all take the same flat WLED short keys, no `wled:` or `seg:` wrapper:
+
+- effect: `fx`, `pal`, `col` (one color or a list of up to 3)
+- sliders and boxes: `ix`, `sx`, `c1`-`c3`, `o1`-`o3`
+- segment options: `bri`, `mi`, `rev`, `bm`, `si`, `spc`, `grp`
+- node-root keys that stay at the root: `transition`, `on`, ...
+- director keys sit beside them: `look`, `copy`, `chance`, `fallback`, `on_strip`,
+  `on_matrix`, `zones`, `description`, ...
+
+Flat keys apply to every segment the zone targets. They are rewritten at load
+into the one-entry `seg: [{...}]` the resolver already merges (`flat.py`), so
+layer order, wildness, picks, fallbacks, LUTs and the 2D checks are unchanged.
+`wled:` and `seg:` still load (the escape hatch for per-segment cases); in one
+layer flat keys win. A lone color is slot 0 (`col: red`); `col: !pick x` must
+resolve to one color. Unknown keys on a zone entry warn once per scene.
+
+- `bri` is SEGMENT brightness (WLED `seg.bri`). Master brightness is node-level
+  only: nodes.yaml `bri:` (255 if missing) times the Brightness Scale %. No look,
+  zone, scene or animate can set it. HA only reports it. Flood zones have no
+  segments, so a flood's `bri` is its own brightness, as before.
+- `animate` can't change `bri` (master or segment): WLED advises against it. It
+  is removed with a warning. Brightness Scale % is the one live control.
+- A multi-part look (the angel's `layout:` looks) keeps `seg:` with one entry per
+  part and every entry must have `n:` (or `!copy {..., into: Name}`). `check`
+  validates names against the look's `layout:` (or any node's segments). A
+  segment with no entry is left at defaults: there is no positional fallback.
+  A flat override on a multi-part look reaches every entry; aim at one part with
+  `seg: [{ n: Wings, col: ... }]`.
+- Studio captures and saved scenes are written flat. Old captures still load.
+- `scripts/flatten_config.py [--write]` converted the 2.0 config once (`bri` on a
+  strip zone was master; it rescales by the node's master so it looks the same).
+
+Geometry lives in nodes.yaml only.
 
 ## Tags (resolved top-down with a Context: path, key, zone, target, look)
 
@@ -190,7 +223,7 @@ with time zone, replacing the old HH:MM:SS duration timers), `status/wildness`, 
 Home Assistant discovery (`mqtt.discovery`, on by default): one "WLED
 Director" device. Sensors: Show type, Scene (attributes from `status/show`),
 Scene ends, Next animate, Director online. Controls on the same input topics
-an HA automation would use: Show type select, Wildness and Drift sliders 0-100, Brightness Scale % (multiplies the final bri of every node and flood after all layering; 100 = untouched; Studio reference node not scaled), Duration
+an HA automation would use: Show type select, Wildness and Drift sliders 0-100, Brightness Scale % (multiplies every node's master bri, nodes.yaml `bri:` or 255, and every flood after all layering; 100 = untouched; Studio reference node not scaled), Duration
 scale % (both retained so the director gets them back at startup), and
 buttons Next scene, Animate now, Reload config (not retained). Plus the flood
 calibration entities. unique_ids are `wled_director_<key>` and never change.
@@ -213,7 +246,7 @@ leftovers), so nothing has to be changed on the node by hand. The full-range
 segment is sent `on: false` unless a zone targets `node.All`; then it is the
 one on and the parts are sent `on: false`, unless a zone also targets a part
 by name (`node.Tree1`): that part stays on, drawn over All (higher id = on top).
-Blending is the segment key `bm` in that zone's normal `wled: seg:` (WLED 0.16
+Blending is the segment key `bm`, written flat on that zone (WLED 0.16
 blend modes, e.g. 2 = Add); `bm: 0` (normal, no blend) is in the `_config.yaml`
 defaults so a mode never sticks to the next scene.
 `node_uses_all: true` (needs `all_segment`; default off): a zone on the bare
