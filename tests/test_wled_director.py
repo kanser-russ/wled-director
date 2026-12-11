@@ -397,10 +397,12 @@ async def test_hold_scene_that_fails_to_build_says_so(router, tmp_path):
     (tmp_path / "_config.yaml").write_text(MINI.replace(
         "      anim:\n", "      broken:\n        scheme: nothere\n        zones:\n          eaves: { look: plain }\n      anim:\n", 1))
     d = Director(str(tmp_path))
+    errors = []
+    d.pub = lambda topic, data: errors.append(data) if topic == "status/last_error" else None
     d.set_hold("broken")
     await d.step()
     assert d.scene.key != "broken"                       # a random scene filled in...
     d.publish_errors()                                   # ...and Last Error says why
-    assert "Hold Scene broken" in d.last_error["message"] and "nothere" in d.last_error["message"]
+    assert any("Hold Scene broken" in m and "nothere" in m for m in errors)
     assert d.hold_scene == "broken"                      # still held: fix the config and Reload Config
     await d.nodes.close()
