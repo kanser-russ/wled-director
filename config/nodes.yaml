@@ -19,31 +19,44 @@ wled:
     kind: string
     bri: 255
     # 201 includes the dummy pixels that stand in for the garage half
-    segments: { Main: [0, 201] }
+    all_segment: All
+    node_uses_all: true
+    segments:
+      All:   [0, 202]    # dummy 0-69 keeps the effect's spacing
+      BayWindow:  [69, 116]
+      Porch: [116, 202]
 
   garage:
     host: http://wled-garage.knet
     kind: string
     bri: 255
-    segments: { Main: [0, 201] }
+    all_segment: All
+    node_uses_all: true
+    segments: { All: [0, 201], Garage: [0, 69] }
 
   stair_railing:
     host: http://wled-aux2-5v.knet
     kind: string
     bri: 92
-    segments: { Main: [0, 100] }
+    all_segment: All
+    node_uses_all: true
+    segments: { All: [0,100], Stairs: [0, 75], Railing: [75, 100] }
 
   tree-in:
     host: http://wled-tree-in.knet
     kind: string
-    segments: { Main: [0, 325] }
+    all_segment: All
+    node_uses_all: true
+    segments: { All: [0, 325], Bottom: [0, 150], Middle: [150, 250], Top: [250, 325] }
 
   tree-out:
     host: http://wled-tree-out.knet
     lut: pixels_12v       # 12V pixels: colour table calibrated against the 5V nodes
     kind: string
-    bri: 200
-    segments: { Main: [0, 125] }
+    bri: 225
+    all_segment: All
+    node_uses_all: true
+    segments: { All: [0, 125], Trunk: [0, 50], Branches: [50, 125] }
 
   fiber-tree:
     host: http://wled-fiber-tree.knet
@@ -54,8 +67,10 @@ wled:
     host: http://wled-secondary-trees.knet
     lut: pixels_12v
     kind: string
+    all_segment: All
+
     # two segments = two targets: trees-small.Tree1 and trees-small.Tree2
-    segments: { Tree1: [0, 61], Tree2: [62, 124] }
+    segments: { All: [0, 124], Tree1: [0, 61], Tree2: [62, 124] }
 
   puck:
     host: http://wled-puck.knet
@@ -74,7 +89,11 @@ wled:
     # 2D settings; the director only needs the size, and checks it against
     # /json/info at startup.
     matrix: { width: 16, height: 25 }
+
+    all_segment: All
     segments:
+      # All will not work node wide when there are matrix segments so fudge it here for now.  Director maps the base node across all segments also.
+      All: { x: [0, 16], y: [0, 25] }
       # Matrix segments are rectangles: x -> start/stop, y -> startY/stopY.
       Tree: { x: [0, 16], y: [0, 25] }
       # The star topper: 20 pixels on the node's second LED output, its own
