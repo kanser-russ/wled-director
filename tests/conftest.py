@@ -28,7 +28,7 @@ nodes:
     angel: { host: http://angel.local, segments: { Main: [0, 16] },
              layouts: { wings: { Skirt: [0, 10], Wings: [10, 14], Top: [14, 16] } },
              parts: { skirt: [0-8, 15], head: [9] } }
-    full:  { host: http://full.local, disabled: true, all_segment: All, segments: { All: [0, 20], T1: [0, 10], T2: [10, 20] } }
+    full:  { host: http://full.local, disabled: true, all_segment: All, node_uses_all: true, segments: { All: [0, 20], T1: [0, 10], T2: [10, 20] } }
     spare: { host: http://spare.local, disabled: true }
   spans: { run: [a, b] }
   floods:
@@ -38,6 +38,7 @@ zones:
   trees: { targets: [duo.T1, duo.T2, spare] }
   tree2d: { targets: [mat.Tree], follows: trees }
   fulltree: { targets: [full.T1, full.T2] }
+  fullnode: { targets: [full] }
   fullall: { targets: [full.All] }
   star: { targets: [mat.Star], follows: tree2d, default: { look: plain } }
   angel: { targets: [angel], follows: trees, default: { look: angel_look } }
@@ -72,6 +73,9 @@ show_types:
       parts_scene:
         zones:
           fulltree: { look: plain }
+      node_scene:
+        zones:
+          fullnode: { look: plain }
       all_scene:
         zones:
           fullall: { look: plain }

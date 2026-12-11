@@ -126,3 +126,13 @@ def test_all_plus_parts_layers_parts_over_all_with_blend_mode():
     by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "layer_scene"))["seg"] if "n" in s}
     assert by["All"]["on"] is True and by["T1"]["on"] is True and by["T2"]["on"] is True
     assert by["T1"]["bm"] == 2 and by["All"].get("bm") in (None, 0)
+
+
+def test_node_uses_all_bare_node_drives_all_segment():
+    from .conftest import MINI, make_config
+    cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment"))
+    by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "node_scene"))["seg"] if "n" in s}
+    assert by["All"]["on"] is True and by["T1"]["on"] is False and by["T2"]["on"] is False
+    cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment").replace("node_uses_all: true, ", ""))
+    by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "node_scene"))["seg"] if "n" in s}
+    assert by["All"]["on"] is False and by["T1"]["on"] is True

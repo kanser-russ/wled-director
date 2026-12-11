@@ -50,6 +50,7 @@ class Node:
     lut: str | None = None  # LUT group for the whole node (colours sent to it are corrected); None = none
     luts: Mapping = field(default_factory=FrozenDict)  # segment name -> LUT group (or off), beats lut:
     all_segment: str | None = None  # name of the full-range segment (id 0), off unless a zone targets it
+    node_uses_all: bool = False  # a zone on the bare node name drives all_segment (parts off) instead of every part
     extra: Mapping = field(default_factory=FrozenDict)  # other top-level WLED keys (ledmap, ...)
 
     def lut_of(self, segment: str | None) -> str | None:
@@ -330,11 +331,13 @@ class Config:
         kind = str(n.get("kind", "string"))
         if kind not in NODE_KINDS:
             raise ConfigError(f"nodes.wled.{name}: kind must be one of {NODE_KINDS}, not {kind!r}")
-        known = {"host", "kind", "bri", "disabled", "segments", "layouts", "parts", "matrix", "fallback", "lut", "luts", "all_segment"}
+        known = {"host", "kind", "bri", "disabled", "segments", "layouts", "parts", "matrix", "fallback", "lut", "luts", "all_segment", "node_uses_all"}
         luts = n.get("luts") or FrozenDict()
         if not isinstance(luts, Mapping):
             raise ConfigError(f"nodes.wled.{name}.luts: needs a map of segment name -> LUT group")
         all_seg = n.get("all_segment")
+        if n.get("node_uses_all") and all_seg is None:
+            raise ConfigError(f"nodes.wled.{name}.node_uses_all: needs all_segment")
         if all_seg is not None and all_seg not in (n.get("segments") or {}):
             raise ConfigError(f"nodes.wled.{name}.all_segment: {all_seg!r} must be one of its segments")
         return Node(
@@ -351,6 +354,7 @@ class Config:
             lut=_lut_name(n.get("lut")),  # no key = no LUT
             luts=luts,
             all_segment=str(all_seg) if all_seg is not None else None,
+            node_uses_all=bool(n.get("node_uses_all", False)),
             extra=FrozenDict({k: v for k, v in n.items() if k not in known}),
         )
 

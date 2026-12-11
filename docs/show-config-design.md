@@ -207,7 +207,10 @@ one on and the parts are sent `on: false`, unless a zone also targets a part
 by name (`node.Tree1`): that part stays on, drawn over All (higher id = on top).
 Blending is the segment key `bm` in that zone's normal `wled: seg:` (WLED 0.16
 blend modes, e.g. 2 = Add); `bm: 0` (normal, no blend) is in the `_config.yaml`
-defaults so a mode never sticks to the next scene. Zones and looks otherwise don't change. Matrix nodes: a
+defaults so a mode never sticks to the next scene.
+`node_uses_all: true` (needs `all_segment`; default off): a zone on the bare
+node name then drives `All` (parts off) instead of copying the look onto every
+part, for nodes split into sub-strings that are mostly used whole. Zones and looks otherwise don't change. Matrix nodes: a
 `[start, stop]` All is a 1D segment (2D effects fall back), so only worth it
 where that is fine. Not in a named layout that omits it = ignored there.
 

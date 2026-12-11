@@ -231,10 +231,14 @@ class PayloadBuilder:
         all_name = node.all_segment if node.all_segment in layout else None
         all_claimed = all_name is not None and any(
             ts.target.kind == "segment" and ts.target.segment == all_name for ts in claims)
+        node_all = None   # node_uses_all: the bare-node claim drives All, not the parts
+        if all_name is not None and node.node_uses_all and not all_claimed:
+            node_all = next((ts for ts in claims if ts.target.kind == "node"), None)
+            all_claimed = node_all is not None
         segs = []
         for i, (segname, geom) in enumerate(layout.items()):
             owner = next((ts for ts in claims if ts.target.kind == "segment" and ts.target.segment == segname), None)
-            owner = owner or whole
+            owner = owner or (node_all if segname == all_name and node_all else whole)
             own = owner is not None and owner.target.kind == "segment"
             # All is off unless claimed; once it is, a part stays on only if a
             # zone targets that part by name (drawn over All, blend mode `bm`).
