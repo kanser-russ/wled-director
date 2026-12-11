@@ -132,7 +132,8 @@ TODO (Priority - Task):
 
 The **Hold Scene** select in Home Assistant (`select.wled_director_hold_scene`)
 lists `--Auto--` first, then every scene of the current show type (included
-scenes too, with their dotted keys). Pick a scene and it starts now and replays,
+scenes too, with their dotted keys), then your saved Studio scenes as
+`studio.<key>` at the bottom (a manual pick only; Auto's pool is unchanged). Pick a scene and it starts now and replays,
 rerolled each time it ends, until you set the select back to `--Auto--`
 (which lets the playing scene finish, then picks normally). A held scene plays
 as asked: wildness gating doesn't swap it. Changing the show type, a scene

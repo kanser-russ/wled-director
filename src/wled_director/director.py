@@ -176,7 +176,19 @@ class Director:
     def hold_options(self) -> list[str]:
         if self.show_type not in self.config.show_types:
             return [self.HOLD_AUTO]
-        return [self.HOLD_AUTO, *self.config.scenes(self.show_type)]
+        own = list(self.config.scenes(self.show_type))
+        saved = [f"studio.{k}" for k in self.config.scenes("studio")] if "studio" in self.config.show_types else []
+        # Studio's saved scenes are always a manual pick, at the bottom (not in Auto's pool)
+        return [self.HOLD_AUTO, *own, *[k for k in saved if k not in own]]
+
+    def hold_target(self, key: str) -> tuple[str, str] | None:
+        """(show type, scene key) a Hold Scene option plays."""
+        if key in self.config.scenes(self.show_type):
+            return self.show_type, key
+        if key.startswith("studio.") and "studio" in self.config.show_types \
+                and key[7:] in self.config.scenes("studio"):
+            return "studio", key[7:]
+        return None
 
     def set_hold(self, value: str) -> None:
         """Hold Scene select. A scene key replays that scene (rerolled each time)
@@ -408,26 +420,28 @@ class Director:
     def build_scene(self) -> Scene | None:
         for attempt in range(5):
             key = self.force_scene if (self.force_scene and attempt == 0) else None
+            st = self.show_type
             if not key and self.hold_scene and attempt == 0:
                 key = self.hold_scene
+                st, key = self.hold_target(key) or (st, key)
             forced = bool(key)
-            if key and key not in self.config.scenes(self.show_type):
+            if key and key not in self.config.scenes(st):
                 self.log.error(f"pick_show: no scene {key!r} in {self.show_type}")
-                if key == self.hold_scene:
+                if self.hold_scene and key in (self.hold_scene, self.hold_scene[7:]):
                     self.hold_scene = None
                     self.announce_hold()
-                key = None
+                key, st = None, self.show_type
             key = key or pick_scene(self.config, self.show_type, self.rng, self.scene_cooldown,
                                      wildness=self.wildness)
             if key is None:
                 self.log.error(f"show type {self.show_type} has no scenes with weight > 0")
                 return None
             try:
-                scene = Scene(self.config, self.show_type, key, rng=self.rng, wildness=self.wildness,
+                scene = Scene(self.config, st, key, rng=self.rng, wildness=self.wildness,
                               drift=self.effective_drift(), avoid_hues=tuple(self.recent_hues), look_cooldown=self.look_cooldown,
                               warn=lambda m: self.warn(m, m))
             except ConfigError as e:
-                self.log.error(f"{self.show_type}.{key}: {e}")
+                self.log.error(f"{st}.{key}: {e}")
                 continue
             self.force_scene = None
             self.scene_forced = forced

@@ -365,3 +365,26 @@ def test_scene_named_auto_rejected(tmp_path):
     (tmp_path / "_config.yaml").write_text(MINI.replace("      basic:\n", "      --Auto--:\n", 1))
     with pytest.raises(ConfigError, match="--Auto--"):
         Director(str(tmp_path))
+
+
+async def test_hold_scene_lists_studio_scenes(router, tmp_path):
+    for h in HOSTS.values():
+        mock_node(router, h)
+    from wled_director import studio_file
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI)
+    studio_file.save(str(tmp_path / "studio.yaml"), "scene", "pair",
+                     {"name": "Pair", "fixed": True, "zones": {"eaves": {"look": "plain"}}})
+    d = Director(str(tmp_path))
+    assert d.hold_options()[-1] == "studio.pair"          # saved Studio scenes sit at the bottom
+    d.set_hold("studio.pair")
+    await d.step()
+    assert d.scene.show_type_key == "studio" and d.scene.key == "pair"
+    d.scene_ends = datetime.now()
+    await d.step()                                         # replays
+    assert d.scene.key == "pair"
+    d.set_hold("--Auto--")
+    d.scene_ends = datetime.now()
+    await d.step()
+    assert d.scene.show_type_key == "xmas"
+    await d.nodes.close()
