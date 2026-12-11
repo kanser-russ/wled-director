@@ -81,6 +81,9 @@ async def test_director_scene_cycle_and_mqtt_status(router, tmp_path, monkeypatc
         def announce_review(self, *a):
             pass
 
+        def announce_hold(self, *a):
+            pass
+
         def announce_studio(self, *a):
             pass
 
@@ -181,6 +184,9 @@ async def test_show_types_reannounced(tmp_path):
 
     class FakeMqtt:
         def announce_review(self, *a):
+            pass
+
+        def announce_hold(self, *a):
             pass
 
         def announce_studio(self, *a):
@@ -298,3 +304,64 @@ async def test_reload_on_scene_setting(tmp_path):
         except Exception:
             pass
         assert len(calls) == expect
+
+
+async def test_hold_scene(router, tmp_path):
+    for h in HOSTS.values():
+        mock_node(router, h)
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI)
+    d = Director(str(tmp_path))
+    published, announced = {}, []
+
+    class FakeMqtt:
+        def announce_review(self, *a):
+            pass
+
+        def announce_studio(self, *a):
+            pass
+
+        def announce_calibration(self, *a):
+            pass
+
+        def announce_hold(self, options):
+            announced.append(list(options))
+
+        def publish(self, topic, data, retain=True, absolute=False):
+            published[topic] = data
+
+        def announce(self, show_types):
+            pass
+
+    d.mqtt = FakeMqtt()
+    d.publish_all()
+    assert announced[-1][0] == "--Auto--" and "anim" in announced[-1]
+    assert published["status/hold_scene"] == "--Auto--"
+    d.handle("hold_scene", "anim")
+    assert published["status/hold_scene"] == "anim"
+    for _ in range(3):                       # replays every time it ends
+        await d.step()
+        assert d.scene.key == "anim"
+        d.scene_ends = datetime.now()
+    d.handle("hold_scene", "nope")           # unknown: ignored, hold stays
+    assert d.hold_scene == "anim"
+    d.handle("hold_scene", "--Auto--")
+    assert d.hold_scene is None and published["status/hold_scene"] == "--Auto--"
+    d.handle("hold_scene", "anim")
+    d.handle("show_type", DISABLED)         # held scene belongs to the old show type
+    assert d.hold_scene is None and announced[-1][0] == "--Auto--"
+    d.handle("show_type", "xmas")
+    d.handle("hold_scene", "anim")
+    d.hold_scene = "gone"                    # scene vanished after a reload
+    d.announce_hold()
+    assert d.hold_scene is None
+    await d.nodes.close()
+
+
+def test_scene_named_auto_rejected(tmp_path):
+    import pytest
+    from wled_director.config import ConfigError
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI.replace("      basic:\n", "      --Auto--:\n", 1))
+    with pytest.raises(ConfigError, match="--Auto--"):
+        Director(str(tmp_path))

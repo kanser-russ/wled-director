@@ -62,6 +62,8 @@ class Director:
         self.scene_ends: datetime | None = None
         self.next_animate: datetime | None = None
         self.force_scene: str | None = None
+        self.hold_scene: str | None = None   # Hold Scene select: replay this scene (rerolled) until Auto
+        self.announced_hold: list[str] | None = None
         self.wildness: float | None = self._default_wildness()
         self.bri_scale: float = self._default_bri_scale()  # percent, 100 = off
         self.bri_due: float | None = None  # monotonic time to push a changed Brightness Scale
@@ -168,6 +170,54 @@ class Director:
                 "show_type": self.show_type, "scene": self.scene.key if self.scene else "",
             })
 
+    # ---- Hold Scene (testing a scene without Studio) ---------------------------
+    HOLD_AUTO = "--Auto--"   # can't be mistaken for a scene key (the config check rejects such a key)
+
+    def hold_options(self) -> list[str]:
+        if self.show_type not in self.config.show_types:
+            return [self.HOLD_AUTO]
+        return [self.HOLD_AUTO, *self.config.scenes(self.show_type)]
+
+    def set_hold(self, value: str) -> None:
+        """Hold Scene select. A scene key replays that scene (rerolled each time)
+        until --Auto--; Auto leaves the playing scene to finish, then picks as usual."""
+        value = (value or "").strip()
+        if value != self.HOLD_AUTO and value in self.hold_options():
+            self.hold_scene = value
+            self.log.info(f"hold scene {value}: it replays until set back to {self.HOLD_AUTO}")
+            self.scene_ends = datetime.now()  # start it now (like pick_show)
+        elif value.casefold() in ("", "auto", self.HOLD_AUTO.casefold()):
+            if self.hold_scene:
+                self.log.info(f"hold scene {self.hold_scene} released (Auto)")
+            self.hold_scene = None
+        else:
+            self.log.warning(f"hold_scene {value!r} isn't a scene of show type {self.show_type!r}, ignored")
+        self.publish_hold()
+
+    def publish_hold(self) -> None:
+        self.pub("status/hold_scene", self.hold_scene or self.HOLD_AUTO)
+
+    def announce_hold(self) -> None:
+        """(Re)announce the Hold Scene select when its options changed (show type or
+        config change). A held scene that no longer exists falls back to Auto."""
+        if self.hold_scene and self.hold_scene not in self.hold_options():
+            self.log.warning(f"held scene {self.hold_scene!r} is gone, back to Auto")
+            self.hold_scene = None
+        if self.mqtt is not None and self.config.mqtt.get("discovery", True):
+            opts = self.hold_options()
+            if opts != self.announced_hold:
+                self.mqtt.announce_hold(opts)
+                self.announced_hold = opts
+        self.publish_hold()
+
+    def warn_weight_test(self) -> None:
+        for st in self.config.show_types:
+            for k, sc in self.config.scenes(st).items():
+                if str((sc or {}).get("weight", "")).strip().casefold() == "test":
+                    msg = (f"{st}.{k}: weight: test isn't supported in 2.0 (it counts as 50); "
+                           f"pick the scene with the Hold Scene select instead")
+                    self.warn(msg, msg)
+
     def match_show_type(self, value: str) -> str | None:
         """A show type sent in a different case, or by its friendly name ("Christmas")."""
         want = value.strip().casefold()
@@ -212,6 +262,8 @@ class Director:
                     return
             self.log.info(f"show type -> {payload}")
             self.show_type = payload
+            self.hold_scene = None  # a held scene belongs to the old show type
+            self.announce_hold()
             self.scene_ends = datetime.now()  # change now
             if self.studio.active:
                 self.studio.message = f"Show type {payload} starts when Studio ends"
@@ -223,6 +275,8 @@ class Director:
             if payload and self.show_type in self.config.show_types and payload in self.config.scenes(self.show_type):
                 self.force_scene = payload
             self.scene_ends = datetime.now()
+        elif topic == "hold_scene":
+            self.set_hold(payload)
         elif topic == "animate":
             if self.scene is not None and self.scene.animate_every:
                 self.next_animate = datetime.now()
@@ -278,6 +332,7 @@ class Director:
             self.reload()
             self.publish_show_types()
             self.announce_studio()
+            self.announce_hold()
         return []
 
     def pub(self, topic: str, data: Any) -> None:
@@ -288,7 +343,9 @@ class Director:
         if self.mqtt is None:
             return
         self.announced_types = None
+        self.announced_hold = None
         self.publish_show_types()
+        self.announce_hold()
         if self.config.mqtt.get("discovery", True):
             self.announce_calibration()
             self.announce_studio()
@@ -351,9 +408,14 @@ class Director:
     def build_scene(self) -> Scene | None:
         for attempt in range(5):
             key = self.force_scene if (self.force_scene and attempt == 0) else None
+            if not key and self.hold_scene and attempt == 0:
+                key = self.hold_scene
             forced = bool(key)
             if key and key not in self.config.scenes(self.show_type):
                 self.log.error(f"pick_show: no scene {key!r} in {self.show_type}")
+                if key == self.hold_scene:
+                    self.hold_scene = None
+                    self.announce_hold()
                 key = None
             key = key or pick_scene(self.config, self.show_type, self.rng, self.scene_cooldown,
                                      wildness=self.wildness)
@@ -389,6 +451,10 @@ class Director:
             self.reload()     # settings.reload_on_scene: off = only the Reload config button or a restart
         if self.announced_types is not None and self.show_types() != self.announced_types:
             self.publish_show_types()  # a show type was added/removed in the config
+        if self.announced_hold is not None and (
+                self.hold_options() != self.announced_hold):
+            self.announce_hold()  # scenes or show type changed
+        self.warn_weight_test()
         if self.announced_cal is not None and self.announced_cal != self._cal_options():
             self.announce_calibration()  # LUT groups / their members / nodes changed in the config
         if self.announced_studio is not None and self.announced_studio != (

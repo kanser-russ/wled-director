@@ -104,7 +104,8 @@ After a `git pull`, run `.venv/bin/pip install -r requirements.txt` then
 
 Inputs under `wled_director/`: `show_type`, `pick_show` (a scene key as payload
 forces that scene), `animate`, `duration_scale` (100 = normal; the old
-`show_duration` still works), `wildness` (0..100, busyness), `drift` (0..100, random wander), `pull_config`.
+`show_duration` still works), `wildness` (0..100, busyness), `drift` (0..100, random wander), `pull_config`, `hold_scene` (a scene key of the
+current show type, or `--Auto--`: see Testing a scene below).
 
 Outputs (retained) under `wled_director/status/`: `show_type`, `show_name`,
 `show` (JSON: `scene_name`, `description`, colours, looks and `ends_at`; the Scene sensor's attributes), `scene_ends_at`,
@@ -126,3 +127,18 @@ TODO (Priority - Task):
 10 - finish creating modules to handle common tasks.<br>
 
 
+
+## Testing a scene (Hold Scene)
+
+The **Hold Scene** select in Home Assistant (`select.wled_director_hold_scene`)
+lists `--Auto--` first, then every scene of the current show type (included
+scenes too, with their dotted keys). Pick a scene and it starts now and replays,
+rerolled each time it ends, until you set the select back to `--Auto--`
+(which lets the playing scene finish, then picks normally). A held scene plays
+as asked: wildness gating doesn't swap it. Changing the show type, a scene
+disappearing after a reload, or a restart all put it back to `--Auto--` (the
+select isn't retained, so test mode can't be left on). New scenes show up after
+Reload Config (or the next scene start, with `reload_on_scene`). A scene
+can't be named `--Auto--` (config error). Old `weight: test` isn't supported;
+it logs a warning pointing here. Studio pauses the scene timer, so a held scene
+resumes after Studio ends.

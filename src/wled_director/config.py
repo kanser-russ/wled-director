@@ -213,6 +213,10 @@ class Config:
         self.scene_origin: dict[tuple[str, str], tuple[str, str]] = {}
         own = {k: (st.get("scenes") or FrozenDict()) if isinstance(st, Mapping) else FrozenDict()
                for k, st in self.show_types.items()}
+        for st_key, scs in own.items():
+            if "--Auto--" in scs:
+                raise ConfigError(f"show type {st_key}: a scene can't be called '--Auto--' "
+                                  f"(that is the Hold Scene select's Auto choice)")
         for key, st in self.show_types.items():
             scenes = dict(own[key])
             inc = st.get("include") if isinstance(st, Mapping) else None

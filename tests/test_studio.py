@@ -117,6 +117,11 @@ async def test_studio_flow(router, tmp_path):  # noqa: F811
             pass
 
 
+        def announce_hold(self, *a):
+
+            pass
+
+
         def announce_studio(self, *a):
             announced.append(a)
 
@@ -343,6 +348,11 @@ async def test_studio_disabled_options(router, tmp_path):  # noqa: F811
             pass
 
         def announce_review(self, *a):
+
+            pass
+
+
+        def announce_hold(self, *a):
 
             pass
 

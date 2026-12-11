@@ -169,7 +169,7 @@ HSV maths for now (OKLCH later if needed, no YAML change).
 
 ## MQTT (base topic wled_director)
 
-Inputs: `show_type`, `pick_show`, `animate`, `duration_scale` (old
+Inputs: `show_type`, `pick_show`, `hold_scene` (Hold Scene select: `--Auto--` or a scene key, replayed until Auto), `animate`, `duration_scale` (old
 `show_duration` still read), `wildness`, `drift`, `bri_scale`, `pull_config`; later
 `ban_current` ("didn't like that") and `keep_current` (save as fixed scene).
 Outputs (retained): `status/show_type`, `status/show_name` (the scene

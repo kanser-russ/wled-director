@@ -19,7 +19,7 @@ from . import __version__
 ORIGIN = {"name": "wled-director", "sw_version": __version__,
           "support_url": "https://github.com/kanser-russ/wled-director"}
 
-INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "drift", "bri_scale", "pull_config", "mark_review")
+INPUTS = ("show_type", "pick_show", "animate", "duration_scale", "show_duration", "wildness", "drift", "bri_scale", "pull_config", "mark_review", "hold_scene")
 
 
 class DirectorMqtt:
@@ -182,6 +182,16 @@ class DirectorMqtt:
                                 ("pull_config", "Reload config", "mdi:reload")):
             self.discover("button", key, {"name": name, "icon": icon, "command_topic": f"{b}/{key}",
                                           "retain": False, "qos": 1})
+
+    def announce_hold(self, options: list[str]) -> None:
+        """Hold Scene select: --Auto--, then every scene of the current show type. Not
+        retained, so a restart always comes back as Auto (no test mode left on)."""
+        b = self.base
+        self.discover("select", "hold_scene", {
+            "name": "Hold Scene", "icon": "mdi:pin", "options": list(options),
+            "command_topic": f"{b}/hold_scene", "state_topic": f"{b}/status/hold_scene",
+            "retain": False, "qos": 1,
+        })
 
     def announce_review(self) -> None:
         """Mark for Review button + a sensor with the time of the last mark."""
