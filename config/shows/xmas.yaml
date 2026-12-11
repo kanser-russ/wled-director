@@ -134,7 +134,7 @@ scenes:
     zones:
       eaves:
         look: hue_ripple
-        wled: { seg: [{ col: [white, !hue { as: c1, val: 200 }] }] }   # OLD: $rand_hue<c1>(200)
+        col: [white, !hue { as: c1, val: 200 }] # OLD: $rand_hue<c1>(200)
       trees: { copy: eaves }
     animate:
       every: !rand [10, 60]       # OLD: $rand_int(10,60)
@@ -147,7 +147,7 @@ scenes:
     zones:
       eaves:
         look: hue_ripple
-        wled: { seg: [{ col: [white, !pick rgbw_dim] }] }
+        col: [white, !pick rgbw_dim]
       trees: { copy: eaves }
       uplights: { col: !pick rgbw_dim, bri: 75, chance: 100 }          # same remembered colour
     animate:
@@ -161,7 +161,7 @@ scenes:
     zones:
       eaves:
         look: hue_ripple
-        wled: { seg: [{ col: [!hue { as: c1 }, white_dim] }] }
+        col: [!hue { as: c1 }, white_dim]
       trees: { copy: eaves }
       uplights: { col: white_dim, bri: 75, chance: 100 }
     animate:
@@ -175,7 +175,7 @@ scenes:
     zones:
       eaves:
         look: hue_ripple
-        wled: { seg: [{ col: [!hue { as: c1 }, white_dim] }] }
+        col: [!hue { as: c1 }, white_dim]
       trees: { copy: eaves }
       angel: { copy: eaves }
     animate:
@@ -198,7 +198,7 @@ scenes:
     zones:
       eaves:
         look: hue_ripple
-        wled: { seg: [{ col: [!pick rgbw, white_dim] }] }
+        col: [!pick rgbw, white_dim]
       trees: { copy: eaves }
     animate:
       every: 60
@@ -213,12 +213,12 @@ scenes:
     zones:
       eaves:
         look: rolling_balls
-        wled: { seg: [{ col: [!pick rgb, !pick white_all] }] }
+        col: [!pick rgb, !pick white_all]
       trees: { copy: eaves }
     animate:
       every: 60
       zones:
-        eaves: { seg: [{ col: [!pick { from: rgb, next: true }] }] }   # col merges slot by slot
+        eaves: { col: [!pick { from: rgb, next: true }] }   # col merges slot by slot
 
   rolling_balls_w_rgb:
     name: Rolling Balls - White and RGB
@@ -227,7 +227,7 @@ scenes:
     zones:
       eaves:
         look: rolling_balls
-        wled: { seg: [{ col: [!pick white_temps, !pick rgb] }] }
+        col: [!pick white_temps, !pick rgb]
       trees: { copy: eaves }
     animate:
       every: 60
@@ -243,7 +243,7 @@ scenes:
     animate:
       every: 60
       zones:
-        eaves: { seg: [{ col: [!pick { from: rgbw_dim, next: true }] }] }
+        eaves: { col: [!pick { from: rgbw_dim, next: true }] }
 
   # OLD: animate rev: $rand_bool every 5 s. NEW: !chance 50.
   rainbow_cane:
@@ -253,12 +253,12 @@ scenes:
     zones:
       eaves:
         look: rainbow_runner
-        wled: { seg: [{ col: [warm_white] }] }
+        col: [warm_white]
       trees: { copy: eaves }
     animate:
       every: 5
       zones:
-        eaves: { seg: [{ rev: !chance 50 }] }
+        eaves: { rev: !chance 50 }
 
   pride:
     name: Rainbows
@@ -270,7 +270,7 @@ scenes:
     animate:
       every: 5
       zones:
-        eaves: { seg: [{ rev: !chance 20 }] }   # OLD: $rand_bool(80,20) = true 20% of the time
+        eaves: { rev: !chance 20 }   # OLD: $rand_bool(80,20) = true 20% of the time
 
   candle:
     name: Candles
@@ -289,7 +289,8 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 50, seg: [{ col: [!pick primary, warm_white, !pick primary] }] }
+        transition: 50
+        col: [!pick primary, warm_white, !pick primary]
       trees: { copy: eaves }
     animate:
       every: 30
@@ -304,7 +305,8 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 75, seg: [{ col: [!pick primary, warm_white, !pick secondary] }] }
+        transition: 75
+        col: [!pick primary, warm_white, !pick secondary]
       trees: { copy: eaves }
     animate:
       every: 30
@@ -319,10 +321,12 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 75, seg: [{ col: [!hue { as: eaves_hue }, warm_white] }] }
+        transition: 75
+        col: [!hue { as: eaves_hue }, warm_white]
       trees:
         copy: eaves
-        wled: { transition: 75, seg: [{ col: [!hue { as: trees_hue }, warm_white] }] }
+        transition: 75
+        col: [!hue { as: trees_hue }, warm_white]
     animate:
       every: 30
       reroll: [eaves_hue, trees_hue]
@@ -334,10 +338,12 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 75, seg: [{ col: [!hue { as: c1e }, warm_white, !hue { as: c2e }] }] }
+        transition: 75
+        col: [!hue { as: c1e }, warm_white, !hue { as: c2e }]
       trees:
         copy: eaves
-        wled: { transition: 75, seg: [{ col: [!hue { as: c1t }, warm_white, !hue { as: c2t }] }] }
+        transition: 75
+        col: [!hue { as: c1t }, warm_white, !hue { as: c2t }]
     animate:
       every: 30
       reroll: [c1e, c2e, c1t, c2t]
@@ -351,16 +357,18 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 75, seg: [{ col: [!hue { as: eaves_hue }, warm_white] }] }
+        transition: 75
+        col: [!hue { as: eaves_hue }, warm_white]
       trees:
         copy: eaves
         vary: target
-        wled: { transition: 75, seg: [{ col: [!hue random, warm_white] }] }
+        transition: 75
+        col: [!hue random, warm_white]
     animate:
       every: 30
       reroll: [eaves_hue]
       zones:
-        trees: { seg: [{ col: [!hue random] }] }   # a fresh hue per tree on each tick
+        trees: { col: [!hue random] }   # a fresh hue per tree on each tick
 
   multi_hue_cane_dub:
     name: Two-Color Candy Cane - A Pair per Tree
@@ -369,16 +377,18 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 75, seg: [{ col: [!hue { as: c1e }, warm_white, !hue { as: c2e }] }] }
+        transition: 75
+        col: [!hue { as: c1e }, warm_white, !hue { as: c2e }]
       trees:
         copy: eaves
         vary: target
-        wled: { transition: 75, seg: [{ col: [!hue random, warm_white, !hue random] }] }
+        transition: 75
+        col: [!hue random, warm_white, !hue random]
     animate:
       every: 30
       reroll: [c1e, c2e]
       zones:
-        trees: { seg: [{ col: [!hue random, warm_white, !hue random] }] }
+        trees: { col: [!hue random, warm_white, !hue random] }
 
   hue_single:
     name: One Color
@@ -389,7 +399,9 @@ scenes:
     zones:
       eaves:
         look: single_color
-        wled: { transition: 100, seg: [{ pal: "* Colors 1&2", col: [!pick primary, black] }] }
+        transition: 100
+        pal: "* Colors 1&2"
+        col: [!pick primary, black]
       trees: { copy: eaves }
     animate:
       every: 60
@@ -403,7 +415,9 @@ scenes:
     zones:
       eaves:
         look: single_color
-        wled: { transition: 100, seg: [{ pal: "* Color 1", col: [!pick xmas_rgw, black] }] }
+        transition: 100
+        pal: "* Color 1"
+        col: [!pick xmas_rgw, black]
       trees: { copy: eaves }
       angel: { look: { angel.still: 50, angel.still_rgw: 50 } }   # OLD: $list(angel.still_neutral)(angel.still_rgw)
     animate:
@@ -419,10 +433,8 @@ scenes:
     zones:
       eaves:
         look: multi_color
-        wled:
-          seg:
-            - pal: "* Colors Only"
-              col: [!pick { from: rgb, nth: 1 }, !pick { from: rgb, nth: 2 }, !pick { from: rgb, nth: 3 }]
+        pal: "* Colors Only"
+        col: [!pick { from: rgb, nth: 1 }, !pick { from: rgb, nth: 2 }, !pick { from: rgb, nth: 3 }]
       trees: { copy: eaves }
       angel: { look: { angel.still: 50, angel.still_rgb: 50 } }
 
@@ -434,10 +446,8 @@ scenes:
     zones:
       eaves:
         look: multi_color
-        wled:
-          transition: 50
-          seg:
-            - col: [!pick { from: xmas_trad, nth: 1 }, !pick { from: xmas_trad, nth: 2 }, !pick { from: xmas_trad, nth: 3 }]
+        transition: 50
+        col: [!pick { from: xmas_trad, nth: 1 }, !pick { from: xmas_trad, nth: 2 }, !pick { from: xmas_trad, nth: 3 }]
       trees: { copy: eaves }
     animate:
       every: 30
@@ -453,10 +463,10 @@ scenes:
     zones:
       eaves:
         look: colorful
-        wled: { seg: [{ col: [red, green, black] }] }
+        col: [red, green, black]
       trees:
         look: twinklefox_whites
-        wled: { seg: [{ col: [warm_white, red, green] }] }
+        col: [warm_white, red, green]
 
   red_green_white:
     name: Red, White, Green
@@ -466,7 +476,7 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { seg: [{ col: [red, white, green] }] }
+        col: [red, white, green]
       trees: { copy: eaves }
       angel: { look: { angel.still: 50, angel.still_rgw: 50 } }
 
@@ -478,7 +488,7 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { seg: [{ col: [red, yellow, green] }] }
+        col: [red, yellow, green]
       trees: { copy: eaves }
 
   all_crazy:
@@ -497,8 +507,10 @@ scenes:
     duration: 300
     zones:
       eaves:
-        on_strip: { seg: [{ spc: !rand [1, 2] }] }
-        wled: { seg: [{ pal: 0, fx: Solid, col: [warm_white] }] }
+        on_strip: { spc: !rand [1, 2] }
+        pal: 0
+        fx: Solid
+        col: [warm_white]
       trees: { copy: eaves }
       angel: { copy: eaves }
 
@@ -509,8 +521,9 @@ scenes:
     duration: 300
     zones:
       eaves:
-        on_strip: { seg: [{ spc: !rand [1, 2] }] }
-        wled: { seg: [{ pal: C9 2, fx: Colorful }] }
+        on_strip: { spc: !rand [1, 2] }
+        pal: C9 2
+        fx: Colorful
       trees: { copy: eaves }
 
   solid_xmas:
@@ -520,8 +533,10 @@ scenes:
     duration: 300
     zones:
       eaves:
-        on_strip: { seg: [{ spc: !rand [1, 2] }] }
-        wled: { seg: [{ pal: "* Colors Only", fx: Colorful, col: [red, warm_white, green] }] }
+        on_strip: { spc: !rand [1, 2] }
+        pal: "* Colors Only"
+        fx: Colorful
+        col: [red, warm_white, green]
       trees: { copy: eaves }
       angel: { look: { angel.still: 50, angel.still_rgw: 50 } }
 
@@ -532,8 +547,10 @@ scenes:
     duration: 300
     zones:
       eaves:
-        on_strip: { seg: [{ spc: !rand [1, 2] }] }
-        wled: { seg: [{ pal: "* Colors Only", fx: Colorful, col: [red, green, blue] }] }
+        on_strip: { spc: !rand [1, 2] }
+        pal: "* Colors Only"
+        fx: Colorful
+        col: [red, green, blue]
       trees: { copy: eaves }
       angel: { look: { angel.still: 50, angel.still_rgb: 50 } }
 
@@ -552,7 +569,8 @@ scenes:
     zones:
       eaves:
         look: multi_color_hue
-        wled: { transition: 50, seg: [{ col: [!hue { as: eaves_hue }, warm_white] }] }
+        transition: 50
+        col: [!hue { as: eaves_hue }, warm_white]
       trees: { look: crazy }
     animate:
       every: 30
@@ -568,11 +586,12 @@ scenes:
       trees:
         look: multi_color_hue
         vary: target
-        wled: { transition: 50, seg: [{ col: [!hue random, warm_white] }] }
+        transition: 50
+        col: [!hue random, warm_white]
     animate:
       every: 30
       zones:
-        trees: { seg: [{ col: [!hue random] }] }
+        trees: { col: [!hue random] }
 
   # ===================================================================
   # NEW scenes showing the new features (from the mock-up)
@@ -595,7 +614,7 @@ scenes:
     animate:
       every: !rand 60~20          # interval can be random too
       zones:
-        trees: { seg: [{ sx: !drift { by: 10 } }] }   # nudge speed a little, don't re-roll it
+        trees: { sx: !drift { by: 10 } }   # nudge speed a little, don't re-roll it
 
   # Hue split with per-tree variation and the live wildness dial.
   hue_split_breathing:
@@ -609,13 +628,11 @@ scenes:
       trees:
         look: twinkle_soft
         vary: target              # each tree rolls its own speed...
-        wled:
-          seg:
-            - col: [!pick primary, !pick neutral]     # ...but colours stay shared (scheme = scene-wide)
-              sx: !rand { nominal: 80, by: 40, wild: on }
+        col: [!pick primary, !pick neutral]     # ...but colours stay shared (scheme = scene-wide)
+        sx: !rand { nominal: 80, by: 40, wild: on }
       eaves:
         look: noise_flow
-        wled: { seg: [{ col: [!pick secondary, !pick neutral] }] }
+        col: [!pick secondary, !pick neutral]
     animate:
       every: 45
       reroll: [primary]           # secondary is defined from primary, so it moves too and keeps its distance
@@ -630,7 +647,7 @@ scenes:
     fixed: true
     zones:
       trees:    { look: candy_cane_chase }
-      eaves:    { wled: { seg: [{ fx: Solid, col: [warm_white, black, black] }] } }
+      eaves:    { fx: Solid, col: [warm_white, black, black] }
       angel:    { look: angel.rgw_1 }
-      star:     { wled: { seg: [{ fx: Solid, col: [red, black, black] }] } }
+      star:     { fx: Solid, col: [red, black, black] }
       uplights: { col: red, bri: 100 }

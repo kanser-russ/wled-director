@@ -26,8 +26,8 @@ scenes:
     zones:
       eaves:
         look: fireworks_starburst_dim
-        wled: { seg: [{ col: [red, dim_white, blue] }] }   # bursts in red and blue (and white), dim white behind
-      trees: { look: solid, wled: { seg: [{ col: [dim_white] }] } }
+        col: [red, dim_white, blue]   # bursts in red and blue (and white), dim white behind
+      trees: { look: solid, col: [dim_white] }
       # the old hard-coded flood colours: 1 red, 2 white, 3 blue
       uplight_1: { col: red, bri: 255, chance: 100 }
       uplight_2: { col: white, bri: 255, chance: 100 }

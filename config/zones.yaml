@@ -37,7 +37,7 @@ aux:
   targets: [stair_railing]
   follows: eaves            # shares the eaves' colour picks (theme)
   default: { copy: eaves }  # and by default mirrors them exactly; a scene can give it its own look
-  wled: { bri: 60 }         # always a bit dimmer, applied on top either way
+  bri: 166 # always a bit dimmer, applied on top either way
 
 trees:
   targets: [tree-in, tree-out, fiber-tree, trees-small.Tree1, trees-small.Tree2, puck]

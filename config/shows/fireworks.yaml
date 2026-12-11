@@ -18,7 +18,7 @@ scenes:
     weight: 50
     zones:
       trees: { look: fireworks_1d }
-      eaves: { look: fireworks_starburst, wled: { seg: [{ pal: !pick fireworks_pals }] } }
+      eaves: { look: fireworks_starburst, pal: !pick fireworks_pals }
     animate:
       every: 30
       reroll: [fireworks_pals]   # OLD re-rolled the palette every 30 s

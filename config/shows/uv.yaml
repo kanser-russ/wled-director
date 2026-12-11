@@ -14,6 +14,6 @@ scenes:
     description: Everything solid UV at reduced brightness.
     duration: 1200
     zones:
-      eaves: { look: solid_uv, wled: { bri: 100 } }
+      eaves: { look: solid_uv, bri: 100 }
       trees: { copy: eaves }
       angel: { copy: eaves }
