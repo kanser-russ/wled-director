@@ -245,7 +245,7 @@ class PayloadBuilder:
             ts.target.kind == "segment" and ts.target.segment == all_name for ts in claims)
         node_all = None   # node_uses_all: the bare-node claim drives All, not the parts
         if all_name is not None and node.node_uses_all and not all_claimed:
-            node_all = next((ts for ts in claims if ts.target.kind == "node"), None)
+            node_all = next((ts for ts in claims if ts.target.kind in ("node", "span")), None)
             all_claimed = node_all is not None
         segs = []
         for i, (segname, geom) in enumerate(layout.items()):

@@ -136,3 +136,11 @@ def test_node_uses_all_bare_node_drives_all_segment():
     cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment").replace("node_uses_all: true, ", ""))
     by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "node_scene"))["seg"] if "n" in s}
     assert by["All"]["on"] is False and by["T1"]["on"] is True
+
+
+def test_span_drives_all_segment_when_node_uses_all():
+    """A span (porch+garage) plays one effect over All, not per part."""
+    from .conftest import MINI, make_config
+    cfg = make_config(MINI.replace("disabled: true, all_segment", "all_segment"))
+    by = {s["n"]: s for s in PayloadBuilder(cfg).node_payload(cfg.nodes["full"], scene(cfg, "span_scene"))["seg"] if "n" in s}
+    assert by["All"]["on"] is True and by["T1"]["on"] is False and by["T2"]["on"] is False

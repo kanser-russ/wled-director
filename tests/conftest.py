@@ -30,7 +30,7 @@ nodes:
              parts: { skirt: [0-8, 15], head: [9] } }
     full:  { host: http://full.local, disabled: true, all_segment: All, node_uses_all: true, segments: { All: [0, 20], T1: [0, 10], T2: [10, 20] } }
     spare: { host: http://spare.local, disabled: true }
-  spans: { run: [a, b] }
+  spans: { run: [a, b], fspan: [full, a] }
   floods:
     f1: { topic: floods/f1, lut: f1, correct: { bri: 128 } }
 zones:
@@ -39,6 +39,7 @@ zones:
   tree2d: { targets: [mat.Tree], follows: trees }
   fulltree: { targets: [full.T1, full.T2] }
   fullnode: { targets: [full] }
+  fullspan: { targets: [fspan] }
   fullall: { targets: [full.All] }
   star: { targets: [mat.Star], follows: tree2d, default: { look: plain } }
   angel: { targets: [angel], follows: trees, default: { look: angel_look } }
@@ -90,6 +91,9 @@ show_types:
       node_scene:
         zones:
           fullnode: { look: plain }
+      span_scene:
+        zones:
+          fullspan: { look: plain }
       all_scene:
         zones:
           fullall: { look: plain }

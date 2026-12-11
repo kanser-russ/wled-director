@@ -207,7 +207,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   `.venv/bin/pip install -e .` once.
 
 - `all_segment: <name>` on a node (2026-12-11): full-range segment 0 for HA; off unless a zone targets `node.<name>`, then the parts go off unless a zone targets them too (layered over it, blend mode = seg key `bm`). See docs/show-config-design.md. Not yet used in the shipped nodes.yaml.
-- `node_uses_all: true` on a node with `all_segment` (2026-12-11, default off): a zone on the bare node name drives All, parts off.
+- `node_uses_all: true` on a node with `all_segment` (2026-12-11, default off): a zone on the bare node name drives All, parts off. A span member counts as the bare node too (eaves_run: porch + garage each play one effect over their All, with dummy ranges for the other node's pixels; both Alls must be the same length).
 - `settings.reload_on_scene` (2026-12-11, default true): config re-read at each scene start; off = only the Reload config button or a restart.
 
 ## Open questions for Russ
