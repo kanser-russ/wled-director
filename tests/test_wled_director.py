@@ -388,3 +388,19 @@ async def test_hold_scene_lists_studio_scenes(router, tmp_path):
     await d.step()
     assert d.scene.show_type_key == "xmas"
     await d.nodes.close()
+
+
+async def test_hold_scene_that_fails_to_build_says_so(router, tmp_path):
+    for h in HOSTS.values():
+        mock_node(router, h)
+    from .conftest import MINI
+    (tmp_path / "_config.yaml").write_text(MINI.replace(
+        "      anim:\n", "      broken:\n        scheme: nothere\n        zones:\n          eaves: { look: plain }\n      anim:\n", 1))
+    d = Director(str(tmp_path))
+    d.set_hold("broken")
+    await d.step()
+    assert d.scene.key != "broken"                       # a random scene filled in...
+    d.publish_errors()                                   # ...and Last Error says why
+    assert "Hold Scene broken" in d.last_error["message"] and "nothere" in d.last_error["message"]
+    assert d.hold_scene == "broken"                      # still held: fix the config and Reload Config
+    await d.nodes.close()

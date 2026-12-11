@@ -426,7 +426,11 @@ class Director:
                 st, key = self.hold_target(key) or (st, key)
             forced = bool(key)
             if key and key not in self.config.scenes(st):
-                self.log.error(f"pick_show: no scene {key!r} in {self.show_type}")
+                if self.hold_scene and key in (self.hold_scene, self.hold_scene[7:]):
+                    self.log.error(f"Hold Scene {self.hold_scene!r} isn't in the loaded config (the last reload "
+                                   f"may have failed, check the log), back to Auto")
+                else:
+                    self.log.error(f"pick_show: no scene {key!r} in {self.show_type}")
                 if self.hold_scene and key in (self.hold_scene, self.hold_scene[7:]):
                     self.hold_scene = None
                     self.announce_hold()
@@ -441,7 +445,11 @@ class Director:
                               drift=self.effective_drift(), avoid_hues=tuple(self.recent_hues), look_cooldown=self.look_cooldown,
                               warn=lambda m: self.warn(m, m))
             except ConfigError as e:
-                self.log.error(f"{st}.{key}: {e}")
+                if attempt == 0 and (forced or key == self.hold_scene):
+                    self.log.error(f"Hold Scene {key} can't be built, a random scene plays instead "
+                                   f"(fix it and press Reload Config): {e}")
+                else:
+                    self.log.error(f"{st}.{key}: {e}")
                 continue
             self.force_scene = None
             self.scene_forced = forced
