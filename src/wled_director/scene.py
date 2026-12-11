@@ -486,6 +486,10 @@ class Scene:
         return out
 
     def _build(self) -> None:
+        for name in (self.spec.get("zones") or {}):
+            if name not in self.config.zones:
+                self.warn(f"zones: {name!r} is not a zone in zones.yaml, ignored "
+                          "(scenes drive zones; to use a node or segment, define a one-target zone)")
         self.order = self._ordered_zones()
         for zone in self.order:
             self._build_zone(zone)

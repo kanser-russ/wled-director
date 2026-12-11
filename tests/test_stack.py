@@ -29,3 +29,16 @@ def test_later_flood_zone_wins(cfg):
 def test_scene_zone_still_beats_type_default(cfg):
     s = build(cfg, "stack_flood_last")
     assert {t.zone: t.plan.source for t in s.targets if t.kind == "flood"} == {"up": "scene", "up2": "scene"}
+
+
+def test_scene_zone_key_that_matches_no_zone_warns(cfg):
+    from wled_director.scene import Scene
+    msgs = []
+    Scene(cfg, "xmas", "basic", warn=msgs.append)
+    assert not msgs
+    cfg2 = __import__("tests.conftest", fromlist=["make_config"]).make_config(
+        __import__("tests.conftest", fromlist=["MINI"]).MINI.replace(
+            "          eaves: { look: twinkle }\n          trees: { look: plain, wled",
+            "          eaves: { look: twinkle }\n          porch.Bay: { look: plain }\n          trees: { look: plain, wled", 1))
+    Scene(cfg2, "xmas", "basic", warn=msgs.append)
+    assert any("'porch.Bay' is not a zone" in m for m in msgs)
