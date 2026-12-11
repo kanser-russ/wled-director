@@ -385,7 +385,8 @@ class Director:
         return pb
 
     async def start_scene(self) -> None:
-        self.reload()
+        if self.config.setting("reload_on_scene", True) not in (False, "off"):
+            self.reload()     # settings.reload_on_scene: off = only the Reload config button or a restart
         if self.announced_types is not None and self.show_types() != self.announced_types:
             self.publish_show_types()  # a show type was added/removed in the config
         if self.announced_cal is not None and self.announced_cal != self._cal_options():

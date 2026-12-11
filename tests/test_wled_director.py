@@ -284,3 +284,17 @@ async def test_last_error_sensor_dedupes_and_publishes(tmp_path):
     d.publish_errors()
     assert published["status/last_error"][-1] == "zone star: no look"
     assert published["status/last_error_info"][-1]["count"] == 1
+
+
+async def test_reload_on_scene_setting(tmp_path):
+    from .conftest import MINI
+    for val, expect in (("true", 1), ("false", 0)):
+        (tmp_path / "_config.yaml").write_text(MINI.replace("settings: {", "settings: { reload_on_scene: " + val + ",", 1) + "\n")
+        d = Director(str(tmp_path))
+        calls = []
+        d.reload = lambda: calls.append(1) or True
+        try:
+            await d.start_scene()
+        except Exception:
+            pass
+        assert len(calls) == expect

@@ -61,6 +61,7 @@ settings:
   wled_retry: { count: 5, seconds: 10 }   # resend to a node that failed, this many times
   flood_retry: { count: 1, seconds: 1 }   # BLE floods sometimes miss a command, so resend
   default_show_type: xmas
+  reload_on_scene: true                   # re-read config/ at every scene start; off = only the Reload config button (or a restart) loads edits
   default_wildness:                       # 0..100 until HA sends one; blank = none (nothing gated)
   bri_settle: 0.5                         # seconds the Brightness Scale slider must sit still before nodes get the new bri
   default_bri_scale: 100                  # % until HA sends one (100 = no scaling)

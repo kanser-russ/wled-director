@@ -205,6 +205,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
   `.venv/bin/pip install -e .` once.
 
 - `all_segment: <name>` on a node (2026-12-11): full-range segment 0 for HA; off unless a zone targets `node.<name>`, then the parts go off unless a zone targets them too (layered over it, blend mode = seg key `bm`). See docs/show-config-design.md. Not yet used in the shipped nodes.yaml.
+- `settings.reload_on_scene` (2026-12-11, default true): config re-read at each scene start; off = only the Reload config button or a restart.
 
 ## Open questions for Russ
 
