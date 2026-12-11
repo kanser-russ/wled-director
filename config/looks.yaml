@@ -459,6 +459,14 @@ xmas:
       seg:
         - { fx: Rainbow, pal: 0 }
 
+    pride_star:
+      description: Pride flag washing over the star.
+      busyness: 40
+      motion: flow
+      own_palette: true
+      seg:
+        - { fx: "Pride 2015", pal: 0 }
+
   angel:
     # Every angel look has zones: [angel], so Studio only offers them for the
     # angel and menus never hand them to another zone.

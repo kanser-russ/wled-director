@@ -89,6 +89,20 @@ scenes:
       every: 50
       reroll: [primary]           # trees and uplights change together, eaves stay put
 
+  white_eves_comp_trees_floods:
+    name: White Eaves - Colored Trees
+    description: Whites on the eaves; trees and uplights complimentary hue that changes every 50 s.
+    weight: 50
+    duration: 150
+    scheme: complementary
+    zones:
+      eaves:    { look: xmas_white }
+      trees:    { look: solid }                    # solid uses !pick primary
+      uplights: { col: !pick secondary, bri: 128, chance: 100 }
+    animate:
+      every: 50
+      reroll: [primary]           # trees and uplights change together, eaves stay put
+
   # OLD: trees $rand_list<c1>(!green_red), uplights $rand_list<c2>(!green_red)
   # ("!" = the floods take whichever the trees didn't). NEW: the traditional
   # scheme's primary and secondary are two unique picks from green_red.
