@@ -131,7 +131,7 @@ def _section_end(lines: list[str], section: str) -> int | None:
 
 def put(lines: list[str], kind: str, key: str, body: Any, comment: str | None = None) -> tuple[list[str], bool]:
     """Add or replace one block. Returns (new lines, replaced?)."""
-    lines = list(lines)
+    lines, _ = repair(lines)
     new = block(kind, key, body, comment)
     found = _find(lines, kind, key)
     if found:
@@ -160,7 +160,37 @@ def remove(lines: list[str], kind: str, key: str) -> tuple[list[str], bool]:
 
 
 def blank() -> list[str]:
-    return [HEADER, "\nlooks:\n\nschemes:\n\nscenes:\n"]
+    # one list item per line: the section finders match line by line
+    return (HEADER + "\nlooks:\n\nschemes:\n\nscenes:\n").splitlines(keepends=True)
+
+
+def repair(lines: list[str]) -> tuple[list[str], list[str]]:
+    """Merge a section that appears more than once (looks: ... looks: ...)
+    into its first occurrence; YAML would silently keep only the last one.
+    Returns (lines, names of sections that were merged)."""
+    lines = [ln for item in lines for ln in item.splitlines(keepends=True)]
+    merged: list[str] = []
+    for section in SECTIONS:
+        heads = [i for i, ln in enumerate(lines) if re.match(rf"^{section}\s*:\s*(\{{\}}|null|~)?\s*(#.*)?$", ln)]
+        if len(heads) < 2:
+            continue
+        merged.append(section)
+
+        def body(h: int) -> list[str]:
+            end = next((j for j in range(h + 1, len(lines)) if _TOP.match(lines[j])), len(lines))
+            return lines[h + 1:end]
+
+        bodies = [body(h) for h in heads]
+        extra = [ln for b in bodies[1:] for ln in b if ln.strip()]
+        drop = set()
+        for h, b in zip(heads[1:], bodies[1:]):
+            drop.update(range(h, h + 1 + len(b)))
+        first_end = heads[0] + 1 + len(bodies[0])
+        while first_end > heads[0] + 1 and not lines[first_end - 1].strip():
+            first_end -= 1
+        lines = [ln for i, ln in enumerate(lines) if i not in drop]
+        lines[first_end:first_end] = extra
+    return lines, merged
 
 
 def write(path: str, lines: list[str]) -> None:
@@ -188,7 +218,7 @@ def save(path: str, kind: str, key: str, body: Any, comment: str | None = None) 
 
 def delete(path: str, key: str) -> list[str]:
     """Remove every block called `key`. Returns the kinds removed."""
-    lines = _read(path)
+    lines, _ = repair(_read(path))
     gone = []
     for kind in KIND_OF.values():
         lines, ok = remove(lines, kind, key)
@@ -202,11 +232,20 @@ def delete(path: str, key: str) -> list[str]:
 def load(path: str) -> dict[str, Mapping]:
     """{looks: {...}, schemes: {...}, scenes: {...}} (empty when no file).
     Raises ConfigError if the file can't be read."""
-    from .tags import ConfigError, load_file
+    from .tags import ConfigError, load_file, load_string
 
     if not os.path.isfile(path):
         return {s: {} for s in SECTIONS}
-    data = load_file(path)
+    lines, merged = repair(_read(path))
+    if merged:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "%s: section(s) %s appeared more than once; merged (the file is fixed at the next Studio save)",
+            path, ", ".join(merged))
+        data = load_string("".join(lines), path)
+    else:
+        data = load_file(path)
     if data is None:
         data = {}
     if not isinstance(data, Mapping):

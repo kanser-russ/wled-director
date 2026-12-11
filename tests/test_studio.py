@@ -448,3 +448,29 @@ def test_pixel_tree_keeps_2d_effect_on_matrix_segment_and_star_falls_back():
     assert segs["Tree"]["fx"] == SPIRAL          # the 2D matrix segment keeps its 2D effect
     assert segs["Star"]["fx"] == 0               # the 1D star segment falls back
     assert any("'Star'" in m for m in warned) and not any("'Tree'" in m for m in warned)
+
+
+def test_blank_file_gets_one_section_each(tmp_path):
+    path = str(tmp_path / "studio.yaml")
+    studio_file.save(path, "look", "a", {"name": "a"})
+    studio_file.save(path, "scheme", "a", {"primary": "red"})
+    text = open(path).read()
+    for s in ("looks:", "schemes:", "scenes:"):
+        assert text.count("\n" + s) == 1
+    data = studio_file.load(path)
+    assert "a" in data["looks"] and "a" in data["schemes"]
+
+
+def test_duplicate_sections_are_merged(tmp_path):
+    path = str(tmp_path / "studio.yaml")
+    open(path, "w").write(
+        "# head\n\nlooks:\n  mine: { seg: [{ fx: Solid }] }\n\nschemes:\n\nscenes:\nlooks:\n"
+        "  # >>> look cap\n  cap:\n    name: cap\n  # <<< look cap\n")
+    data = studio_file.load(path)  # earlier looks no longer lost
+    assert set(data["looks"]) == {"mine", "cap"}
+    studio_file.save(path, "look", "new", {"name": "new"})
+    text = open(path).read()
+    assert text.count("\nlooks:") == 1 and "# head" in text
+    assert set(studio_file.load(path)["looks"]) == {"mine", "cap", "new"}
+    assert studio_file.delete(path, "cap") == ["look"]
+    assert set(studio_file.load(path)["looks"]) == {"mine", "new"}
