@@ -42,3 +42,17 @@ def test_scene_zone_key_that_matches_no_zone_warns(cfg):
             "          eaves: { look: twinkle }\n          porch.Bay: { look: plain }\n          trees: { look: plain, wled", 1))
     Scene(cfg2, "xmas", "basic", warn=msgs.append)
     assert any("'porch.Bay' is not a zone" in m for m in msgs)
+
+
+def test_target_naming_a_missing_segment_is_an_error_and_scene_skips_it(cfg):
+    import pytest
+    from wled_director.config import ConfigError
+    from wled_director.scene import Scene
+    with pytest.raises(ConfigError, match="no segment 'Nope'"):
+        cfg.target("duo.Nope")
+    from tests.conftest import MINI, make_config
+    cfg2 = make_config(MINI.replace("trees: { targets: [duo.T1, duo.T2, spare] }", "trees: { targets: [duo.T1, duo.Gone, spare] }"))
+    msgs = []
+    s = Scene(cfg2, "xmas", "basic", warn=msgs.append)
+    assert any("no segment 'Gone'" in m for m in msgs)
+    assert "duo.Gone" not in [t.target.name for t in s.targets]

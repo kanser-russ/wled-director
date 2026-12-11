@@ -375,6 +375,11 @@ class Config:
         if "." in name:
             node, seg = name.split(".", 1)
             if node in self.nodes:
+                n = self.nodes[node]
+                known = set(n.segments or {}) | {k for lay in n.layouts.values() for k in lay}
+                if seg not in known:
+                    raise ConfigError(f"target {name!r}: node {node!r} has no segment {seg!r} "
+                                      f"(it has {', '.join(sorted(known)) or 'none'}); target skipped")
                 return Target(name, "segment", nodes=(node,), segment=seg)
         raise ConfigError(f"unknown target {name!r} (not a node, node.segment, span or flood)")
 
