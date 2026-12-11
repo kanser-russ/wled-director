@@ -68,7 +68,7 @@ wled:
     lut: pixels_12v
     disabled: false       # usually goes up after Thanksgiving; set true until then
     kind: matrix
-    bri: 128
+    bri: 225
     # 400 LEDs as a 16 x 25 matrix, serpentine, starting bottom-left.
     # The wiring layout (serpentine, start corner) is set in the node's own
     # 2D settings; the director only needs the size, and checks it against
