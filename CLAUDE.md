@@ -26,7 +26,7 @@ systemd service on Russ's Ubuntu VM.
 ## The plan
 
 The full agreed design is in **`docs/show-config-design.md`** (read it
-first). In short: zones drive everything (scene > zone > target > node),
+first); a one-page quick reference for writing config is **`docs/cheat-sheet.md`**. In short: zones drive everything (scene > zone > target > node),
 looks are WLED JSON plus tags, one recursive merge with a fixed layer order,
 tags resolved after the merge with a Context and a per-scene PickMemory, one
 live `wildness` dial from Home Assistant, effect names resolved per node,
