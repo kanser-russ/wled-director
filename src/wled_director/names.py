@@ -129,6 +129,9 @@ class Names:
             raise ConfigError(f"{sorted(both)}: the same name is both a look and a menu; rename one")
 
     def find(self, sections: tuple[str, ...], name: str, ctx: tuple) -> str | None:
+        if name.startswith("shared."):  # explicit: the shared scope, past any show or scene name
+            rest = name[len("shared."):]
+            return rest if any(rest in self.items[s] for s in sections) else None
         for i in range(len(ctx), -1, -1):
             full = ".".join(ctx[:i] + (name,))
             for s in sections:
@@ -210,6 +213,17 @@ class _Rewriter:
         if isinstance(v, (list, tuple)):
             return [self.value(x, ctx, f"{at}[{i}]") for i, x in enumerate(v)]
         return v
+
+    def show_type(self, st: Mapping, ctx: tuple, at: str) -> dict:
+        """A show type; each scene resolves names from its own scope (ctx + scene key) first."""
+        out = {}
+        for k, v in st.items():
+            if k == "scenes" and isinstance(v, Mapping):
+                out[k] = {sk: (self.value(sp, ctx + (str(sk),), f"{at}.scenes.{sk}") if isinstance(sp, Mapping) else sp)
+                          for sk, sp in v.items()}
+            else:
+                out[k] = self.value(v, ctx, f"{at}.{k}")
+        return out
 
     def entry(self, e: Any, ctx: tuple, at: str) -> Any:
         """A zone entry: a map, or the shorthand `zone: look_name`."""
@@ -297,7 +311,7 @@ def apply_groups(tree: Mapping, look_meta: set) -> dict:
             if isinstance(st, Mapping):
                 group = st.get("group", key)
                 ctx = tuple(str(group).split(".")) if group else ()
-                st = rw.value(st, ctx, f"show_types.{key}")
+                st = rw.show_type(st, ctx, f"show_types.{key}")
             types[key] = st
         out["show_types"] = types
     return out

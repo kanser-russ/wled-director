@@ -163,6 +163,10 @@ def check(config_dir: str, seeds: int = 5) -> int:
         print(f"config error: {e}")
         return 78
     problems: list[str] = []
+    for note in config.scope_notes:
+        print(f"note: {note}")
+    for w in config.scope_warnings:
+        print(f"warning: {w}")
     # static checks
     for zname, z in config.zones.items():
         for t in z.targets:
@@ -182,7 +186,7 @@ def check(config_dir: str, seeds: int = 5) -> int:
 
             for it in items:
                 if isinstance(it, str) and to_rgb(it, config.colors) is None and lname.endswith(("pals",)) is False:
-                    problems.append(f"lists.{lname}: {it!r} isn't a colour in colors.yaml")
+                    problems.append(f"lists.{lname}: {it!r} isn't a colour in shows/_colors.yaml")
     # build every scene a few times
     built = 0
     for st in config.show_types:

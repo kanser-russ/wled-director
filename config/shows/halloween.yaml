@@ -39,6 +39,32 @@ studio:
     - { fx: Chase 3, pal: "* Colors Only", col: [purple, black, black], sx: 80, ix: 128 }
 
 
+## Show-level looks, menus and lists: any scene here may use them by bare name,
+## other shows by the full dotted name (shows/_shared.yaml has the shared ones).
+looks:
+  phase:                         # OLD preset: hw_phase (Halloween)
+    description: Slow plasma in the scene's primary color.
+    busyness: 25
+    motion: flow
+    fx: Plasma
+    pal: "* Colors Only"
+    col: [!pick primary, black, black]
+    sx: 45
+    ix: 55
+
+  candle_flicker:                   # NEW: replaces the four Halloween pumpkin blocks
+    description: Flickering orange candle glow, for the pumpkins.
+    busyness: 20
+    motion: flicker
+    fx: Fire Flicker
+    pal: "* Color Gradient"
+    col: [orange, black, black]
+    sx: !rand 238~18
+    ix: !rand 188~8
+
+lists:
+  trio:       [purple, green, orange]    # OLD: hw_trio (halloween colours, by group)
+
 scenes:
 
   phased_hw_trio_sngl_red:

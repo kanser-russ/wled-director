@@ -66,6 +66,229 @@ studio:
 #   halloween.phased_hw_trio_sngl_red: 100
 #   studio: 100
 
+## Show-level looks, menus and lists: any scene here may use them by bare name,
+## other shows by the full dotted name (shows/_shared.yaml has the shared ones).
+looks:
+  tree:                           # the pixel tree (2D) and its star
+    # 2D candidates from the design doc; untested on the tree.
+    rainbow_spiral:
+      description: Rainbow DNA spiral winding up the pixel tree (2D).
+      busyness: 60
+      motion: flow
+      dims: [2d]
+      own_palette: true
+      fx: DNA Spiral
+      pal: Rainbow
+      sx: !rand 90~30
+      # While this plays on the pixel tree, these suit the star.
+      companions:
+        star: { warm_sparkle: 40, rainbow_star: 30, solid_accent: 30 }
+
+    polar_lights:
+      description: Slow polar lights curtains in primary and secondary (2D).
+      busyness: 25
+      motion: flow
+      dims: [2d]
+      fx: Polar Lights
+      pal: "* Colors 1&2"
+      col: [!pick primary, !pick secondary, black]
+      sx: !rand 60~30
+
+    drift_2d:
+      description: Slowly drifting swirl in primary and neutral (2D).
+      busyness: 25
+      motion: flow
+      dims: [2d]
+      fx: Drift
+      pal: "* Colors 1&2"
+      col: [!pick primary, !pick neutral, black]
+      sx: !rand 60~30
+
+    soap_2d:
+      description: Soap-bubble color swirls in primary and secondary (2D).
+      busyness: 30
+      motion: flow
+      dims: [2d]
+      fx: Soap
+      pal: "* Colors 1&2"
+      col: [!pick primary, !pick secondary, black]
+      sx: !rand 60~30
+
+    sindots_2d:
+      description: Sine-wave dots twinkling in primary and neutral (2D).
+      busyness: 30
+      motion: twinkle
+      dims: [2d]
+      fx: Sindots
+      pal: "* Colors 1&2"
+      col: [!pick primary, !pick neutral, black]
+      sx: !rand 60~30
+
+    warm_sparkle:
+      description: Warm white sparkles - a gentle glitter, good for the star.
+      busyness: 20
+      motion: twinkle
+      fx: Sparkle
+      pal: 0
+      col: [warm_white, black, black]
+      sx: !rand 60~20
+
+    rainbow_star:
+      description: Rainbow washing over the star.
+      busyness: 40
+      motion: flow
+      own_palette: true
+      fx: Rainbow
+      pal: 0
+
+    pride_star:
+      description: Pride flag washing over the star.
+      busyness: 40
+      motion: flow
+      own_palette: true
+      fx: "Pride 2015"
+      pal: 0
+
+  angel:
+    # Every angel look has zones: [angel], so Studio only offers them for the
+    # angel and menus never hand them to another zone.
+    # Angel LEDs (from the old presets.yaml comment): 0-8,15 = skirt, 9 = head,
+    # 10 = hands, 11-14 = wings, with ledmap 0. The old presets below are copied
+    # exactly as WLED "i" arrays ([start, stop, colour] / [index, colour]).
+    pastels_1:                  # OLD preset: angel_pastels_1
+      description: Soft pastels - pale blue skirt, pink hands and wings, cream top.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, D0D0FF, 10, 13, FFD0D0, 14, FFF0D0, 15, FFF0D0] }
+
+    pastels_2:
+      description: Soft pastels - pink skirt, pale blue hands and wings, cream top.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, FFD0D0, 10, 13, D0D0FF, 14, FFF0D0, 15, FFF0D0] }
+
+    warm_white:
+      description: All warm white.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 13, FFF0E0, 14, FFF0D0, 15, FFF0D0] }
+
+    pure_white:
+      description: All pure white.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 13, FFFFFF, 14, FFF0E0, 15, FFF0E0] }
+
+    rgb_1:
+      description: Green skirt, blue wings, red top.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, 00FF00, 10, 13, 0000FF, 14, FF0000, 15, FF0000] }
+
+    rgb_2:
+      description: Red skirt, blue wings, green top.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, FF0000, 10, 13, 0000FF, 14, 00FF00, 15, 00FF00] }
+
+    rgw_1:
+      description: Red skirt, green wings, white top.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, FF0000, 10, 13, 00FF00, 14, FFF0F0, 15, FFF0F0] }
+
+    rgw_2:
+      description: Green skirt, red wings, white top.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      seg: { i: [0, 9, 00FF00, 10, 13, FF0000, 14, FFF0F0, 15, FFF0F0] }
+
+    two_tone:                   # NEW: one look for the six above, colours from the scheme
+      description: Skirt in the scene's primary, wings in its accent, warm white head and hands.
+      zones: [angel]
+      busyness: 0
+      motion: static
+      # "parts" are named LED groups from nodes.yaml (the part ranges there are
+      # a guess from the old comment; check them on the angel).
+      parts:
+        skirt: !pick primary
+        wings: !pick accent           # falls back to secondary/primary if the scheme has no accent
+        head:  warm_white
+        hands: warm_white
+
+    match_trees:                # OLD: angel_match_skirt (copy: tree-in on the skirt)
+      description: Skirt copies whatever the trees are playing, warm white top.
+      zones: [angel]
+      busyness: 0~20
+      motion: static
+      layout: skirt                   # segments, because the skirt runs an effect
+      transition: 20
+      seg:
+        # !copy reads the resolved state of another zone's first target.
+        - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Skirt }
+        - { n: Top, fx: Solid, pal: 0, col: [warm_white, black, black] }
+
+    match_wings:                # OLD: angel_match_wings (copy: tree-in on the wings)
+      description: Wings copy whatever the trees are playing, warm white skirt and top.
+      zones: [angel]
+      busyness: 0~20
+      motion: static
+      layout: wings
+      transition: 20
+      seg:
+        - { n: Skirt, fx: Solid, pal: 0, col: [warm_white, black, black] }
+        - !copy { zone: trees, keys: [fx, pal, col, sx, ix, rev, mi], into: Wings }
+        - { n: Top,   fx: Solid, pal: 0, col: [warm_white, black, black] }
+
+    wings_effect:               # NEW: any effect on the wings
+      description: Twinkling wings in primary and white, neutral skirt, warm white top.
+      zones: [angel]
+      busyness: 30
+      motion: twinkle
+      layout: wings
+      seg:
+        - { n: Skirt, fx: Solid, col: [!pick neutral, black, black] }
+        - { n: Wings, fx: Twinklefox, pal: "* Colors 1&2",
+            col: [!pick primary, white, black], sx: !rand 80~30 }
+        - { n: Top,   fx: Solid, col: [warm_white, black, black] }
+
+menus:
+  tree:
+    star:                           # NEW, the star on top of the pixel tree
+      solid_accent: 60
+      warm_sparkle: 40
+
+  angel:
+    still:                          # OLD: lists.presets.angel_still_neutral
+      pastels_1: 50
+      pastels_2: 50
+      warm_white: 80
+      pure_white: 80
+      match_trees: 40           # OLD: angel_match_skirt
+      match_wings: 40
+      two_tone: 0               # NEW, parked until the parts ranges are checked
+      wings_effect: 0           # NEW, parked
+
+    moving:                         # OLD: lists.presets.angel_moving_neutral
+      warm_white_blends: 90
+      twinklefox_whites: 70
+
+    still_rgw:                      # OLD: lists.presets.angel_still_rgw
+      rgw_1: 90
+      rgw_2: 90
+
+    still_rgb:                      # OLD: lists.presets.angel_still_rgb
+      rgb_1: 80
+      rgb_2: 80
+
 scenes:
 
   # ===================================================================

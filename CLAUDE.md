@@ -54,6 +54,7 @@ Phases:
 | `tags.py` | YAML loader (`!include`, on/off keys fixed) and tags: Rand, Chance, Pick, Hue, Drift, Copy, Replace; bands |
 | `frozen.py` | FrozenDict / freeze: loaded config is read-only |
 | `config.py` | `load_config()` -> `Config` with typed Node/Flood/Zone/Target views |
+| `scopes.py` | scene > show > shared scopes: folds show/scene `looks/menus/schemes/lists` and `shared:` into dotted groups before names.py; shadow warnings, `overrides:`, `scene_private` |
 | `names.py` | nested groups in looks/menus/lists/colors: flattened to dotted names, short names rewritten at load |
 | `merge.py` | the one recursive `merge()` (seg by name/position, col by slot, ~ deletes, Layered tags) |
 | `resolve.py` | `Context`, `PickMemory` (slots, dependents, reroll), `resolve()` |
@@ -137,6 +138,11 @@ checks the real `config/`). Run `wled-director check` after any config change.
   binary sensor. The old read-only Wildness sensor is removed. Russ deleted his
   hand-written YAML sensors (same unique_ids as discovery's show_type/show_name).
   `settings.default_wildness` / `default_drift` (blank = none / follows wildness) are used until HA sends a value.
+- Scopes (Russ 2026-12-15): looks/menus/schemes/lists at scene, show and shared level; bare names fall through
+  scene > show > shared, `shared.x` explicit; scene-local items are private (not in Studio). Files: `shows/_shared.yaml`,
+  `shows/_colors.yaml`; `_` = not a show. `config/_template.yaml` (not loaded) explains every key, `tests/test_template.py`
+  keeps it complete. `shows/xmas_v2.yaml` is Russ's sandbox: a commented copy of the template's show part; don't write
+  scenes into it. Verify config moves with `scripts/config_snapshot.py` before/after (must be identical).
 - Nested groups (looks, menus, lists, colors): dotted full names, short names
   resolve own group > up > top, show type `group:` for scenes, max 3 deep,
   errors on unknown names. Groups: `xmas.angel`, `xmas.tree`, `halloween`.
@@ -189,7 +195,7 @@ checks the real `config/`). Run `wled-director check` after any config change.
 - Every shipped scene has a best-guess `name`/`description` (Dec 2026), written from
   the config, not from watching the lights.
 - The angel's `parts:` ranges are a guess from an old comment, so the new
-  parts-based angel looks are weight 0 in `menus.yaml`; the old exact "i" presets are used.
+  parts-based angel looks are weight 0 in the shared menus; the old exact "i" presets are used.
 - Flood LUT blending: normalised RGB, inverse squared distance, `reach` 120
   pull to no correction, `replace_within` 24; a flood uses the table of its
   `lut:` group (no key = none). Defaults are guesses to tune.

@@ -1,0 +1,50 @@
+## =====================================================================
+## shows/xmas_v2.yaml  -  sandbox for new Christmas shows. A copy of the show
+## section of config/_template.yaml (every key explained there). Uncomment
+## what you need. Only name and group are live; no scenes yet.
+## Try one: HA Show Type = Christmas v2 + Hold Scene, or
+##   wled-director dry-run -t xmas_v2 -s <scene>
+## =====================================================================
+
+name: Christmas v2                  # shown in HA
+# description: One line.
+group: xmas_v2                      # prefix of this show's own looks/menus/...: xmas_v2.name. default: the key
+# knobs: { matrix_2d: 30 }            # overrides for every scene here
+# defaults:                           # for zones a scene doesn't mention
+#   scheme: traditional
+#   fallback: { look: twinklefox_whites }
+#   zones:
+#     angel: { look: angel.still }    # a zone entry (see below)
+# studio:                             # Studio's blank-canvas starting layer for this show: a look-shaped map
+#   fx: Chase 3
+# include:                            # scenes from other shows join this rotation as % of their own weight
+#   halloween.*: 20                   # every scene
+#   halloween.candle: 100             # one scene. 0 = keep but never pick. `studio` = saved Studio scenes
+# looks: menus: schemes: lists: overrides:    # show scope, as above
+# scenes:
+#   porch_glow:                       # the key is what Hold Scene and dry-run use
+#     name: Porch Glow                # Title Case, US spelling, commas for lists, " - " for elaboration
+#     description: One line.
+#     weight: 50                      # relative odds. 0 = never
+#     duration: 150                   # seconds
+#     scheme: porch_two               # scene's own schemes: first, then the show's, then shared
+#     wildness: 40                    # manual busyness rating. default: the busiest zone's looks
+#     fixed: true                     # plays exactly as written: no bands, no animate. still weighted
+#     knobs: { cooldown: 0 }          # overrides for this scene
+#     rules: { own_palette_max: 2 }
+#     global: { transition: 75 }      # flat keys applied to EVERY zone in the scene (layer after look, before zone wled)
+#     looks: menus: schemes: lists: overrides:     # scene scope: private to this scene
+#     zones:                          # order matters: later zones stack on top of earlier ones that overlap
+#       eaves:    { look: xmas_white }               # a look or menu name
+#       trees:    { copy: eaves }                    # mirror another zone's fully resolved state (re-copied every tick)
+#       angel:    { look: angel.still, chance: 50 } # chance: % of scenes the zone plays in. 100 = always
+#       uplights: { col: !pick secondary, bri: 128, chance: 100 }   # flat keys directly on the entry
+#       star:     { look: { warm_sparkle: 60, solid: 40 }, vary: target }   # inline menu; vary as in zones.yaml
+#       pumpkins: { look: candle, on_strip: { sx: 200 }, on_matrix: { fx: Plasma }, parts: { skirt: white },
+#                   wled: { seg: [{ n: Main, fx: Solid }] }, knobs: { freedom: 0 }, rules: { }, name: x, description: x }
+#       # (wled: is the long form; name and description are documentation only)
+#     animate:
+#       every: 50                     # seconds; a !rand band works: !rand [10, 60]. leave out = no animate
+#       reroll: [primary]             # forget these picks (and what derives from them) each tick
+#       global: { transition: 20 }    # flat keys for every zone at the tick
+#       zones: { eaves: { sx: !rand 150~40 } }   # per-zone tick changes. animate can't touch bri

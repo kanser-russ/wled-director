@@ -144,7 +144,8 @@ class Studio:
         return FLOOD if all(t in self.d.config.floods for t in z.targets) else PIXEL
 
     def looks(self) -> list[str]:
-        return sorted(self.d.config.looks)
+        private = self.d.config.scene_private  # one scene's own looks: not for Studio
+        return sorted(n for n in self.d.config.looks if n not in private)
 
     def zone_looks(self, zone: str | None) -> list[str]:
         """Looks offered for a zone: a look's `zones:` list limits where it

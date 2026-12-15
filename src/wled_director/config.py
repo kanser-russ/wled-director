@@ -16,6 +16,7 @@ from .flood_lut import DEFAULT_REACH, DEFAULT_REPLACE_WITHIN, FloodLut, distance
 from .flat import ROOT_KEYS, SEG_KEYS
 from .frozen import FrozenDict, freeze
 from .merge import merge
+from . import scopes
 from .names import apply_groups
 from .tags import ConfigError, load_file
 
@@ -32,7 +33,7 @@ ENTRY_META = {
 # Director-only keys on a scene.
 SCENE_META = {
     "name", "description", "weight", "duration", "scheme", "zones", "animate", "global",
-    "knobs", "fixed", "rules", "wildness",
+    "knobs", "fixed", "rules", "wildness", "looks", "menus", "schemes", "lists", "overrides",
 }
 NODE_KINDS = ("string", "strip", "matrix")
 
@@ -134,6 +135,10 @@ class Config:
         self.path = path
         # Studio captures (studio_file.py): a broken or clashing side file is
         # reported (studio_error) and left out, never a reason not to start.
+        # scopes (scopes.py): shared / show / scene looks, menus, schemes, lists become groups
+        tree, scope_info = scopes.apply(tree)
+        self.scope_warnings: list[str] = scope_info.warnings
+        self.scope_notes: list[str] = scope_info.notes
         st_cfg = (tree.get("settings") or {}).get("studio") or {}
         self.studio_path = os.path.join(path, str(st_cfg.get("file", "studio.yaml")))
         self.studio_error: str | None = None
@@ -167,6 +172,11 @@ class Config:
         self.looks: Mapping = t.get("looks") or FrozenDict()
         self.menus: Mapping = t.get("menus") or FrozenDict()
         self.show_types: Mapping = t.get("show_types") or FrozenDict()
+        # looks and menus only one scene may use (Studio doesn't offer them)
+        self.scene_private: frozenset[str] = frozenset(
+            n for n in list(self.looks) + list(self.menus)
+            if any(n.startswith(p) for p in scope_info.scene_prefixes)
+        )
 
         nodes_cfg = t.get("nodes") or FrozenDict()
         self.nodes: dict[str, Node] = {}
@@ -305,7 +315,7 @@ class Config:
         if data["looks"]:
             looks = dict(tree.get("looks") or {})
             if "studio" in looks:
-                raise ConfigError(f"{self.studio_path}: looks.yaml already has a 'studio' entry; captured looks left out")
+                raise ConfigError(f"{self.studio_path}: the shared looks already have a 'studio' entry; captured looks left out")
             looks["studio"] = dict(data["looks"])
             out["looks"] = looks
         if data["schemes"]:

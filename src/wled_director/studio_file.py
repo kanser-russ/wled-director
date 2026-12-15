@@ -14,7 +14,7 @@ marker comments:
 Saving a capture with the same key replaces only what's between its
 markers; Delete removes the block. Anything written outside the blocks is
 kept as it is. Entries are plain YAML (no ~, no !copy) so they can be moved
-into looks.yaml / schemes.yaml / a show file by hand once vetted.
+into shows/_shared.yaml or a show file by hand once vetted.
 
 At load (config.py) the sections become:
   looks    -> the "studio" look group (studio.<key>)
@@ -44,7 +44,7 @@ HEADER = """\
 ## between those lines; anything you write outside them is kept.
 ## Looks load as studio.<key>, schemes as studio.<key>, scenes as the
 ## "studio" show type. Vet a capture, add busyness/motion, then move it into
-## looks.yaml / schemes.yaml / a show file by hand and Delete it here.
+## shows/_shared.yaml or a show file by hand and Delete it here.
 ## =====================================================================
 """
 

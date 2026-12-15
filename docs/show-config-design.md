@@ -24,13 +24,44 @@ knob, and every knob has an "off" value that plays exactly as written.
 |---|---|
 | `nodes.yaml` | hardware only: WLED nodes, segments/geometry, layouts, parts, spans, floods |
 | `zones.yaml` | which targets move together, `follows`, zone defaults |
-| `colors.yaml`, `lists.yaml`, `schemes.yaml` | named colours, pick lists, colour schemes (roles) |
-| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags + busyness), weighted menus of looks |
-| `shows/*.yaml` | show types (xmas, halloween, ...) holding scenes |
+| `shows/_colors.yaml` | named colours |
+| `shows/_shared.yaml` | `looks`, `menus`, `schemes`, `lists` every show can use (shared scope) |
+| `shows/*.yaml` | show types (xmas, halloween, ...): their own looks/menus/schemes/lists, and scenes |
+| `_template.yaml` | not loaded: every key explained (a test keeps it complete) |
 | `_config.yaml` | settings, mqtt, knobs, rules, defaults, and the !includes |
 | `secrets.yaml` | git-ignored: MQTT login, syslog host |
 
 Vocabulary: show type (xmas) > scene (one entry in shows/xmas.yaml) > zone > target > node.
+
+## Scopes: scene > show > shared (added 2026-12-15, Russ)
+
+Looks, menus, schemes and lists live at three levels, so one idea isn't spread
+over several files:
+
+| Scope | Where | Full name | Who can use it |
+|---|---|---|---|
+| scene | `looks:` etc. inside a scene | `<group>.<scene>.<name>` | that scene only (Studio can't see it) |
+| show | `looks:` etc. at the top of a show file | `<group>.<name>` | every scene of the show; others by full name |
+| shared | `shows/_shared.yaml` (`shared:` in `_config.yaml`) | `<name>` | everyone |
+
+- A bare name falls through scene > show (its sub-groups first) > shared, the
+  existing groups rule with two more levels. Dotted names are explicit;
+  `shared.name` always reaches the shared one. Scheme names follow the same
+  rule (scene `scheme:` and show `defaults.scheme`).
+- Shadowing (a narrower name equal to a wider one) warns in `check`, unless
+  the block lists the name in `overrides: [name]`; a listed name that shadows
+  nothing warns too.
+- `scopes.py` folds the three levels into the dotted groups `names.py`
+  already flattens, before anything else loads, so the engine still sees only
+  full names. An included scene (`include:`) keeps its home names and plays the
+  same anywhere.
+- A leading `_` marks a file that is not a show (`_config.yaml`,
+  `shows/_shared.yaml`, `shows/_colors.yaml`, `_template.yaml`).
+- Old top-level `looks:/menus:/schemes:/lists:` in `_config.yaml` still load
+  (merged into shared, with a note). `scripts/scope_config.py` did the
+  conversion; `scripts/config_snapshot.py` before/after was byte-identical
+  (56 scenes x 6 seeds, loaded looks/menus/lists/schemes/colors included).
+- The scene key `global:` (flat keys for every zone) is unrelated and unchanged.
 
 ## Groups and names (added 2026-12-02, Russ's call)
 

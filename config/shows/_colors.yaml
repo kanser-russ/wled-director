@@ -1,4 +1,4 @@
-## colors.yaml  -  names usable anywhere a colour goes.
+## shows/_colors.yaml  -  names usable anywhere a colour goes.
 ## A colour can also be written as [r, g, b] or a hex string "FF8800".
 ##
 ## Groups: a map of items is a group, so names can nest (at most 3 deep):

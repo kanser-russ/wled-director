@@ -17,9 +17,10 @@ The configuration logic is quite wild, the entire project could use a rewrite.  
 | `_config.yaml` | settings, MQTT, knobs, rules, defaults, and the includes |
 | `nodes.yaml` | hardware: WLED nodes, segments, layouts, spans, floods |
 | `zones.yaml` | what moves together, `follows`, zone defaults |
-| `colors.yaml`, `lists.yaml`, `schemes.yaml` | colours, pick lists, colour schemes |
-| `looks.yaml`, `menus.yaml` | reusable looks (WLED JSON + tags), weighted menus; both can nest in groups (`xmas.angel.still`) |
-| `shows/*.yaml` | show types and their scenes (every old scene is ported under its old key) |
+| `shows/_colors.yaml` | named colours |
+| `shows/_shared.yaml` | looks, menus, schemes and pick lists every show can use (groups nest: `xmas.angel.still`) |
+| `shows/*.yaml` | show types: their own looks/menus/schemes/lists, and scenes (which can have their own too) |
+| `_template.yaml` | not loaded: every key explained, with crude examples. `shows/xmas_v2.yaml` is a blank copy to start from |
 
 The old engine stays on `main`. To compare, keep it in its own checkout and
 run the two side by side (see "Running beside the old version" below).

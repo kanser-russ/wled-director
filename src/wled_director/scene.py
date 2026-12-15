@@ -145,7 +145,7 @@ class Scene:
         for sch in (self.type_defaults.get("scheme"), config.defaults.get("scheme")):
             if isinstance(sch, str):
                 if sch not in config.schemes:
-                    raise ConfigError(f"default scheme {sch!r} isn't in schemes.yaml")
+                    raise ConfigError(f"default scheme {sch!r} isn't a scheme (shows/_shared.yaml or the show's schemes:)")
                 sch = config.schemes[sch]
             if sch:
                 fallback_schemes.append(sch)
