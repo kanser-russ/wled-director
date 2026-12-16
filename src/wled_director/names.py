@@ -283,7 +283,11 @@ def apply_groups(tree: Mapping, look_meta: set) -> dict:
             out[section] = flat
 
     if tree.get("schemes") is not None:
-        out["schemes"] = rw.value(tree["schemes"], (), "schemes")
+        # a show's or scene's scheme (xmas_v2.blue_white or xmas_v2.scene.name) finds lists and
+        # colours in its own scope first, like everything else in that show or scene
+        out["schemes"] = {k: rw.value(v, tuple(str(k).split(".")[:-1]), f"schemes.{k}")
+                          for k, v in tree["schemes"].items()} if isinstance(tree["schemes"], Mapping) \
+            else rw.value(tree["schemes"], (), "schemes")
     if tree.get("defaults") is not None:
         out["defaults"] = rw.value(tree["defaults"], (), "defaults")
     if isinstance(tree.get("zones"), Mapping):

@@ -178,3 +178,15 @@ def test_studio_hides_scene_private_looks():
 def test_group_must_be_a_name():
     with pytest.raises(ConfigError, match="group: must be a plain name"):
         make_config(BASE.replace("    group: v2\n", "    group: { v2: { scenes: {} } }\n") % ("", ""))
+
+
+def test_scene_scheme_finds_scene_list_by_short_name():
+    c = cfg(scenes="""s3:
+        scheme: duo
+        lists: { pair: [red, green] }
+        schemes: { duo: { primary: !pick pair, secondary: !pick { from: pair, next: true } } }
+        zones: { one: { look: solid, col: [!pick primary, !pick secondary] } }""")
+    sch = c.schemes["v2.s3.duo"]
+    assert sch["primary"].arg == "v2.s3.pair"
+    s = Scene(c, "v2", "s3", rng=random.Random(2))
+    assert {s.roles()["primary"], s.roles()["secondary"]} == {"#ff0000", "#00ff00"}
