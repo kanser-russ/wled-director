@@ -6,45 +6,81 @@
 ##   wled-director dry-run -t xmas_v2 -s <scene>
 ## =====================================================================
 
-name: Christmas v2                  # shown in HA
-# description: One line.
-group: xmas_v2                      # prefix of this show's own looks/menus/...: xmas_v2.name. default: the key
-# knobs: { matrix_2d: 30 }            # overrides for every scene here
-# defaults:                           # for zones a scene doesn't mention
-#   scheme: traditional
-#   fallback: { look: twinklefox_whites }
-#   zones:
-#     angel: { look: angel.still }    # a zone entry (see below)
-# studio:                             # Studio's blank-canvas starting layer for this show: a look-shaped map
-#   fx: Chase 3
-# include:                            # scenes from other shows join this rotation as % of their own weight
-#   halloween.*: 20                   # every scene
-#   halloween.candle: 100             # one scene. 0 = keep but never pick. `studio` = saved Studio scenes
-# looks: menus: schemes: lists: overrides:    # show scope, as above
-# scenes:
-#   porch_glow:                       # the key is what Hold Scene and dry-run use
-#     name: Porch Glow                # Title Case, US spelling, commas for lists, " - " for elaboration
-#     description: One line.
-#     weight: 50                      # relative odds. 0 = never
-#     duration: 150                   # seconds
-#     scheme: porch_two               # scene's own schemes: first, then the show's, then shared
-#     wildness: 40                    # manual busyness rating. default: the busiest zone's looks
-#     fixed: true                     # plays exactly as written: no bands, no animate. still weighted
-#     knobs: { cooldown: 0 }          # overrides for this scene
-#     rules: { own_palette_max: 2 }
-#     global: { transition: 75 }      # flat keys applied to EVERY zone in the scene (layer after look, before zone wled)
-#     looks: menus: schemes: lists: overrides:     # scene scope: private to this scene
-#     zones:                          # order matters: later zones stack on top of earlier ones that overlap
-#       eaves:    { look: xmas_white }               # a look or menu name
-#       trees:    { copy: eaves }                    # mirror another zone's fully resolved state (re-copied every tick)
-#       angel:    { look: angel.still, chance: 50 } # chance: % of scenes the zone plays in. 100 = always
-#       uplights: { col: !pick secondary, bri: 128, chance: 100 }   # flat keys directly on the entry
-#       star:     { look: { warm_sparkle: 60, solid: 40 }, vary: target }   # inline menu; vary as in zones.yaml
-#       pumpkins: { look: candle, on_strip: { sx: 200 }, on_matrix: { fx: Plasma }, parts: { skirt: white },
-#                   wled: { seg: [{ n: Main, fx: Solid }] }, knobs: { freedom: 0 }, rules: { }, name: x, description: x }
-#       # (wled: is the long form; name and description are documentation only)
-#     animate:
-#       every: 50                     # seconds; a !rand band works: !rand [10, 60]. leave out = no animate
-#       reroll: [primary]             # forget these picks (and what derives from them) each tick
-#       global: { transition: 20 }    # flat keys for every zone at the tick
-#       zones: { eaves: { sx: !rand 150~40 } }   # per-zone tick changes. animate can't touch bri
+name: Christmas v2                  # friendly name shown in HA's Show Type select and the scene sensor
+# description: One line.              # what this show is, shown in HA
+group: xmas_v2                      # name prefix for this show's own looks/menus/schemes/lists: xmas_v2.<name>. default: the show key
+# knobs:                              # knobs for every scene in this show (beats _config.yaml, a scene's knobs: beat this)
+#   matrix_2d: 30                     #   e.g. 30% of default/follow looks on the pixel tree become 2D looks
+# defaults:                           # what zones get when a scene doesn't mention them (beats zones.yaml default:)
+#   scheme: traditional               #   scheme for color roles a scene's scheme doesn't define (beats _config defaults.scheme)
+#   fallback: { look: twinklefox_whites }   #   look played on a node that lacks a look's effect (after the look's and node's own fallback)
+#   zones:                            #   per-zone default entries, same keys as a scene's zone entry (below)
+#     angel: { look: angel.still }    #     the angel plays angel.still whenever a scene leaves it out
+#     star:  { chance: 0 }            #     the star stays dark unless a scene lights it
+# studio:                             # Studio's blank-canvas layer for this show (a look-shaped map under looks you pick)
+#   fx: Chase 3                       #   e.g. template looks with no colors of their own get this effect and colors
+#   col: [red, green, white]          #   ...and these colors
+# include:                            # scenes from OTHER shows join this show's rotation, at a % of their own weight
+#   halloween.*: 20                   #   every Halloween scene, at 20% of its weight
+#   xmas.candy_cane: 100              #   one classic scene, as is. 0 = listed but never picked. `studio` = saved Studio scenes
+#
+# # ---- show scope: available to every scene in THIS show by bare name; other shows use xmas_v2.<name> ----
+# # ---- lookup order for a bare name: scene's own > this show's (sub-groups first) > shared (shows/_shared.yaml) ----
+# looks:                              # this show's looks (same keys as shared looks above)
+#   warm_glow: { fx: Breathe, col: [warm_white, black, black], sx: 40 }   #   -> xmas_v2.warm_glow, scenes say look: warm_glow
+# menus:                              # this show's menus: weighted lists of looks (any scope)
+#   cozy: { warm_glow: 60, twinklefox_whites: 40 }   #   -> xmas_v2.cozy; mixes a show look and a shared look
+# schemes:                            # this show's color schemes (roles rolled once per scene)
+#   candy: { primary: red, secondary: white }   #   -> xmas_v2.candy; a scene says scheme: candy
+# lists:                              # this show's pick lists for !pick
+#   cozy_colors: [warm_white, orange, red]   #   -> xmas_v2.cozy_colors; !pick cozy_colors
+# overrides: [solid]                  # names in THIS show that deliberately hide a shared one of the same name (no warning)
+#
+# scenes:                             # the scenes of this show; the random scheduler picks among them by weight
+#   porch_glow:                       # scene key: what Hold Scene, dry-run -s and HA's scene sensor use
+#     name: Porch Glow                #   friendly name: Title Case, US spelling, commas for lists, " - " for elaboration
+#     description: One line.          #   what plays, shown in HA
+#     weight: 50                      #   relative odds of being picked. 0 = never
+#     duration: 150                   #   seconds before the next scene. default: settings.default_duration
+#     scheme: porch_two               #   color scheme: this scene's own schemes: first, then the show's, then shared
+#     wildness: 40                    #   manual busyness rating 0..100 for the Wildness gate. default: busiest zone's looks
+#     fixed: true                     #   plays exactly as written: freedom 0, no animate, no 2D swaps. still weighted
+#     knobs: { hue_memory: 90 }       #   knobs for this scene only (beats the show's and _config's)
+#     global: { transition: 75 }      #   flat WLED keys put on EVERY zone in this scene (after the look, before zone keys)
+#     # rules:                        #   accepted but not used on a scene yet: write knobs: { rules: off } instead
+#
+#     # ---- scene scope: private to THIS scene (other scenes and Studio can't see them); full name xmas_v2.porch_glow.<name> ----
+#     looks:                          #   this scene's own looks; win over show and shared looks of the same name
+#       slow_pulse: { fx: Breathe, sx: 40, col: [!pick primary, black, black] }   #     zones here say look: slow_pulse
+#     menus:                          #   this scene's own menus
+#       porch_mix: { slow_pulse: 70, warm_glow: 30 }   #     scene look + show look
+#     schemes:                        #   this scene's own schemes
+#       porch_two: { primary: { hue: random }, secondary: { hue: { from: primary, shift: 150 } } }   #     used by scheme: above
+#     lists:                          #   this scene's own pick lists
+#       porch_colors: [red, white]    #     !pick porch_colors
+#     overrides: [warm_glow]          #   names here that deliberately hide a show or shared one (no warning)
+#
+#     zones:                          #   what each zone plays. Order matters: later zones paint over earlier ones they overlap
+#       eaves: { look: porch_mix }    #     a look or menu name (any scope)
+#       trees: { copy: eaves }        #     mirror another zone's fully resolved state (re-copied every tick)
+#       angel:                        #     every zone entry key, one per line:
+#         look: angel.still           #       look or menu name, or an inline menu { a: 60, b: 40 }
+#         copy: trees                 #       start from another zone's resolved state (look: then layers on top)
+#         chance: 50                  #       % of scenes this zone plays in. 100 = always, 0 = off
+#         vary: target                #       each target rolls its own !rand (colors stay scene-wide)
+#         col: [white]                #       flat WLED keys right on the entry override the look (fx sx ix pal col bri...)
+#         on_strip: { sx: 200 }       #       extra keys only on strip/string nodes
+#         on_matrix: { fx: Plasma }   #       extra keys only on matrix nodes
+#         parts: { skirt: white }     #       color named LED groups from nodes.yaml parts:
+#         wled: { seg: [{ n: Main, fx: Solid }] }   #       long WLED form, for per-segment changes
+#         knobs: { freedom: 0 }       #       knobs for this zone only (beats the scene's)
+#         rules: false                #       this zone's menu pick ignores the rules
+#         name: Angel                 #       documentation only
+#         description: Still angel.   #       documentation only
+#       uplights: { col: !pick secondary, bri: 128, chance: 100 }   #     floods take col and bri
+#     animate:                        #   timed changes while the scene plays. leave out = holds still
+#       every: 50                     #     seconds between ticks; a band works: !rand [10, 60]
+#       reroll: [primary]             #     forget these picks (and what derives from them) each tick
+#       global: { transition: 20 }    #     flat keys put on every zone at each tick
+#       zones:                        #     per-zone changes at each tick
+#         eaves: { sx: !rand 150~40 } #       e.g. eaves speed rerolls each tick. animate can't touch bri

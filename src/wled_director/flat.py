@@ -6,7 +6,8 @@ A flat set is rewritten into the one-segment form the resolver already
 understands (`seg: [ {...} ]`), so merge order, wildness, picks, fallbacks,
 LUTs and the 2D checks all see what they always saw. The old forms still load.
 
-  flat keys    fx pal col sx ix c1 c2 c3 o1 o2 o3 mi rev bm si spc grp bri
+  flat keys    fx pal col sx ix c1 c2 c3 o1 o2 o3 mi rev bm si spc grp bri, and the
+               rest of WLED's segment keys (of frz cct set sel rY mY tp m12 rpt fxdef lx ly)
                (segment keys; `bri` is the SEGMENT brightness)
   root keys    transition on ps ... stay at the node root; master brightness is
                never set from a look, zone, scene or animate (nodes.yaml bri:
@@ -23,9 +24,13 @@ from typing import Any
 SEG_KEYS = (
     "fx", "pal", "col", "sx", "ix", "c1", "c2", "c3", "o1", "o2", "o3",
     "mi", "rev", "bm", "si", "spc", "grp", "bri",
+    # the rest of WLED's segment keys (JSON API "seg" object), passed straight through
+    "of", "frz", "cct", "set", "sel", "rY", "mY", "tp", "m12", "rpt", "fxdef", "lx", "ly",
 )
-# Node-root WLED keys a layer may carry (anything else flat is flagged).
-ROOT_KEYS = ("transition", "on", "ps", "pl", "nl", "tt", "lor", "mainseg", "udpn", "ledmap", "tb", "v")
+# Node-root WLED keys a layer may carry (anything else flat is flagged). Root
+# `bri` (master) is never sent from a layer: nodes.yaml bri x Brightness Scale.
+ROOT_KEYS = ("transition", "on", "ps", "pl", "nl", "tt", "lor", "mainseg", "udpn", "ledmap", "tb", "v",
+             "psave", "pdel", "playlist", "rb", "live", "time", "rmcpal", "np", "ccnf")
 # Allowed alongside the flat keys in a segment entry (not flat keys themselves).
 SEG_ENTRY_KEYS = ("n", "id", "i", "start", "stop", "startY", "stopY", "sel", "frz", "cct", "on")
 
