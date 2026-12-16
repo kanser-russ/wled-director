@@ -13,7 +13,7 @@
 ##   shows/_colors.yaml    named colors
 ##   shows/_shared.yaml    looks, menus, schemes, lists everything can use
 ##   shows/<show>.yaml     one show type each: its own looks/menus/..., and scenes
-##   studio.yaml, flood_lut.yaml, review_log.yaml, secrets.yaml
+##   studio.yaml, flood_lut.yaml (color tables for every LUT group, pixels and floods), review_log.yaml, secrets.yaml
 ##                         written by the director or secret; git-ignored
 ##   A leading _ means "not a show". Show files have none.
 ##
@@ -48,15 +48,19 @@
 #   default_duration: 150          # seconds, for scenes without duration:
 #   http_timeout: 3                # seconds per WLED request
 #   sync_timebase: true            # same tb to every node at scene start. off = each runs free
-#   flood_lut:   { file: flood_lut.yaml, reach: 120, replace_within: 24 }   # reach: off = every colour uses the pairs
-#   calibration:                   # flood/pixel color calibration from HA
+#   flood_lut:                     # color correction tables (LUT groups) for floods AND pixel nodes/segments.
+#                                  #   (named flood_ from when only floods had one; the rename sweep will fix it)
+#     file: flood_lut.yaml         #   the tables, written by calibration, git-ignored
+#     reach: 120                   #   colors farther than this (RGB distance) from every pair fade to no correction. off = always correct
+#     replace_within: 24           #   a new capture this close to an existing pair replaces it. 0 = only exact
+#   calibration:                   # color calibration from HA: match a flood, a pixel node or a segment to a reference pixel node
 #     discovery: true              # announce its HA entities
-#     lut: melpro_floods           # starting LUT group, flood and reference node (HA's selects win after)
-#     flood: rgb-1                 #   starting flood to calibrate
-#     node: porch                  #   starting reference pixel node
+#     lut: melpro_floods           #   starting LUT group (any group: melpro_floods, hue_bulbs, pixels_12v...). HA's selects win after
+#     flood: rgb-1                 #   starting target to calibrate: a flood, a node or node.Segment in that group (key still says flood)
+#     node: porch                  #   starting reference pixel node (one in no LUT group, it is the color truth)
 #     timeout: 30                  # minutes, then it ends itself. off = never
 #     pixel_bri: 128               # reference node brightness
-#     flood_bri: 225               # starting flood brightness. default: its correct: bri
+#     flood_bri: 225               #   starting brightness of the target being calibrated (key still says flood). default: its correct: bri
 #     colors: [red, green, blue]   # test colors. default: every named color
 #   review_log:                    # Mark for Review button
 #     discovery: true              #   announce the button in HA
@@ -177,8 +181,8 @@
 #     bri: 255                       # MASTER brightness, times Brightness Scale %. missing = 255
 #     disabled: false                # true = skipped completely, no requests, no warnings
 #     fallback: twinklefox_whites    # look played here when a look's effect is missing on this node
-#     lut: pixels_12v                # color group for the whole node (no key = no color correction)
-#     luts: { Star: off, Tree: pixels_12v }    # per segment; beats lut:
+#     lut: pixels_12v                # LUT group for the whole node: same tables and calibration as floods (no key = no correction)
+#     luts: { Star: off, Tree: pixels_12v }    # LUT group per segment; beats lut:. Corrects color slots and parts, not WLED palettes
 #     all_segment: All               # name of a whole-node segment (list it FIRST in segments: so it is id 0).
 #                                    #   Off unless a zone targets node.All. Lets HA's light entity drive the node.
 #     node_uses_all: true            # a zone on the bare node name drives All (parts off). needs all_segment
@@ -195,7 +199,7 @@
 # floods:                            # MQTT lights (BLE floods, Hue)
 #   rgb-1:                         # flood name: zones target it as rgb-1
 #     topic: wled_director/floods/rgb-1/command   # MQTT topic its JSON goes to
-#     lut: melpro_floods             # color table (calibration in HA). no key = none
+#     lut: melpro_floods             # LUT group (shared table with every member, nodes too). no key = none
 #     correct: { bri: 225 }          # per-light scale: bri r g b (0..255), hue
 #     disabled: false              # true = skipped
 
@@ -205,7 +209,12 @@
 ## ---------------------------------------------------------------------
 # eaves:                            # zone name: what scenes use under zones:
 #   targets: [eaves_run]             # node, node.Segment, span or flood
-#   follows: other_zone              # shares that zone's COLOR picks (theme)
+#   follows: other_zone              # OPTIONAL lead zone. Leave it out and the zone stands alone (scene colors still
+#                                    #   come from the scene's scheme, which every zone shares). With it, this zone:
+#                                    #   - gets the lead look's companions: for this zone, if the scene names nothing
+#                                    #   - when nothing names a look for it at all (scene, show default, default: here),
+#                                    #     plays the lead's look with the lead's same rolls (speeds, picks): a theme match
+#                                    #   - is built after the lead, and re-picks when the lead's look changes
 #   default: { look: xmas_white }    # what plays when no scene or show says otherwise: a look, a menu, copy:, or flat keys
 #   vary: target                     # each target rolls its own !rand (colors stay scene-wide). default: shared rolls
 #   bri: 166                         # flat keys here are always-on overrides (SEGMENT brightness)
@@ -346,6 +355,8 @@
 #         name: Angel                 #       documentation only
 #         description: Still angel.   #       documentation only
 #       uplights: { col: !pick secondary, bri: 128, chance: 100 }   #     floods take col and bri
+#       star: off                     #     force a zone OFF in this scene, whatever show/zones.yaml defaults or follows say
+#                                     #       (off, false and ~ all work; chance: 0 does the same). Leaving a zone out = defaults apply
 #     animate:                        #   timed changes while the scene plays. leave out = holds still
 #       every: 50                     #     seconds between ticks; a band works: !rand [10, 60]
 #       reroll: [primary]             #     forget these picks (and what derives from them) each tick

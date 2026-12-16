@@ -78,6 +78,8 @@ group: xmas_v2                      # name prefix for this show's own looks/menu
 #         name: Angel                 #       documentation only
 #         description: Still angel.   #       documentation only
 #       uplights: { col: !pick secondary, bri: 128, chance: 100 }   #     floods take col and bri
+#       star: off                     #     force a zone OFF in this scene, whatever show/zones.yaml defaults or follows say
+#                                     #       (off, false and ~ all work; chance: 0 does the same). Leaving a zone out = defaults apply
 #     animate:                        #   timed changes while the scene plays. leave out = holds still
 #       every: 50                     #     seconds between ticks; a band works: !rand [10, 60]
 #       reroll: [primary]             #     forget these picks (and what derives from them) each tick

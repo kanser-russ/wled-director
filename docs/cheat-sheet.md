@@ -34,7 +34,7 @@ Written from the code and config on `version_2.0` (Dec 2026). Full detail is in 
 | `shows/*.yaml` | one show type each (xmas, xmas_v2, halloween, ...): its own looks/menus/schemes/lists (show scope) and `scenes:` (each may have its own: scene scope) |
 | `_template.yaml` | not loaded: every key explained. `shows/xmas_v2.yaml` = blank copy of its show part |
 | `studio.yaml` | git-ignored, written by Studio captures; loads as `studio.<name>` and show type `studio` |
-| `flood_lut.yaml`, `review_log.yaml`, `secrets.yaml` | git-ignored: color tables, review marks, logins |
+| `flood_lut.yaml`, `review_log.yaml`, `secrets.yaml` | git-ignored: LUT color tables (floods and pixel nodes alike), review marks, logins |
 
 Names nest (3 deep max): `xmas.angel.still`. A short name looks in its own group, then up, then top. Unknown names stop the load ("did you mean").
 
