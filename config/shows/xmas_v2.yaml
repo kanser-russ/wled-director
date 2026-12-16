@@ -6,6 +6,11 @@
 ##   wled-director dry-run -t xmas_v2 -s <scene>
 ## =====================================================================
 
+# # SHAPE: everything sits at the top level of the show file, side by side. Nothing nests under group:.
+# #   name / description / group / knobs / defaults / studio / include     about the show
+# #   looks / menus / schemes / lists / overrides                          show scope
+# #   scenes:                                                              the scenes
+# #     <scene key>:                                                       one scene: its keys, its own looks/menus/..., zones:
 name: Christmas v2                  # friendly name shown in HA's Show Type select and the scene sensor
 # description: One line.              # what this show is, shown in HA
 group: xmas_v2                      # name prefix for this show's own looks/menus/schemes/lists: xmas_v2.<name>. default: the show key

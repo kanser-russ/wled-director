@@ -107,6 +107,9 @@ def apply(tree: Mapping) -> tuple[dict, ScopeInfo]:
 
 def _show(key: str, st: Mapping, sections: dict, shared_names: dict, info: ScopeInfo) -> dict:
     at = f"show type {key}"
+    if st.get("group") is not None and not isinstance(st.get("group"), str):
+        raise ConfigError(f"{at}: group: must be a plain name like {key} (it is only the prefix of this show's own "
+                          f"names); scenes:, looks: etc. go at the top level of the show file, beside group:")
     group = str(st.get("group", key) or "")
     own = {s: _check_map(st.get(s), f"{at}.{s}") for s in SECTIONS}
     scenes_in = st.get("scenes")

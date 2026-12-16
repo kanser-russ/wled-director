@@ -173,3 +173,8 @@ def test_studio_hides_scene_private_looks():
     st.d = D()
     assert "v2.s1.pulse" not in st.looks()
     assert "v2.glow" in st.looks() and "solid" in st.looks()
+
+
+def test_group_must_be_a_name():
+    with pytest.raises(ConfigError, match="group: must be a plain name"):
+        make_config(BASE.replace("    group: v2\n", "    group: { v2: { scenes: {} } }\n") % ("", ""))
