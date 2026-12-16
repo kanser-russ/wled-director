@@ -49,10 +49,32 @@
 #   http_timeout: 3                # seconds per WLED request
 #   sync_timebase: true            # same tb to every node at scene start. off = each runs free
 #   flood_lut:   { file: flood_lut.yaml, reach: 120, replace_within: 24 }   # reach: off = every colour uses the pairs
-#   calibration: { discovery: true, lut: melpro_floods, flood: rgb-1, node: porch, timeout: 30, pixel_bri: 128 }
-#   review_log:  { discovery: true, file: review_log.yaml }   # file: off = no Mark for Review button
-#   studio:      { discovery: true, file: studio.yaml, show_type: true, timeout: 120, link_port: 8089,
-#                  transition: 5, mirror_interval: 0.25, flood_slot: primary, mirror_bri: false }   # timeout/link_port/show_type: off
+#   calibration:                   # flood/pixel color calibration from HA
+#     discovery: true              # announce its HA entities
+#     lut: melpro_floods           # starting LUT group, flood and reference node (HA's selects win after)
+#     flood: rgb-1
+#     node: porch
+#     timeout: 30                  # minutes, then it ends itself. off = never
+#     pixel_bri: 128               # reference node brightness
+#     flood_bri: 225               # starting flood brightness. default: its correct: bri
+#     colors: [red, green, blue]   # test colors. default: every named color
+#   review_log:                    # Mark for Review button
+#     discovery: true
+#     file: review_log.yaml        # off = no button, nothing written
+#   studio:
+#     discovery: true
+#     file: studio.yaml            # captures (git-ignored), loaded as studio.<name>
+#     show_type: true              # saved scenes play as show type "studio". off = left out
+#     reference: porch             # starting reference node. blank = Disabled
+#     zone: trees                  # starting zone
+#     flood_slot: primary          # which reference color a mirrored flood takes
+#     timeout: 120                 # minutes idle, then Studio ends. off = never
+#     transition: 5                # tenths of a second for Studio sends. off = the look's own
+#     mirror_interval: 0.25        # seconds between mirror sends while you drag in WLED
+#     bri:                         # master bri for nodes with no nodes.yaml bri:. blank = leave WLED's
+#     mirror_bri: false            # true = mirrors copy the reference's master brightness
+#     link_port: 8089              # redirect server for HA's "Open reference" link. off = none
+#     mirror_keys: [fx, pal, col, sx, ix, c1, c2, c3, o1, o2, o3, si]   # what a mirror/capture copies
 #
 # knobs:                           # chaos sources. Same block allowed in a show, a scene, a zone entry (most specific wins)
 #   freedom: 1.0                   # 0 = every !rand plays its nominal exactly
@@ -63,11 +85,14 @@
 #   matrix_2d: 30                  # % chance the pixel tree takes a matching 2D look. 0 = never
 #   animate: on                    # off = no animate ticks anywhere
 #   max_busyness: 60               # ceiling on scene and look busyness whatever wildness says. leave out = none
+#   # knobs layer: scene knobs: > show knobs: > these. A zone entry's knobs: beats the scene for that zone.
+#   # fixed: true on a scene forces freedom 0, animate off, matrix_2d 0.
 #
-# rules:                           # used when a zone picks from a menu (a look named outright is never filtered)
-#   max_busy_zones: 1              # at most this many zones with busyness > 60
-#   own_palette_max: 1             # at most this many zones using an effect's own palette
-#   avoid: [[chase, chase], [burst, chase]]    # motion pairs that fight
+# rules:                           # ONLY here (global). Used when a zone picks from a MENU; a look named outright is never filtered
+#   max_busy_zones: 1              # at most this many zones with busyness > 60 at once
+#   own_palette_max: 1             # at most this many zones using an effect's own palette (own_palette: true)
+#   avoid: [[chase, chase], [burst, chase]]    # motion pairs that never play together
+#   # turn rules off: knobs: { rules: off } (global, show or scene), or rules: false on one zone entry
 #
 # defaults:                        # the blank state every target starts from (layer 1 of the merge)
 #   transition: 20                 # tenths of a second
@@ -206,7 +231,7 @@
 #     wildness: 40                    # manual busyness rating. default: the busiest zone's looks
 #     fixed: true                     # plays exactly as written: no bands, no animate. still weighted
 #     knobs: { cooldown: 0 }          # overrides for this scene
-#     rules: { own_palette_max: 2 }
+#     rules: false                    # accepted but not used on a scene yet: use knobs: { rules: off }
 #     global: { transition: 75 }      # flat keys applied to EVERY zone in the scene (layer after look, before zone wled)
 #     looks: menus: schemes: lists: overrides:     # scene scope: private to this scene
 #     zones:                          # order matters: later zones stack on top of earlier ones that overlap
@@ -216,7 +241,8 @@
 #       uplights: { col: !pick secondary, bri: 128, chance: 100 }   # flat keys directly on the entry
 #       star:     { look: { warm_sparkle: 60, solid: 40 }, vary: target }   # inline menu; vary as in zones.yaml
 #       pumpkins: { look: candle, on_strip: { sx: 200 }, on_matrix: { fx: Plasma }, parts: { skirt: white },
-#                   wled: { seg: [{ n: Main, fx: Solid }] }, knobs: { freedom: 0 }, rules: { }, name: x, description: x }
+#                   wled: { seg: [{ n: Main, fx: Solid }] }, knobs: { freedom: 0 }, rules: false, name: x, description: x }
+#       # rules: false = this zone's menu pick ignores the rules
 #       # (wled: is the long form; name and description are documentation only)
 #     animate:
 #       every: 50                     # seconds; a !rand band works: !rand [10, 60]. leave out = no animate
