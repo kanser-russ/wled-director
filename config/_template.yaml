@@ -384,7 +384,7 @@
 ##   !rand { nominal: 250, by: 40, follow: speed } same place in THIS band (148 of 128~40 is +0.5 -> 270, clamped 255)
 ##   !chance 50                             true 50% of the time
 ##   !chance { percent: 50, as: dir }       remembered in slot dir (every !chance as: dir gets the same answer)
-##   !chance { percent: 50, as: dir, not: true }   the opposite of slot dir (e.g. rY on a matrix vs rev on strips)
+##   !chance { percent: 50, as: dir, invert: true }   the opposite of slot dir (e.g. rY on a matrix vs rev on strips)
 ##   !hue { from: primary, shift: 120~60 }  a color derived from a hue (also: as: slot, val: 200)
 ##   !dim [red, 128]                        a color at 128/255 brightness (each channel, W too: c * by / 255)
 ##   !dim { color: !pick primary, by: !rand 128~40 }   color: name, [r, g, b], role/list or a tag; by: 0..255 or !rand

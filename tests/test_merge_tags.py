@@ -272,12 +272,12 @@ def test_rand_follow_missing_slot_warns_and_rolls():
 def test_rand_follow_bad_arg():
     with pytest.raises(ConfigError):
         load_string("!rand {nominal: 1, by: 1, follow: x, as: x}")
-def test_chance_not_flips_a_shared_slot():
+def test_chance_invert_flips_a_shared_slot():
     c = ctx()
     for _ in range(20):
         c.memory.reroll(["dir"])
         a = resolve(load_string("!chance {percent: 50, as: dir}"), c)
-        b = resolve(load_string("!chance {percent: 50, as: dir, not: true}"), c)
+        b = resolve(load_string("!chance {percent: 50, as: dir, invert: true}"), c)
         assert b is (not a)
     with pytest.raises(ConfigError):
-        load_string("!chance {percent: 50, not: maybe}")
+        load_string("!chance {percent: 50, invert: maybe}")
