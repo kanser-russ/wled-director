@@ -71,6 +71,59 @@ class ErrorCapture(logging.Handler):
         return out
 
 
+class RetryingSysLogHandler(logging.Handler):
+    """SysLogHandler that survives a server name that doesn't resolve yet (DNS
+    not up at boot). Plain SysLogHandler raises in its constructor then, and the
+    handler used to be dropped for the life of the process, so nothing reached
+    the syslog server until a restart. This one retries once a minute."""
+
+    RETRY_SECONDS = 60.0
+
+    def __init__(self, address: tuple[str, int]) -> None:
+        super().__init__()
+        self.address = address
+        self._inner: logging.handlers.SysLogHandler | None = None
+        self._next_try = 0.0
+        self.last_error: str | None = None
+        self._connect()
+
+    def _connect(self) -> bool:
+        import time
+
+        try:
+            self._inner = logging.handlers.SysLogHandler(address=self.address)
+        except OSError as e:
+            self._next_try = time.monotonic() + self.RETRY_SECONDS
+            if self.last_error is None:
+                print(f"WLDLogger: syslog server {self.address} unavailable, will retry: {e}",
+                      file=sys.stderr)
+            self.last_error = str(e)
+            return False
+        self._inner.setFormatter(self.formatter)
+        if self.last_error is not None:
+            print(f"WLDLogger: syslog server {self.address} reachable now", file=sys.stderr)
+        self.last_error = None
+        return True
+
+    def setFormatter(self, fmt: logging.Formatter | None) -> None:
+        super().setFormatter(fmt)
+        if self._inner is not None:
+            self._inner.setFormatter(fmt)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        import time
+
+        if self._inner is None:
+            if time.monotonic() < self._next_try or not self._connect():
+                return
+        self._inner.emit(record)
+
+    def close(self) -> None:
+        if self._inner is not None:
+            self._inner.close()
+        super().close()
+
+
 class WLDLogger:
     capture = ErrorCapture()
     _handlers: list[logging.Handler] | None = None
@@ -92,20 +145,16 @@ class WLDLogger:
 
         address = settings.syslog_address()
         if address:
-            try:
-                syslog = logging.handlers.SysLogHandler(address=address)
-            except OSError as e:
-                # e.g. DNS not up yet at boot. Keep running; systemd's journal still has everything.
-                print(f"WLDLogger: syslog server {address} unavailable: {e}", file=sys.stderr)
-            else:
-                syslog.setLevel(logging.WARNING)
-                syslog.setFormatter(logging.Formatter(PLAIN_FORMAT))
-                handlers.append(syslog)
+            syslog = RetryingSysLogHandler(address)
+            syslog.setLevel(logging.WARNING)
+            syslog.setFormatter(logging.Formatter(PLAIN_FORMAT))
+            handlers.append(syslog)
         return handlers
 
     @staticmethod
     def get(name: str) -> logging.Logger:
-        if WLDLogger._handlers is None:
+        first = WLDLogger._handlers is None
+        if first:
             WLDLogger._handlers = WLDLogger._build_handlers()
 
         logger = logging.getLogger(name)
@@ -115,7 +164,21 @@ class WLDLogger:
             logger.addFilter(_fmt_filter)
             for handler in WLDLogger._handlers:
                 logger.addHandler(handler)
+        if first:
+            WLDLogger._report_syslog(logger)
         return logger
+
+    @staticmethod
+    def _report_syslog(log: logging.Logger) -> None:
+        """One startup line in the journal saying where syslog goes, so a
+        missing or wrong secrets.yaml entry is visible."""
+        for h in WLDLogger._handlers or []:
+            if isinstance(h, RetryingSysLogHandler):
+                host, port = h.address
+                note = "" if h.last_error is None else f", not reachable yet ({h.last_error}), retrying"
+                log.info(f"Syslog: WARNING and above to {host}:{port} (UDP){note}")
+                return
+        log.info(f"Syslog: off (no logging.syslog_host in {settings.path()})")
 
     @staticmethod
     def install_exception_hooks() -> None:
