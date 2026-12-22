@@ -128,9 +128,9 @@ looks:
       description: Warm white sparkles - a gentle glitter, good for the star.
       busyness: 20
       motion: twinkle
-      fx: Sparkle
+      fx: Twinklefox
       pal: 0
-      col: [warm_white, black, black]
+      col: [white, warm_white, black]
       sx: !rand 60~20
 
     rainbow_star:
@@ -292,12 +292,46 @@ menus:
 scenes:
 
   # ===================================================================
+  # New scenes 2026:
+  # ===================================================================
+
+  waterfall:
+    name: Waterfall
+    description: A waterfall of lights on pixel tree.
+    weight: 60
+    duration: 150
+    business: 90
+    scheme: { primary: blue, secondary: white_med }
+    zones:
+      pixel_tree: { fx: "PS Waterfall", col: [!pick primary, !pick secondary], pal: "* Colors 1&2" }
+      eaves: { look: solid_pattern, col: [!pick primary, !pick secondary] }
+      trees: { fx: "Flow", sx: 225, ix: 255, rev: true, pal: "* Color Gradient", col: [!pick primary, !pick secondary] }
+      star: { look: solid, col: [warm_white] }
+
+  blue_white:
+    name: Blue & White
+    description: Blue and white lights.
+    weight: 75
+    duration: 150
+    lists: { colors: [blue, white_med] }
+    scheme: { primary: !pick colors, secondary: !pick { from: colors, next: true } }
+    menus:
+      tree_looks: { solid: 50, solid_pattern: 50 }
+    zones:
+      eaves:        { look: solid_pattern, col: [!pick primary, !pick secondary] }
+
+      tree_small.1: { look: tree_looks, col: [!pick { from: colors, as: s1 }, !pick { from: colors, as: p1 }] }   # own coin flip
+      tree_small.2: { copy: tree_small.1, col: [!pick { from: colors, as: s2 }, !pick { from: colors, as: s2, next: true }] }   # own coin flip
+      tree_out:     { copy: tree_small.1, col: [!pick { from: colors, as: s3 }, !pick { from: colors, as: s3, next: true }] }   # own coin flip
+      tree_in:      { copy: tree_small.1, col: [!pick { from: colors, as: s4 }, !pick { from: colors, as: s4, next: true }] }   # own coin flip
+      fiber_tree:   { copy: tree_small.1, col: [!pick { from: colors, as: s5 }, !pick { from: colors, as: s5, next: true }] }   # own coin flip
+      pixel_tree:   { copy: tree_small.1, col: [!pick { from: colors, as: s6 }, !pick { from: colors, as: s6, next: true }] }   # own coin flip
+      star:         { look: solid, col: [!pick { from: colors, as: s6 }] }   # own coin flip
+
+  # ===================================================================
   # Ported scenes (OLD keys)
   # ===================================================================
 
-  # OLD: eves preset $rand_list(xmas_white) (bug: only $list worked there, so
-  # the eaves got the blank preset), trees solid $rand_hue<col>, uplights
-  # $rand_hue<col>, animate 50 re-rolled the hue.
   white_eves_hue_trees_floods:
     name: White Eaves - Colored Trees
     description: Whites on the eaves; trees and uplights share one hue that changes every 50 s.
@@ -354,14 +388,21 @@ scenes:
     name: Ripples - White on Color
     description: White ripples over one colour that changes every 10 to 60 s, eaves and trees together.
     weight: 25
+    looks:
+      tree_fuzzy: { fx: "PS Fuzzy Noise", pal: "* Colors 1&2", sx: !rand 220~20, ix: !rand 170~30, c1: !rand 150~30, c2: !rand 190~30, c3: !rand 2~1 }
+    menus:
+      star_looks: { warm_sparkle: 60, solid_accent: 40 }
     zones:
       eaves:
         look: hue_ripple
-        col: [white, !hue { as: c1, val: 200 }] # OLD: $rand_hue<c1>(200)
+        col: [white, !hue { as: col1, val: 200 }]
       trees: { copy: eaves }
+      pixel_tree: { copy: trees, look: tree_fuzzy }
+      uplights: { col: !hue { as: col1, val: 20 }, bri: 30, chance: 25 }
+      pixel_tree.star: { look: star_looks }
     animate:
-      every: !rand [10, 60]       # OLD: $rand_int(10,60)
-      reroll: [c1]
+      every: !rand [10, 60]
+      reroll: [col1]
 
   ripple_w_rgb:
     name: Ripples - White on RGB
@@ -468,7 +509,6 @@ scenes:
       zones:
         eaves: { col: [!pick { from: rgbw_dim, next: true }] }
 
-  # OLD: animate rev: $rand_bool every 5 s. NEW: !chance 50.
   rainbow_cane:
     name: Rainbow Runner
     description: A rainbow running through warm white, changing direction now and then.
@@ -477,11 +517,15 @@ scenes:
       eaves:
         look: rainbow_runner
         col: [warm_white]
+        rev: !chance {percent: 50, as: dir}
       trees: { copy: eaves }
+      pixel_tree: { copy: eaves, rev: false, rY: !chance {percent: 50, as: dir, invert: true} }
+
     animate:
-      every: 5
+      every: !rand 40~20
+      reroll: [dir]
       zones:
-        eaves: { rev: !chance 50 }
+        eaves: { sx: !drift { by: 10 } }
 
   pride:
     name: Rainbows
@@ -824,20 +868,6 @@ scenes:
   #   star  -> rainbow_spiral's companions (warm sparkle / rainbow / solid accent)
   #   angel -> its default, in this scene's colours
   #   aux   -> copies the eaves
-  rainbow_tree:
-    name: Rainbow Pixel Tree
-    description: A rainbow spiral on the pixel tree, calm looks on the other trees, solid or glittering eaves.
-    weight: 30
-    duration: 180
-    scheme: hue_with_rgb_accent
-    zones:
-      pixel_tree: { look: tree.rainbow_spiral }
-      trees:      { look: calm_tree }
-      eaves:      { look: { solid: 70, solid_glitter: 30 } }
-    animate:
-      every: !rand 60~20          # interval can be random too
-      zones:
-        trees: { sx: !drift { by: 10 } }   # nudge speed a little, don't re-roll it
 
   # Hue split with per-tree variation and the live wildness dial.
   hue_split_breathing:

@@ -16,6 +16,7 @@
 wled:
   porch:
     host: http://wled-porch.knet
+    lut: pixels_12v       # 12V pixels: colour table calibrated against the 5V nodes
     kind: string
     bri: 255
     # 201 includes the dummy pixels that stand in for the garage half
@@ -28,6 +29,7 @@ wled:
 
   garage:
     host: http://wled-garage.knet
+    lut: pixels_12v       # 12V pixels: colour table calibrated against the 5V nodes
     kind: string
     bri: 255
     all_segment: All
@@ -53,7 +55,7 @@ wled:
     host: http://wled-tree-out.knet
     lut: pixels_12v       # 12V pixels: colour table calibrated against the 5V nodes
     kind: string
-    bri: 225
+    bri: 250
     all_segment: All
     node_uses_all: true
     segments: { All: [0, 125], Trunk: [0, 50], Branches: [50, 125] }
@@ -83,7 +85,7 @@ wled:
     lut: pixels_12v
     disabled: false       # usually goes up after Thanksgiving; set true until then
     kind: matrix
-    bri: 225
+    bri: 220
     # 400 LEDs as a 16 x 25 matrix, serpentine, starting bottom-left.
     # The wiring layout (serpentine, start corner) is set in the node's own
     # 2D settings; the director only needs the size, and checks it against

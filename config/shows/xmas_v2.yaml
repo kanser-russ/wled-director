@@ -9,6 +9,41 @@
 name: Christmas v2                  # friendly name shown in HA's Show Type select and the scene sensor
 # description: One line.              # what this show is, shown in HA
 group: xmas_v2                      # name prefix for this show's own looks/menus/schemes/lists: xmas_v2.<name>. default: the show key
+
+scenes:
+  waterfall:
+    name: Waterfall
+    description: A waterfall of lights on pixel tree.
+    weight: 50
+    duration: 150
+    business: 90
+    scheme: { primary: blue, secondary: white_med }
+    zones:
+      pixel_tree: { fx: "PS Waterfall", col: [!pick primary, !pick secondary], pal: "* Colors 1&2" }
+      eaves: { look: solid_pattern, col: [!pick primary, !pick secondary] }
+      trees: { fx: "Flow", sx: 225, ix: 255, rev: true, pal: "* Color Gradient", col: [!pick primary, !pick secondary] }
+      star: { look: solid, col: [warm_white] }
+
+  blue_white:
+    name: Blue & White
+    description: Blue and white lights.
+    weight: 50
+    duration: 150
+    lists: { colors: [blue, white_med] }
+    scheme: { primary: !pick colors, secondary: !pick { from: colors, next: true } }
+    menus:
+      tree_looks: { solid: 50, solid_pattern: 50 }
+    zones:
+      eaves:        { look: solid_pattern, col: [!pick primary, !pick secondary] }
+
+      tree_small.1: { look: tree_looks, col: [!pick { from: colors, as: s1 }, !pick { from: colors, as: p1 }] }   # own coin flip
+      tree_small.2: { copy: tree_small.1, col: [!pick { from: colors, as: s2 }, !pick { from: colors, as: s2, next: true }] }   # own coin flip
+      tree_out:     { copy: tree_small.1, col: [!pick { from: colors, as: s3 }, !pick { from: colors, as: s3, next: true }] }   # own coin flip
+      tree_in:      { copy: tree_small.1, col: [!pick { from: colors, as: s4 }, !pick { from: colors, as: s4, next: true }] }   # own coin flip
+      fiber_tree:   { copy: tree_small.1, col: [!pick { from: colors, as: s5 }, !pick { from: colors, as: s5, next: true }] }   # own coin flip
+      pixel_tree:   { copy: tree_small.1, col: [!pick { from: colors, as: s6 }, !pick { from: colors, as: s6, next: true }] }   # own coin flip
+      star:         { look: solid, col: [!pick { from: colors, as: s6 }] }   # own coin flip
+
 # knobs:                              # knobs for every scene in this show (beats _config.yaml, a scene's knobs: beat this)
 #   matrix_2d: 30                     #   e.g. 30% of default/follow looks on the pixel tree become 2D looks
 # defaults:                           # what zones get when a scene doesn't mention them (beats zones.yaml default:)

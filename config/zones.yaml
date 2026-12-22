@@ -43,6 +43,21 @@ trees:
   targets: [tree-in, tree-out, fiber-tree, trees-small.Tree1, trees-small.Tree2, puck]
   default: { look: calm_tree }
 
+tree_small.1:
+  targets: [trees-small.Tree1]
+
+tree_small.2:
+  targets: [trees-small.Tree2]
+
+tree_in:
+  targets: [tree-in]
+
+tree_out:
+  targets: [tree-out]
+
+fiber_tree:
+  targets: [fiber-tree]
+
 pixel_tree:
   targets: [pixel-tree.Tree]
   follows: trees            # plays the trees' 1D look unless matrix_2d swaps in a 2D one

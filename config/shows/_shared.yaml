@@ -80,6 +80,26 @@ looks:
     pal: 0
     col: [!pick accent, black, black]
 
+  solid_pattern:
+    description: Every other bulb primary or secondary.
+    busyness: 0
+    motion: static
+    fx: Solid Pattern
+    pal: "Default"
+    col: [!pick primary, !pick secondary, black]
+    ix: 0
+    sx: 0
+
+  solid_pattern_tri:
+    description: Every third bulb primary, secondary or tertiary.
+    busyness: 0
+    motion: static
+    fx: "Solid Pattern Tri"
+    pal: "Default"
+    col: [!pick primary, !pick secondary, !pick tertiary]
+    ix: 0
+    sx: 0
+
   solid_glitter:                    # OLD preset: solid_glitter
     description: Solid color with white glitter - color from the bright RGBW set, random glitter amount.
     busyness: 20
