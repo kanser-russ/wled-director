@@ -112,6 +112,8 @@ hue_split:
 | `!rand 80~40` | nominal 80, plus or minus 40 |
 | `!rand {nominal: 128, by: 40, as: speed}` then `!rand {nominal: 250, by: 40, follow: speed}` | the second lands at the same place in its own band (148 is +0.5, so 270, clamped to 255): two effects equally fast for each. Moves when `speed` is rerolled; the `as:` one must come earlier in the scene |
 | `!chance 50` | true half the time |
+| `!chance {percent: 50, as: dir}` | shared yes/no in slot `dir` |
+| `!chance {percent: 50, as: dir, not: true}` | the opposite of slot `dir` |
 | `!hue {from: primary, shift: 120~60}` | derived hue as RGB |
 | `!dim [red, 128]` | that color at 128/255 brightness (every channel, W too) |
 | `!dim {color: !pick primary, by: !rand 128~40}` | color: name, RGB, role, list or a tag; by: 0 to 255 or `!rand`. Dims one color slot, unlike segment `bri` |

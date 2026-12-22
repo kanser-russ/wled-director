@@ -262,7 +262,9 @@ def roll_band(band: Band, ctx, wild: str | None = None, key: str | None = None) 
 
 
 class Chance(Tag):
-    """!chance 50  ->  true 50% of the time (OLD: $rand_bool)."""
+    """!chance 50  ->  true 50% of the time (OLD: $rand_bool).
+    !chance {percent: 50, as: dir, not: true}  ->  the opposite of the `dir`
+    roll (the slot keeps the plain roll; only this spot is flipped)."""
 
     yaml_tag = "!chance"
 
@@ -270,9 +272,14 @@ class Chance(Tag):
         super().__init__(arg)
         self.percent = float(_num(self.opt("percent", arg) if isinstance(self.arg, Mapping) else arg))
         self.slot = self.opt("as")
+        neg = self.opt("not", False)
+        if not isinstance(neg, bool):
+            raise ConfigError(f"!chance not: must be true or false, not {neg!r}")
+        self.negate = neg
 
     def resolve(self, ctx) -> Any:
-        return ctx.rolled(self, self.slot, lambda: ctx.rng.uniform(0, 100) < self.percent)
+        v = ctx.rolled(self, self.slot, lambda: ctx.rng.uniform(0, 100) < self.percent)
+        return (not v) if self.negate else v
 
 
 class Pick(Tag):
