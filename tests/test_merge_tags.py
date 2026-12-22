@@ -225,3 +225,50 @@ def test_dim_bad_args(text):
 def test_dim_unknown_color_is_config_error():
     with pytest.raises(ConfigError):
         resolve(load_string("!dim [nothing_here, 128]"), ctx())
+
+
+# ---- !rand follow: --------------------------------------------------------------
+
+def test_rand_follow_lands_at_same_place_in_its_own_band():
+    c = ctx(path=("seg", 0, "sx"))
+    for seed in range(20):
+        c = ctx(path=("seg", 0, "sx"), seed=seed)
+        a = resolve(load_string("!rand {nominal: 100, by: 40, as: speed}"), c, c.path)
+        b = resolve(load_string("!rand {nominal: 200, by: 20, follow: speed}"), c, c.path)
+        pos = (a - 100) / 40
+        assert b == round(200 + pos * 20)
+        assert resolve(load_string("!rand {range: [0, 60], follow: speed}"), c, c.path) == round(30 + pos * 30)
+
+
+def test_rand_follow_clamps_and_moves_on_reroll():
+    c = ctx(path=("seg", 0, "sx"), seed=3)
+    src, fol = load_string("!rand {nominal: 128, by: 120, as: speed}"), load_string("!rand {nominal: 250, by: 40, follow: speed}")
+    seen = set()
+    for _ in range(10):
+        a = resolve(src, c, c.path)
+        b = resolve(fol, c, c.path)
+        assert 0 <= b <= 255 and b == min(255, round(250 + (a - 128) / 120 * 40))
+        seen.add(b)
+        c.memory.reroll(["speed"])
+    assert len(seen) > 1
+
+
+def test_rand_follow_with_as_is_a_dependent():
+    c = ctx(path=("seg", 0, "sx"), seed=5)
+    resolve(load_string("!rand {nominal: 100, by: 50, as: speed}"), c, c.path)
+    resolve(load_string("!rand {nominal: 50, by: 10, follow: speed, as: slow}"), c, c.path)
+    assert c.memory.dependents["speed"] == {"slow"}
+    c.memory.reroll(["speed"])
+    assert "slow" not in c.memory.slots
+
+
+def test_rand_follow_missing_slot_warns_and_rolls():
+    msgs = []
+    c = ctx(path=("seg", 0, "sx"), warn=msgs.append)
+    v = resolve(load_string("!rand {nominal: 100, by: 10, follow: nope}"), c, c.path)
+    assert 90 <= v <= 110 and msgs and "nope" in msgs[0]
+
+
+def test_rand_follow_bad_arg():
+    with pytest.raises(ConfigError):
+        load_string("!rand {nominal: 1, by: 1, follow: x, as: x}")

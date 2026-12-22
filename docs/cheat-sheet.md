@@ -110,6 +110,7 @@ hue_split:
 | `!pick {from: trio, nth: 2}` | the 2nd pick from that list |
 | `!pick {from: rgb, as: floods}` | separate memory slot |
 | `!rand 80~40` | nominal 80, plus or minus 40 |
+| `!rand {nominal: 128, by: 40, as: speed}` then `!rand {nominal: 250, by: 40, follow: speed}` | the second lands at the same place in its own band (148 is +0.5, so 270, clamped to 255): two effects equally fast for each. Moves when `speed` is rerolled; the `as:` one must come earlier in the scene |
 | `!chance 50` | true half the time |
 | `!hue {from: primary, shift: 120~60}` | derived hue as RGB |
 | `!dim [red, 128]` | that color at 128/255 brightness (every channel, W too) |

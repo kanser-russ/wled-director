@@ -28,6 +28,8 @@ ROLE_FALLBACKS = {
 class PickMemory:
     def __init__(self) -> None:
         self.slots: dict[str, list] = {}
+        # slot -> where a !rand {as:} roll landed in its band (-1..+1), for follow:
+        self.positions: dict[str, float] = {}
         # slot -> slots whose value was derived from it (secondary from primary)
         self.dependents: dict[str, set[str]] = {}
         self._evaluating: list[str] = []
@@ -67,6 +69,7 @@ class PickMemory:
                 continue
             seen.add(s)
             self.slots.pop(s, None)
+            self.positions.pop(s, None)
             todo.extend(self.dependents.pop(s, ()))
 
     def snapshot(self) -> dict:

@@ -160,7 +160,15 @@ def _wild_mode(v: Any) -> str | None:
 
 
 class Rand(Tag):
-    """!rand 80~40 | !rand [40, 120] | !rand {nominal: 80, by: 40, wild: on, as: slot, min, max}"""
+    """!rand 80~40 | !rand [40, 120] | !rand {nominal: 80, by: 40, wild: on, as: slot, min, max}
+    | !rand {nominal: 250, by: 40, follow: slot}
+
+    With `as:` the roll is kept scene-wide, along with where it landed in
+    its band (-1 bottom .. +1 top). `follow: slot` lands at that same place
+    in this band instead of rolling: 128~40 rolled 148 (+0.5), so a
+    follower 250~40 gives 270 (clamped to 255). It moves when the slot is
+    rerolled.
+    """
 
     yaml_tag = "!rand"
 
@@ -170,12 +178,61 @@ class Rand(Tag):
         self.band = parse_band(spec)
         self.wild = _wild_mode(self.opt("wild"))
         self.slot = self.opt("as")
+        self.follow = self.opt("follow")
+        if self.follow is not None and (not isinstance(self.follow, str) or self.follow == self.slot):
+            raise ConfigError(f"follow: must name another !rand's as: slot, not {self.follow!r}")
 
     def roll(self, ctx) -> float:
         return roll_band(self.band, ctx, self.wild)
 
     def resolve(self, ctx) -> Any:
-        return ctx.rolled(self, self.slot, lambda: self.roll(ctx))
+        if self.follow is not None:
+            mem = ctx.memory
+            if self.slot:
+                return mem.slot_value(str(self.slot), lambda: self._followed(ctx))
+            return self._followed(ctx)
+        if self.slot:
+            def make() -> Any:
+                v = self.roll(ctx)
+                ctx.memory.positions[str(self.slot)] = band_position(self.band, v)
+                return v
+
+            return ctx.rolled(self, self.slot, make)
+        return ctx.rolled(self, None, lambda: self.roll(ctx))
+
+    def _followed(self, ctx) -> Any:
+        mem = ctx.memory
+        src = str(self.follow)
+        mem._note_read(src)
+        pos = mem.positions.get(src) if mem.has(src) else None
+        if pos is None:
+            ctx.warn(f"!rand follow: {src}: no !rand with as: {src} has rolled yet "
+                     "(it must come earlier in the scene); rolled on its own")
+            return ctx.rolled(self, None, lambda: self.roll(ctx))
+        v = band_at(self.band, pos, ctx.key)
+        if self.slot:
+            mem.positions[str(self.slot)] = pos
+        return v
+
+
+def band_position(band: Band, v: float) -> float:
+    """Where v sits in the band: -1 bottom, 0 nominal, +1 top."""
+    if band.by <= 0:
+        return 0.0
+    return max(-1.0, min(1.0, (float(v) - band.nominal) / band.by))
+
+
+def band_at(band: Band, pos: float, key: Any = None) -> float | int:
+    """The value at position pos (-1..+1) of a band, clamped like a roll."""
+    v = band.nominal + pos * band.by
+    if isinstance(key, str) and key in HUE_KEYS:
+        v = v % 360
+    v = band.clamp(v)
+    if isinstance(key, str) and key in BYTE_KEYS:
+        v = max(0, min(255, v))
+    if band.integer:
+        v = round(v)
+    return v
 
 
 def roll_band(band: Band, ctx, wild: str | None = None, key: str | None = None) -> float | int:

@@ -380,6 +380,8 @@
 ##   !pick { from: green_red, as: floods }  separate memory slot
 ##   !pick { from: [red, green] }           an inline list (or map of weights)
 ##   !rand 80~40                            nominal 80, plus or minus 40; [40, 120] is read the same way
+##   !rand { nominal: 128, by: 40, as: speed }    kept scene-wide, with where it landed in its band
+##   !rand { nominal: 250, by: 40, follow: speed } same place in THIS band (148 of 128~40 is +0.5 -> 270, clamped 255)
 ##   !chance 50                             true 50% of the time
 ##   !hue { from: primary, shift: 120~60 }  a color derived from a hue (also: as: slot, val: 200)
 ##   !dim [red, 128]                        a color at 128/255 brightness (each channel, W too: c * by / 255)

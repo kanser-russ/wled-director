@@ -51,7 +51,7 @@ Phases:
 | Module | Role |
 |---|---|
 | `app.py` | CLI: run (default), `--dry-run`, `dry-run`, `check` |
-| `tags.py` | YAML loader (`!include`, on/off keys fixed) and tags: Rand, Chance, Pick, Hue, Drift, Copy, Replace; bands |
+| `tags.py` | YAML loader (`!include`, on/off keys fixed) and tags: Rand (with `follow:`), Chance, Pick, Hue, Drift, Copy, Replace, Dim; bands |
 | `frozen.py` | FrozenDict / freeze: loaded config is read-only |
 | `config.py` | `load_config()` -> `Config` with typed Node/Flood/Zone/Target views |
 | `scopes.py` | scene > show > shared scopes: folds show/scene `looks/menus/schemes/lists` and `shared:` into dotted groups before names.py; shadow warnings, `overrides:`, `scene_private` |
