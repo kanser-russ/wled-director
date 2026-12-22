@@ -382,6 +382,8 @@
 ##   !rand 80~40                            nominal 80, plus or minus 40; [40, 120] is read the same way
 ##   !chance 50                             true 50% of the time
 ##   !hue { from: primary, shift: 120~60 }  a color derived from a hue (also: as: slot, val: 200)
+##   !dim [red, 128]                        a color at 128/255 brightness (each channel, W too: c * by / 255)
+##   !dim { color: !pick primary, by: !rand 128~40 }   color: name, [r, g, b], role/list or a tag; by: 0..255 or !rand
 ##   !drift 80~40                           a band Drift may move
 ##   !copy { zone: trees, keys: [fx, sx], into: Wings }    part of another zone, into one segment
 ##   !replace { ... }                       replace the lower layer's map instead of merging

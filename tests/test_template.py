@@ -34,7 +34,7 @@ def test_template_mentions_every_key():
 def test_template_lists_flat_keys_and_tags():
     for k in SEG_KEYS + ROOT_KEYS:
         assert re.search(rf"\b{k}\b", TEMPLATE), k
-    for tag in ("!pick", "!rand", "!chance", "!hue", "!drift", "!copy", "!replace", "!include"):
+    for tag in ("!pick", "!rand", "!chance", "!hue", "!drift", "!copy", "!replace", "!include", "!dim"):
         assert tag in TEMPLATE
 
 

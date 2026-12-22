@@ -61,8 +61,8 @@ from .colors import to_rgb
 from .config import LOOK_META
 from .frozen import FrozenDict, freeze, thaw
 from .scene import TargetState, ZonePlan, _find_copy_zones
+from .tags import Dim, Tag
 from .tags import Pick as _Pick
-from .tags import Tag
 
 if TYPE_CHECKING:
     from .director import Director
@@ -1175,6 +1175,9 @@ class Studio:
 
 def _v(v: Any) -> str:
     """A config value for a summary: tags as their argument (pick primary, ~80)."""
+    if isinstance(v, Dim):
+        by = v.by if isinstance(v.by, (int, float)) else "~"
+        return f"{_v(v.color)} dim {by}"
     if isinstance(v, Tag):
         a = v.arg
         name = type(v).__name__.lower()

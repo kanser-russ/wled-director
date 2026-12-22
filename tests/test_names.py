@@ -134,3 +134,16 @@ def test_dots_in_names_and_look_menu_clash():
         make_config(BASE.replace("  solid:", '  "so.lid":', 1) % "")
     with pytest.raises(ConfigError, match="both a look and a menu"):
         make_config(BASE.replace("menus:\n", "menus:\n  solid: { solid: 1 }\n", 1) % "")
+
+
+def test_dim_color_names_get_full_scoped_names():
+    from wled_director.names import apply_groups
+    from wled_director.tags import load_string
+    tree = load_string("""
+colors: { xmas: { red: [255, 0, 0] } }
+lists: { xmas: { warm: [xmas.red] } }
+looks: { xmas: { a: { col: [!dim [red, 128], !dim {color: warm, by: 9}] } } }
+""")
+    out = apply_groups(tree, set())
+    a, b = out["looks"]["xmas.a"]["col"]
+    assert a.color == "xmas.red" and b.color == "xmas.warm" and b.by == 9

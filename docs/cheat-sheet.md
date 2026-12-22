@@ -112,6 +112,8 @@ hue_split:
 | `!rand 80~40` | nominal 80, plus or minus 40 |
 | `!chance 50` | true half the time |
 | `!hue {from: primary, shift: 120~60}` | derived hue as RGB |
+| `!dim [red, 128]` | that color at 128/255 brightness (every channel, W too) |
+| `!dim {color: !pick primary, by: !rand 128~40}` | color: name, RGB, role, list or a tag; by: 0 to 255 or `!rand`. Dims one color slot, unlike segment `bri` |
 
 ## 9. Looks
 

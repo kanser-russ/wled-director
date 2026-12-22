@@ -16,7 +16,7 @@ from typing import Any
 
 import yaml
 
-from .frozen import freeze
+from .frozen import freeze, thaw
 
 
 class ConfigError(Exception):
@@ -357,7 +357,67 @@ class Replace(Tag):
         return ctx.resolve_value(self.arg)
 
 
-TAGS: dict[str, type[Tag]] = {t.yaml_tag: t for t in (Rand, Chance, Pick, Hue, Drift, Copy, Replace)}
+class Dim(Tag):
+    """!dim [red, 128] | !dim {color: !pick primary, by: !rand 128~40}
+
+    Scales a colour's brightness: each channel (W too) becomes
+    round(c * by / 255). The colour may be a name, [r, g, b(, w)], hex, a
+    scheme role / list / earlier pick (read like !pick), or another tag;
+    `by` may be a number or a tag such as !rand. Returns an RGB(W) list.
+    """
+
+    yaml_tag = "!dim"
+
+    def __init__(self, arg: Any):
+        super().__init__(arg)
+        if isinstance(self.arg, Mapping):
+            unknown = set(self.arg) - {"color", "by"}
+            if unknown or "color" not in self.arg or "by" not in self.arg:
+                raise ConfigError(f"!dim needs color: and by: ({dict(self.arg)!r})")
+            self.color, self.by = self.arg["color"], self.arg["by"]
+        elif isinstance(self.arg, (list, tuple)) and len(self.arg) == 2:
+            self.color, self.by = self.arg
+        else:
+            raise ConfigError(f"!dim needs [color, by] or {{color: , by: }} ({self.arg!r})")
+        if not isinstance(self.by, Tag):
+            if isinstance(self.by, bool) or not isinstance(self.by, (int, float)):
+                raise ConfigError(f"by: must be a number 0..255 or a tag like !rand, not {self.by!r}")
+            if not 0 <= self.by <= 255:
+                raise ConfigError(f"by: must be 0..255, not {self.by!r}")
+
+    @property
+    def random(self) -> bool:  # type: ignore[override]
+        return _has_random(self.color) or _has_random(self.by)
+
+    def resolve(self, ctx) -> Any:
+        from .colors import to_rgb
+
+        names = ctx.config.colors
+        color = ctx.resolve_value(self.color)
+        rgb = to_rgb(color, names)
+        if rgb is None and isinstance(color, str):
+            # a scheme role, list or earlier pick, read like !pick
+            rgb = to_rgb(ctx.resolve_value(ctx.memory.recall(ctx, color)), names)
+        if rgb is None:
+            raise ConfigError(f"!dim: {thaw(self.color)!r} isn't a colour")
+        by = ctx.resolve_value(self.by)
+        if isinstance(by, bool) or not isinstance(by, (int, float)):
+            raise ConfigError(f"!dim: by: must come out as a number, not {by!r}")
+        by = max(0.0, min(255.0, float(by)))
+        return [round(c * by / 255) for c in rgb]
+
+
+def _has_random(v: Any) -> bool:
+    if isinstance(v, Tag):
+        return bool(v.random)
+    if isinstance(v, Mapping):
+        return any(_has_random(x) for x in v.values())
+    if isinstance(v, (list, tuple)):
+        return any(_has_random(x) for x in v)
+    return False
+
+
+TAGS: dict[str, type[Tag]] = {t.yaml_tag: t for t in (Rand, Chance, Pick, Hue, Drift, Copy, Replace, Dim)}
 
 # ---------------------------------------------------------------------------
 # Loader

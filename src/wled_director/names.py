@@ -33,7 +33,8 @@ import difflib
 from collections.abc import Mapping
 from typing import Any
 
-from .tags import ConfigError, Copy, Pick, Tag
+from .frozen import freeze
+from .tags import ConfigError, Copy, Dim, Pick, Tag
 
 MAX_GROUP_DEPTH = 3
 SECTIONS = ("colors", "lists", "looks", "menus")
@@ -234,6 +235,13 @@ class _Rewriter:
     def tag(self, t: Tag, ctx: tuple, at: str) -> Tag:
         if isinstance(t, Copy):
             return t
+        if isinstance(t, Dim) and isinstance(t.color, str):
+            # a colour name, or a role / list / pick slot read like !pick
+            full = self.n.find(("colors",), t.color, ctx)
+            color = full if full is not None else self.list_name(t.color, ctx, at)
+            by = self.value(t.by, ctx, at)
+            new = {"color": color, "by": by} if isinstance(t.arg, Mapping) else [color, by]
+            return t if freeze(new) == t.arg else Dim(new)
         if isinstance(t, Pick):
             arg = t.arg
             if isinstance(arg, str):

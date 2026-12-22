@@ -183,3 +183,45 @@ def test_on_key_reads_as_string():
 
 def test_merge_all_skips_none():
     assert merge_all(None, {"a": 1}, None, {"b": 2}) == {"a": 1, "b": 2}
+
+
+# ---- !dim ---------------------------------------------------------------------
+
+def test_dim_shorthand_and_long_form():
+    c = ctx()
+    assert resolve(load_string("!dim [red, 128]"), c) == [128, 0, 0]
+    assert resolve(load_string("!dim {color: [200, 100, 50, 255], by: 51}"), c) == [40, 20, 10, 51]
+    assert resolve(load_string("!dim [white, 255]"), c) == [255, 255, 255]
+    assert resolve(load_string("!dim ['#FF8000', 0]"), c) == [0, 0, 0]
+
+
+def test_dim_inner_tags_resolve_first():
+    cfg = make_config()
+    c = ctx(cfg, scheme=cfg.schemes["trad"])
+    p = resolve(load_string("!pick primary"), c)
+    full = cfg.colors[p]
+    assert resolve(load_string("!dim [!pick primary, 128]"), c) == [round(v * 128 / 255) for v in full]
+    # a bare role name reads like !pick
+    assert resolve(load_string("!dim {color: primary, by: 128}"), c) == [round(v * 128 / 255) for v in full]
+    # nested !dim
+    assert resolve(load_string("!dim [!dim [white, 128], 128]"), c) == [64, 64, 64]
+
+
+def test_dim_by_rand_rolls_in_band_and_is_random():
+    tag = load_string("!dim {color: white, by: !rand 100~50}")
+    assert tag.random and not load_string("!dim [white, 9]").random
+    c = ctx(path=("seg", 0, "col", 0))
+    out = resolve(tag, c, c.path)
+    assert len(set(out)) == 1 and 50 <= out[0] <= 150
+
+
+@pytest.mark.parametrize("text", ["!dim red", "!dim [red]", "!dim [red, 300]", "!dim {color: red}",
+                                  "!dim {color: red, by: 9, x: 1}", "!dim [red, high]"])
+def test_dim_bad_args(text):
+    with pytest.raises(ConfigError):
+        load_string(text)
+
+
+def test_dim_unknown_color_is_config_error():
+    with pytest.raises(ConfigError):
+        resolve(load_string("!dim [nothing_here, 128]"), ctx())
